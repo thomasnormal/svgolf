@@ -63,8 +63,13 @@ plus an unsigned 16-bit activation, lies in [-2^15, 2^15 + 2^16 - 2]; offset by 
 unsigned 17 x 17 product, two shifted subtractions and a constant give the signed product exactly. The cell shrinks
 6.7 % and its own period drops to 1,652 ps, but the row's 1,704 ps still sets the clock: 0.614 x par. The fifth,
 `fip_row_off17_csa3`, cuts that design's row adder into sixteen 3-bit carry-select slices (which bought little with
-the old cell, the cell then setting the clock): the row drops to 1,664 ps, 12 ps above the cell: 0.600 x par, the
-board's best.
+the old cell, the cell then setting the clock): the row drops to 1,664 ps, 12 ps above the cell: 0.600 x par.
+
+The sixth, `fip_row_off17_fifo8hi_add44_csa3_fix1000`, narrows the row's accumulator add to 44 bits (a job's sums
+stay below 2^43 in magnitude, N being at most 32 E) and, at the scored size, halves the result FIFO to 8 entries and
+narrows the two correction trees by a bit. The row drops to 1,617 ps, so the cell's 1,652 ps sets the clock, and the
+design is 0.36 % smaller; the smaller FIFO adds 15,872 cycles of backpressure per job (0.35 %), which its
+declaration states: 0.596 x par, the board's best.
 
 ## The interface
 

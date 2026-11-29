@@ -444,7 +444,8 @@ main { flex: 1; width: 100%; max-width: var(--page); margin: 0 auto; padding: va
 .page-head h1 { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.02em; margin: 0; }
 .head-main { min-width: 0; flex: 1 1 26rem; }
 .title-row { display: flex; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
-.title-row h1 { min-width: 0; }                 /* a long title wraps beside its number */
+.title-row h1 { min-width: 0; overflow-wrap: anywhere; }   /* a long title wraps beside its number, and a long name in it
+                                                            breaks where it must (2026-11-29: an entry's 40-character name) */
 .task-no { font: 700 var(--fs-2xl)/1.25 var(--mono); color: var(--accent-ink); letter-spacing: -0.03em; }
 .task-id { font-size: 0.42em; font-weight: 400; letter-spacing: 0; vertical-align: 0.35em; }
 .page-head h1 > code { background: none; padding: 0; font-size: 0.86em; font-weight: 700; letter-spacing: -0.03em; }

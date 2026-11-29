@@ -397,6 +397,12 @@
       "declare": "reference/fip_row_off17_csa3.json",
       "player": "clockwork-otter",
       "note": "fip_row_off17_csa3: a player's entry, the files as submitted (no generator writes them). fip_row_csa4_off17 with the row's 48-bit accumulator add as sixteen 3-bit carry-select slices instead of twelve 4-bit ones; the rest of the design and the declaration are fip_row_csa4_off17's."
+    },
+    {
+      "sv": "reference/fip_row_off17_fifo8hi_add44_csa3_fix1000.sv",
+      "declare": "reference/fip_row_off17_fifo8hi_add44_csa3_fix1000.json",
+      "player": "clockwork-otter",
+      "note": "fip_row_off17_fifo8hi_add44_csa3_fix1000: a player's entry, the files as submitted (no generator writes them). fip_row_off17_csa3 with the row's accumulator add at 44 bits instead of 48 (two-bit top slice, the stored word sign-extended) and, at LGE >= 4, a result FIFO of 8 entries instead of 16 and the two correction trees one bit narrower; the declaration is fip_row_off17_csa3's with a term of 15,872 cycles where n/e >= 32 and batch/(2e) >= 16."
     }
   ]
 }
