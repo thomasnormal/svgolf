@@ -65,6 +65,25 @@ def records():
 RECORDS = records()
 
 
+def explore_entries():
+    """The entries of the exploration boards (leaderboard/explore/<task>.json): {sv sha256: (task, scoring point,
+    the design file)}. A figure of an exploration task is drawn from an entry's design (2026-11-30, gemm)."""
+    out = {}
+    d = os.path.join(SVGOLF, "leaderboard", "explore")
+    for name in sorted(os.listdir(d)):
+        if name.endswith(".json"):
+            with open(os.path.join(d, name), encoding="utf-8") as fh:
+                board = json.load(fh)
+            with open(os.path.join(SVGOLF, "tasks", board["task"], "task.json"), encoding="utf-8") as fh:
+                params = json.load(fh)["scoring"]["params"]
+            for e in board["entries"]:
+                out[e["sv_sha256"]] = (board["task"], params, os.path.join(SVGOLF, e["sv"]))
+    return out
+
+
+EXPLORE = explore_entries()
+
+
 def design_path(sha):
     """The design file (in leaderboard/data/) whose sha256 is `sha`."""
     for r in RECORDS:
@@ -204,6 +223,9 @@ class RegistryTest(unittest.TestCase):
             with self.subTest(figure=name):
                 self.assertTrue(fig.designs)
                 for sha in fig.designs:
+                    if sha in EXPLORE:                          # an exploration task's entry: its task's point
+                        self.assertEqual(EXPLORE[sha][:2], (fig.task, point(fig.scored_at)))
+                        continue
                     self.assertIn(sha, by_sha, "a design of no record")
                     for r in by_sha[sha]:
                         self.assertEqual(r["task"], fig.task)
@@ -449,6 +471,77 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(sorted(into_c.values()), list(range(16)))
         self.assertEqual((levels, done), (2, 20))
 
+    def test_the_matmul_operand_figures(self):
+        """In every variant, each cell multiplies exactly A[i][1] and B[1][j] in step k = 1 (the words in the accent),
+        and the drawing names the registers of every design it is registered for."""
+        n = matmul.N
+        for name, variant, shas, names in matmul.OPERAND_FIGURES:
+            with self.subTest(figure=name):
+                banks, regs, picks = matmul.operands(variant)
+                self.assertEqual(picks, variant == "fixed")
+                self.assertEqual(set(names), {b[0] for b in banks} | {r[0] for r in regs})
+                for i in range(n):
+                    for j in range(n):
+                        read = [b[4][b[5][(i, j)]] for b in banks if (i, j) in b[5]]
+                        read += [r[2][(i, j)][r[3][(i, j)]] for r in regs if r[3][(i, j)] is not None]
+                        self.assertEqual(sorted(read), [("a", i, 1), ("b", 1, j)])
+
+    def test_the_matmul_space_time_tables(self):
+        n = matmul.N
+        pe, c, done = matmul.ws_broadcast()
+        self.assertEqual(done, 2 * n)
+        self.assertEqual(sorted(u for (k, t), u in pe.items() if k == n - 1), list(range(n)))   # each row finished once
+        self.assertEqual({u for (i, t), u in c.items() if t >= done}, set(range(n)))
+        pe, acc, done = matmul.tpu()
+        self.assertEqual(done, 4 * n)
+        self.assertEqual(max(acc.values()), done)                           # the last column's last add, with done
+        for (k, j, i), t in pe.items():                                     # the sum reaches the accumulator after
+            if k == n - 1:                                                  # it leaves the bottom PE
+                self.assertEqual(acc[(j, i)], t + 1)
+        for early, want in ((False, 3 * n - 1), (True, 3 * n - 2)):
+            off, done = matmul.mesh(early)
+            self.assertEqual(done, want)
+            self.assertEqual(2 * (n - 1) + (n - 1) + off, done)            # the far core's last term
+        tt = matmul.timetable()
+        self.assertEqual(tt["done"], n + 4)
+        self.assertEqual(max(t for t, k in tt["acc"].items() if k < n - 1), n + 1)   # the last add on edge N + 2
+        w, a, out, done = matmul.gemmini()
+        for r in range(n):
+            for col in range(n):
+                self.assertEqual(w[(r, col, r)], a[(r, col, 0)])              # the weight settles as row 0 arrives
+        self.assertEqual((max(out.values()), done), (3 * n + 2 + n - 1, 4 * n + 1))
+        rows, done = matmul.cube("tree")
+        self.assertEqual(done, (n - 1).bit_length() + 1)
+        self.assertEqual(rows[-1], ("C", {t: (0, n - 1) for t in range(done, done + 2)}))
+        rows, done = matmul.cube("chain")
+        self.assertEqual(rows[n - 1][1][n - 1], (0, n - 1))
+        prog = matmul.pim()
+        self.assertEqual(len(prog), n * n + n + 6)
+        self.assertEqual(sorted((j, k) for cmd, j, k in prog if cmd == "RD"), [(j, k) for j in range(n)
+                                                                               for k in range(n)])
+        hs = matmul.handshake()
+        for s in matmul.HS_STARTS:                                          # done first shows N snapshots after
+            self.assertEqual([hs[t]["done"] for t in range(s, s + n + 1)], [False] * n + [True])
+            self.assertEqual(hs[s + n]["ops"], hs[s]["ops"])                # the operands held through that entry
+
+    def test_the_gemm_figures(self):
+        """Each gemm entry's figure marks exactly the modules whose text differs from the entry it is built on, and
+        the machine's counts at the scored LGE are the ones the writeups quote (128 rows, 8,192 cells)."""
+        def modules(sha):
+            with open(EXPLORE[sha][2], encoding="utf-8") as fh:
+                text = fh.read()
+            return {m.group(1): m.group(0) for m in re.finditer(r"^module (\w+).*?^endmodule", text, re.S | re.M)}
+        by_name = {os.path.basename(path)[:-3]: sha for sha, (_, _, path) in EXPLORE.items()}
+        for entry, (sha, base, changed, lgd) in matmul.GEMM_ENTRIES.items():
+            with self.subTest(entry=entry):
+                self.assertEqual(by_name[entry], sha)
+                mine, theirs = modules(sha), modules(by_name[base])
+                self.assertEqual(sorted(changed), sorted(k for k in set(mine) | set(theirs)
+                                                        if mine.get(k) != theirs.get(k)))
+                self.assertEqual(figs.get(f"gemm-{entry.replace('_', '-')}").designs, (sha,))
+        m = matmul.gemm_system()
+        self.assertEqual((m["rows"], m["cells_per_row"], m["cells"]), (128, 64, 8192))
+
     def test_the_srt_regions_and_the_cores(self):
         for da in range(8):
             ts = [divider.THRESHOLDS[q][da] for q in (2, 1, 0, -1)]
@@ -493,6 +586,45 @@ class ModelTest(unittest.TestCase):
 
 # ---------------------------------------------------------------------------------------------------------------
 # the checks against the designs: Yosys
+
+@unittest.skipIf(missing("yosys"), missing("yosys"))
+class GemmHierarchyTest(unittest.TestCase):
+    """The gemm figures' blocks and counts, against each entry's design elaborated by Yosys at the scored LGE (the
+    hierarchy only: every module and the instances in it, no synthesis)."""
+
+    def test_the_machine_of_every_entry(self):
+        sram = os.path.join(SVGOLF, "tasks", "gemm", "env", "sram_asap7.sv")
+        with tempfile.TemporaryDirectory() as tmp:
+            for entry, (sha, _, _, lgd) in matmul.GEMM_ENTRIES.items():
+                with self.subTest(entry=entry):
+                    out = os.path.join(tmp, "h.json")
+                    subprocess.run(yosys_cmd() + ["-q", "-p", f"read_verilog -sv {EXPLORE[sha][2]} {sram}; "
+                                                  f"hierarchy -top gemm -chparam LGE {matmul.GEMM_LGE} -chparam LAT 32; "
+                                                  f"proc -noopt; write_json {out}"], check=True, capture_output=True)
+                    with open(out, encoding="utf-8") as fh:
+                        mods = json.load(fh)["modules"]
+                    base = lambda name: name.split("\\")[1] if name.startswith("$paramod") else name   # noqa: E731
+                    inst, muls = {}, {}
+                    for name, mod in mods.items():
+                        counts = {}
+                        for c in mod["cells"].values():
+                            if not c["type"].startswith("$") or c["type"].startswith("$paramod"):
+                                counts[base(c["type"])] = counts.get(base(c["type"]), 0) + 1
+                        inst[base(name)] = counts
+                        muls[base(name)] = sum(c["type"] == "$mul" for c in mod["cells"].values())
+                    m = matmul.gemm_system(fifo_lgd=lgd)
+                    self.assertEqual(inst["gemm"], {"gemm_xbuf": 1, "gemm_skewp": 1, "gemm_wcorr": 1, "gemm_arrayf": 1,
+                                                    "gemm_fifo": 1})
+                    self.assertEqual(inst["gemm_arrayf"], {"gemm_rowf": m["rows"]})
+                    self.assertEqual(inst["gemm_rowf"], {"gemm_cellf": m["cells_per_row"],
+                                                         "srambank_64x4x48_6t122": m["row_srams"], "gemm_scale": 1})
+                    self.assertEqual(inst["gemm_xbuf"], {"srambank_256x4x64_6t122": m["xbuf_banks"]
+                                                         * m["xbuf_blocks_per_bank"]})
+                    self.assertEqual((muls["gemm_wcorr"], muls["gemm_skewp"]), (m["wcorr"], m["skew"]))
+                    fifo = [n for n in mods if base(n) == "gemm_fifo"]
+                    self.assertEqual(len(fifo), 1)
+                    self.assertEqual(1 << int(mods[fifo[0]]["parameter_default_values"]["LGD"], 2), m["fifo"])
+
 
 class Netlist:
     """A design elaborated by Yosys (no synthesis): which named signal bits each signal bit's gates read."""
@@ -1011,11 +1143,12 @@ class IcarusTest(unittest.TestCase):
 
         def partial(ks):
             return [[sum(a[i][k] * b[k][j] for k in ks) & mask for j in range(n)] for i in range(n)]
-        for name, v, sha in (("matmul-schedule-g1", "g1", matmul.G1), ("matmul-schedule-four", "four", matmul.FOUR),
-                             ("matmul-schedule-two", "two", matmul.TWO), ("matmul-schedule-free", "free", matmul.FREE),
-                             ("matmul-schedule-reg", "reg", matmul.REG)):
-            with self.subTest(figure=name):
-                self.assertEqual(figs.get(name).designs, (sha,))
+        figures = (("matmul-schedule-g1", "g1", (matmul.G1,)), ("matmul-schedule-four", "four", (matmul.FOUR,
+                   matmul.FOUR_8)), ("matmul-schedule-two", "two", (matmul.TWO, matmul.TWO_B)),
+                   ("matmul-schedule-free", "free", (matmul.FREE,)), ("matmul-schedule-reg", "reg", (matmul.REG,)))
+        for name, v, sha in ((n_, v_, s_) for n_, v_, ss in figures for s_ in ss):
+            with self.subTest(figure=name, design=sha[:12]):
+                self.assertIn(sha, figs.get(name).designs)
                 rows = matmul.schedule(v)
                 lines = simulate(design_path(sha), self.matmul_tb(n, w, acc, a, b, len(rows) + 2,
                                                                   "dut.P" if v == "reg" else ""), self.tmp.name)
@@ -1153,6 +1286,285 @@ class IcarusTest(unittest.TestCase):
         par = simulate(design_path(clocked.RR_MASK), tb, self.tmp.name).split("\n")
         self.assertEqual([int(x, 2) for x in par[1:len(rows) + 1]], [s["par"] for s in rows])
         self.assertTrue(any(s["par"] != s["gnt"] for s in rows))           # the figure shows a difference
+
+    # -- the figures of the matmul writeups beside the schedules (2026-11-30): each design run once on random matrices
+    # at the scoring point, every register word the figure labels read after every edge it shows
+
+    def probe(self, sha, edges, words, seed):
+        """Simulate the design whose sha256 is `sha` after two reset cycles and a start (A, B random W-bit matrices)
+        and read, after the start edge (edge 0) and each of the `edges` edges after it, `done` and each of `words`
+        (expressions of the design's registers, one word each). Returns (A, B, [[done, word...] per edge]), a word
+        that holds an x read as None."""
+        n, w, acc = 4, 8, 32
+        rnd = random.Random(seed)
+        a = [[rnd.randrange(-128, 128) for _ in range(n)] for _ in range(n)]
+        b = [[rnd.randrange(-128, 128) for _ in range(n)] for _ in range(n)]
+
+        def pack(m):
+            return sum((m[i][j] & 0xFF) << ((i * n + j) * w) for i in range(n) for j in range(n))
+        fmt = " ".join(["%0d"] * (1 + len(words)))
+        show = f'$display("{fmt}", done{"".join(", " + x for x in words)});'
+        tb = (f"module tb; logic clk = 0, rst = 1, start = 0; logic [{n * n * w - 1}:0] A = {n * n * w}'d{pack(a)}, "
+              f"B = {n * n * w}'d{pack(b)};\n  logic done; logic [{n * n * acc - 1}:0] C;\n"
+              f"  matmul #(.N({n}), .W({w}), .AccW({acc})) dut(.*);\n  always #5 clk = ~clk;\n"
+              "  initial begin\n    @(negedge clk); @(negedge clk); rst = 0; start = 1;\n"
+              f"    @(posedge clk); #1; {show} @(negedge clk); start = 0;\n"
+              f"    repeat ({edges}) begin @(posedge clk); #1; {show} @(negedge clk); end\n"
+              "    $finish;\n  end\nendmodule\n")
+        out = simulate(design_path(sha), tb, self.tmp.name)
+        rows = [[int(v) if v.isdigit() else None for v in line.split()] for line in out.strip().split("\n")
+                if re.match(r"[0-9xz]", line)]                              # (not vvp's "$finish called" line)
+        self.assertEqual(len(rows), edges + 1)
+        return a, b, rows
+
+    @staticmethod
+    def sums(a, b, width=32):
+        """part(i, j, ks): the terms ks of entry (i, j) of A·B, modulo 2^width."""
+        return lambda i, j, ks: sum(a[i][k] * b[k][j] for k in ks) & ((1 << width) - 1)
+
+    def test_the_matmul_operand_figures(self):
+        n, w, acc = 4, 8, 32
+        mask = (1 << acc) - 1
+        for name, variant, shas, names in matmul.OPERAND_FIGURES:
+            banks, regs, _ = matmul.operands(variant)
+            words, where = [], []                    # the expressions read, and what each one is
+            for key, _, rows, cols, labels, _ in banks:
+                for m in range(rows * cols):
+                    words.append(f"dut.{names[key]}[{(m + 1) * w - 1}:{m * w}]")
+                    where.append(("bank", key, m))
+            for key, ln, labels, _ in regs:
+                for i in range(n):
+                    for j in range(n):
+                        for q in range(ln):
+                            m = (i * n + j) * ln + q
+                            words.append(f"dut.{names[key]}[{(m + 1) * w - 1}:{m * w}]")
+                            where.append(("reg", key, (i, j, q)))
+            words += [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+            for sha in shas:
+                with self.subTest(figure=name, design=sha[:12]):
+                    a, b, rows = self.probe(sha, 2, words, 5)
+                    part = self.sums(a, b)
+
+                    def value(lab):
+                        if lab is None:
+                            return 0
+                        m = a if lab[0] == "a" else b
+                        return m[lab[1]][lab[2]] & 0xFF
+                    got = dict(zip(where, rows[1][1:]))     # after edge 1
+                    bank = {bk[0]: bk for bk in banks}
+                    reg = {r[0]: r for r in regs}
+                    for (kind, key, at), v in got.items():
+                        want = (bank[key][4][at] if kind == "bank" else reg[key][2][at[:2]][at[2]])
+                        self.assertEqual(v, value(want), (key, at))
+                    c1, c2 = rows[1][-n * n:], rows[2][-n * n:]
+                    for i in range(n):
+                        for j in range(n):
+                            self.assertEqual(c1[i * n + j], part(i, j, [0]))
+                            # the words in the accent are the ones the cell multiplies in the next cycle
+                            read = [bk[4][bk[5][(i, j)]] for bk in banks if (i, j) in bk[5]]
+                            read += [r[2][(i, j)][r[3][(i, j)]] for r in regs if r[3][(i, j)] is not None]
+                            sx = [value(x) - ((value(x) >> 7) << 8) for x in read]
+                            self.assertEqual(c2[i * n + j], (c1[i * n + j] + sx[0] * sx[1]) & mask)
+
+    def test_the_broadcast_array(self):
+        n, acc = 4, 32
+        pe, c, done = matmul.ws_broadcast()
+        words = [f"dut.ps[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        words += [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        for sha in figs.get("matmul-spacetime-broadcast").designs:
+            with self.subTest(design=sha[:12]):
+                a, b, rows = self.probe(sha, done + 1, words, 6)
+                part = self.sums(a, b)
+                for (k, t), u in pe.items():
+                    for j in range(n):
+                        self.assertEqual(rows[t][1 + k * n + j], part(u, j, range(k + 1)), (k, t))
+                for (i, t), u in c.items():
+                    for j in range(n):
+                        self.assertEqual(rows[t][1 + n * n + i * n + j], part(u, j, range(n)), (i, t))
+                self.assertEqual([r[0] for r in rows], [int(t >= done) for t in range(done + 2)])
+
+    def test_the_weight_fifo_array(self):
+        n, w, acc = 4, 8, 32
+        pe, accs, done = matmul.tpu()
+        words = [f"dut.ps[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        words += [f"dut.wsh[{(m + 1) * w - 1}:{m * w}]" for m in range(n * n)]
+        words += [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        for sha in figs.get("matmul-spacetime-fifo").designs:
+            with self.subTest(design=sha[:12]):
+                a, b, rows = self.probe(sha, done + 1, words, 7)
+                part = self.sums(a, b)
+                for (k, j, i), t in pe.items():
+                    self.assertEqual(rows[t][1 + k * n + j], part(i, j, range(k + 1)), (k, j, t))
+                for t in range(1, n + 1):                   # the shadow weights: B's rows from the top, last first
+                    for k in range(t):
+                        for j in range(n):
+                            self.assertEqual(rows[t][1 + n * n + k * n + j], b[n - t + k][j] & 0xFF, (t, k, j))
+                cw = lambda t, j: [rows[t][1 + 2 * n * n + i * n + j] for i in range(n)]   # noqa: E731
+                for j in range(n):
+                    lo, hi = min(accs[(j, i)] for i in range(n)), max(accs[(j, i)] for i in range(n))
+                    for t in range(1, done + 2):            # a column's words change only on its window's edges
+                        if not lo <= t <= hi:
+                            self.assertEqual(cw(t, j), cw(t - 1, j), (j, t))
+                    self.assertEqual(cw(hi, j), [part(i, j, range(n)) for i in range(n)], j)
+                self.assertEqual([r[0] for r in rows], [int(t >= done) for t in range(done + 2)])
+
+    def test_the_core_meshes(self):
+        n, acc = 4, 32
+        words = [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        for name, early in (("matmul-spacetime-mesh-late", False), ("matmul-spacetime-mesh", True)):
+            off, done = matmul.mesh(early)
+            for sha in figs.get(name).designs:
+                with self.subTest(figure=name):
+                    a, b, rows = self.probe(sha, done + 1, words, 8)
+                    part = self.sums(a, b)
+                    for t in range(done + 2):
+                        for i in range(n):
+                            for j in range(n):
+                                m = min(max(t - (i + j) - off + 1, 0), n)
+                                self.assertEqual(rows[t][1 + i * n + j], part(i, j, range(m)), (i, j, t))
+                    self.assertEqual([r[0] for r in rows], [int(t >= done) for t in range(done + 2)])
+
+    def test_the_timetable(self):
+        n, w, acc = 4, 8, 32
+        tt = matmul.timetable()
+        done = tt["done"]
+        words = [f"dut.sa[{(i + 1) * w - 1}:{i * w}]" for i in range(n)]
+        words += [f"dut.sb[{(j + 1) * w - 1}:{j * w}]" for j in range(n)]
+        words += [f"dut.sp[{(m + 1) * 2 * w - 1}:{m * 2 * w}]" for m in range(n * n)]
+        for reg in ("acc", "sc", "C"):
+            words += [f"dut.{reg}[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        (sha,) = figs.get("matmul-spacetime-timetable").designs
+        a, b, rows = self.probe(sha, done + 1, words, 9)
+        part = self.sums(a, b)
+        for t, k in tt["stream"].items():
+            self.assertEqual(rows[t][1:1 + n], [a[i][k] & 0xFF for i in range(n)], t)
+            self.assertEqual(rows[t][1 + n:1 + 2 * n], [b[k][j] & 0xFF for j in range(n)], t)
+        for t, k in tt["prod"].items():
+            self.assertEqual(rows[t][1 + 2 * n:1 + 2 * n + n * n],
+                             [(a[m // n][k] * b[k][m % n]) & 0xFFFF for m in range(n * n)], t)
+        base = 1 + 2 * n + n * n
+        for off, key in ((0, "acc"), (n * n, "res")):
+            for t, k in tt[key].items():
+                if t <= done + 1:
+                    self.assertEqual(rows[t][base + off:base + off + n * n],
+                                     [part(m // n, m % n, range(k + 1)) for m in range(n * n)], (key, t))
+        self.assertEqual(rows[done][base + 2 * n * n:], [part(m // n, m % n, range(n)) for m in range(n * n)])
+        self.assertEqual([r[0] for r in rows], [int(t >= done) for t in range(done + 2)])
+
+    def test_gemminis_array(self):
+        n, w, acc = 4, 8, 32
+        wt, at, out, done = matmul.gemmini()
+        words = [f"dut.c1[{(m + 1) * w - 1}:{m * w}]" for m in range(n * n)]
+        words += [f"dut.m_a[{(m + 1) * w - 1}:{m * w}]" for m in range(n * n)]
+        words += [f"dut.m_b[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        words += [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        (sha,) = figs.get("matmul-spacetime-gemmini").designs
+        a, b, rows = self.probe(sha, done + 1, words, 10)
+        part = self.sums(a, b)
+        for (r, c, q), t in wt.items():
+            self.assertEqual(rows[t][1 + r * n + c], b[q][c] & 0xFF, (r, c, q))
+        for (r, c, u), t in at.items():
+            self.assertEqual(rows[t][1 + n * n + r * n + c], a[u][r] & 0xFF, (r, c, u))
+            if r:                                           # the b register: the terms of the rows above
+                self.assertEqual(rows[t][1 + 2 * n * n + r * n + c], part(u, c, range(r)), (r, c, u))
+        for u, t in out.items():
+            for tt in range(t, done + 2):
+                self.assertEqual(rows[tt][1 + 3 * n * n + u * n:1 + 3 * n * n + u * n + n],
+                                 [part(u, c, range(n)) for c in range(n)], (u, tt))
+            self.assertIsNone(rows[t - 1][1 + 3 * n * n + u * n])      # written on that edge, never before
+        self.assertEqual([r[0] for r in rows], [int(t >= done) for t in range(done + 2)])
+
+    def test_the_cubes(self):
+        n, acc = 4, 32
+        rows, done = matmul.cube("tree")
+        nodes = 2 * n - 1
+        words = [f"dut.T[{((e * nodes + x) + 1) * acc - 1}:{(e * nodes + x) * acc}]" for e in range(n * n)
+                 for x in range(nodes)]
+        words += [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        (sha,) = figs.get("matmul-cube-tree").designs
+        a, b, sim = self.probe(sha, done + 1, words, 11)
+        part = self.sums(a, b)
+        labels = {}
+        for x in range(nodes):                       # heap node x: its leaves' terms, from the model's rows
+            lo = hi = x
+            while lo < n - 1:
+                lo, hi = 2 * lo + 1, 2 * hi + 2
+            labels[x] = (lo - (n - 1), hi - (n - 1))
+        held = {lab: spans for lab, spans in rows}
+        for x in range(nodes):
+            name = "root" if x == 0 else (f"leaf {labels[x][0]}" if x >= n - 1 else f"node {x}")
+            for t, (lo, hi) in held[name].items():
+                if t <= done + 1:
+                    self.assertEqual((lo, hi), labels[x])
+                    for e in range(n * n):
+                        self.assertEqual(sim[t][1 + e * nodes + x], part(e // n, e % n, range(lo, hi + 1)), (x, t))
+        for t in held["C"]:
+            if t <= done + 1:
+                self.assertEqual(sim[t][1 + n * n * nodes:], [part(e // n, e % n, range(n)) for e in range(n * n)])
+        self.assertEqual([r[0] for r in sim], [int(t >= done) for t in range(done + 2)])
+        rows, done = matmul.cube("chain")
+        words = [f"dut.cube_acc[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n * n)]
+        words += [f"dut.C[{(m + 1) * acc - 1}:{m * acc}]" for m in range(n * n)]
+        for sha in figs.get("matmul-cube-chain").designs:
+            with self.subTest(design=sha[:12]):
+                a, b, sim = self.probe(sha, done + 1, words, 12)
+                part = self.sums(a, b)
+                for d_, (lab, spans) in enumerate(rows[:n]):
+                    for t, (lo, hi) in spans.items():
+                        for e in range(n * n):
+                            self.assertEqual(sim[t][1 + d_ * n * n + e], part(e // n, e % n, range(lo, hi + 1)))
+                for t in rows[n][1]:
+                    self.assertEqual(sim[t][1 + n * n * n:], [part(e // n, e % n, range(n)) for e in range(n * n)])
+                self.assertEqual([r[0] for r in sim], [int(t >= done) for t in range(done + 2)])
+
+    def test_the_pim_program(self):
+        n, acc = 4, 32
+        prog = matmul.pim()
+        done = len(prog)
+        words = ["dut.ph", "dut.j", "dut.k"] + [f"dut.grfb[{(r + 1) * acc - 1}:{r * acc}]" for r in range(n)]
+        for sha in figs.get("matmul-pim-program").designs:
+            with self.subTest(design=sha[:12]):
+                a, b, rows = self.probe(sha, done + 1, words, 13)
+                part = self.sums(a, b)
+                for c, (cmd, j, k) in enumerate(prog, 1):    # cycle c runs the command the state holds after edge c-1
+                    self.assertEqual(rows[c - 1][1:4], [matmul.PIM_CODES[cmd], j, k], c)
+                    if cmd == "RD":                          # and after its edge every bank r has the terms 0..k
+                        self.assertEqual(rows[c][4:], [part(r, j, range(k + 1)) for r in range(n)], c)
+                self.assertEqual([r[0] for r in rows], [int(t >= done) for t in range(done + 2)])
+
+    def test_the_handshake(self):
+        """matmul_g1.sv driven entry by entry as the figure draws it: done in every snapshot, and C = A·B wherever the
+        figure shows a product; the operands outside their windows are random (free)."""
+        n, w, acc = 4, 8, 32
+        rnd = random.Random(14)
+        hs = matmul.handshake()
+        ops = [([[rnd.randrange(-128, 128) for _ in range(n)] for _ in range(n)],
+                [[rnd.randrange(-128, 128) for _ in range(n)] for _ in range(n)]) for _ in matmul.HS_STARTS]
+
+        def pack(m):
+            return sum((m[i][j] & 0xFF) << ((i * n + j) * w) for i in range(n) for j in range(n))
+        lines = []
+        for s in hs:
+            a, b = ops[s["ops"]] if s["ops"] is not None else (
+                [[rnd.randrange(-128, 128) for _ in range(n)] for _ in range(n)] for _ in range(2))
+            lines.append(f"    rst = {int(s['rst'])}; start = {int(s['start'])}; A = {n * n * w}'d{pack(a)}; "
+                         f"B = {n * n * w}'d{pack(b)};\n    @(posedge clk); #1; $display(\"%0d %0d\", done, C);\n"
+                         "    @(negedge clk);\n")
+        tb = (f"module tb; logic clk = 0, rst, start; logic [{n * n * w - 1}:0] A, B;\n  logic done; "
+              f"logic [{n * n * acc - 1}:0] C;\n  matmul #(.N({n}), .W({w}), .AccW({acc})) dut(.*);\n"
+              "  always #5 clk = ~clk;\n  initial begin\n" + "".join(lines) + "    $finish;\n  end\nendmodule\n")
+        out = [line for line in simulate(design_path(matmul.G1), tb, self.tmp.name).strip().split("\n")
+               if re.match(r"[0-9xz]", line)]
+        self.assertEqual(len(out), len(hs))
+        mask = (1 << acc) - 1
+        for e, (s, line) in enumerate(zip(hs, out)):
+            dn, c = line.split()
+            if e >= len(matmul.HS_RST):                     # from the first snapshot after the release on
+                self.assertEqual(dn == "1", s["done"], e)
+            if s["C"] is not None:
+                a, b = ops[s["C"]]
+                want = [sum(a[i][k] * b[k][j] for k in range(n)) & mask for i in range(n) for j in range(n)]
+                self.assertEqual([(int(c) >> (m * acc)) & mask for m in range(n * n)], want, e)
 
 
 @unittest.skipIf(missing("yosys"), missing("yosys"))
