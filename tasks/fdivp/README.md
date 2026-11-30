@@ -145,11 +145,11 @@ module fdiv #(parameter int W = 5, parameter int P = 11) (
 ```
 
 `W` is the width of the biased exponent field and `P` the precision (significand digits including the implicit bit), so a
-pattern is `1 + W + (P - 1) = W + P` bits: binary16 is `(5, 11)`, bfloat16 `(8, 8)`, binary32 `(8, 24)`, binary64
+pattern is $1 + W + (P - 1) = W + P$ bits: binary16 is `(5, 11)`, bfloat16 `(8, 8)`, binary32 `(8, 24)`, binary64
 `(11, 53)`, the smallest format `(2, 2)`. It must compute, combinationally, `q = a / b` exactly as the trusted function
 `LeanModels.SoftFloat.Binary.divide <W, P> .nearestTiesToEven` (IEEE 754 division under roundTiesToEven, from Proglib's
 library; `fdivBits W P a b` in `Spec.lean`), for
-every `W >= 2` and `P >= 2` (no upper bound):
+every $W \ge 2$ and $P \ge 2$ (no upper bound):
 
 | operands | `q` |
 |---|---|
@@ -185,11 +185,11 @@ whose stimulus drives `a` and `b` with known values ends with `q = fdivBits W P 
 division and at `(8, 24)` binary32. The choices of the statement (range, NaN, rounding, one fixed-size task per
 format) are listed in `REVIEW.md`.
 
-The range requires `W + P < 2^20` (decided 2026-11-14; from 2026-11-06 it required `W + P + 1 < 2^31`): the port
-widths are `int` expressions of the parameters (`[W+P-1:0]`), a design computes its exponent in `W + P + 1` bits
+The range requires $W + P < 2^{20}$ (decided 2026-11-14; from 2026-11-06 it required $W + P + 1 < 2^{31}$): the port
+widths are `int` expressions of the parameters (`[W+P-1:0]`), a design computes its exponent in $W + P + 1$ bits
 (`localparam integer EW = W + P + 1` in the references), and the Newton and SRT dividers compute more from `P`
 (`localparam integer F = P + 4`, `RW = P + 6`), which wrapped at the top of the former range. Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
-indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below `2^31`, where an
+indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31}$, where an
 `int` wraps.
 
 ## IEEE 754 division: Proglib's library (`LeanModels.SoftFloat.Binary`)

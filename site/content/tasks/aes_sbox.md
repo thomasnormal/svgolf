@@ -1,5 +1,5 @@
-Compute the AES S-box (FIPS 197, Section 5.1.1): eight bits in, eight bits out, `y = S(x)`. The statement
-defines `S` the way the standard does, algebraically (the multiplicative inverse in GF(2^8), then an affine
+Compute the AES S-box (FIPS 197, Section 5.1.1): eight bits in, eight bits out, $y = S(x)$. The statement
+defines $S$ the way the standard does, algebraically (the multiplicative inverse in $\mathrm{GF}(2^8)$, then an affine
 map), so a lookup table and a gate network are judged against the same mathematics.
 
 The task has one fixed size, bans no operator but the run-time `/ % **` every task bans, and its post-synthesis

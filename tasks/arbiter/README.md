@@ -155,7 +155,7 @@ module arbiter #(parameter int N = 8) (
 
 ## The statement in one screen
 
-For every `N` with `1 ≤ N`, `N·N < 2^31`: the ports exactly as above, no two declarations of one name;
+For every $N$ with $1 \le N$, $N \cdot N < 2^{31}$: the ports exactly as above, no two declarations of one name;
 clocked by `clk` alone, no asynchronous process, `clk` not read as data; **no combinational path from an
 input to an output** (`MooreOut`); **no construct that can create an `x`** (`XSafe`, the clocked statements' rule 3);
 termination from every power-up state; and **from every power-up state** (every register and variable,
@@ -170,10 +170,10 @@ known grant vectors `y0, ys[0], ys[1], …` with
 | G1 | mutual exclusion | `AtMostOne ys[j]` |
 | G2 | no spurious grant | `ys[j]` bit `i` ⇒ `xs[j]` bit `i` |
 | G3 | work conservation | `xs[j] ≠ 0 ⇒ ys[j] ≠ 0` |
-| G4 | bounded fairness, `K = N - 1` | client `i` requests at the `N` entries `j..j+N-1` ⇒ granted in one of the snapshots `j..j+N-1` |
+| G4 | bounded fairness, $K = N - 1$ | client $i$ requests at the $N$ entries $j, \ldots, j+N-1$ ⇒ granted in one of the snapshots $j, \ldots, j+N-1$ |
 
 G1 ∧ G2 ∧ G3 say: `gnt = 0` iff `req = 0`, else `gnt` is ONE bit of `req`. G4 says which bit, up to the
-policy: any policy that serves a persistent requester within `N` cycles is legal (round-robin pointer or
+policy: any policy that serves a persistent requester within $N$ cycles is legal (round-robin pointer or
 mask, rotating priority, LRU/matrix). The grant of snapshot `c` answers the request of entry `c` and is on
 the wire for the whole next period (Moore).
 

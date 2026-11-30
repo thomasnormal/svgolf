@@ -51,7 +51,12 @@ FORMULAS = {
     "svgolf/site/content/tasks/mul.md": 3,
     "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 10,
     "leaderboard/writeups/TEMPLATE.html": 2,
-    # 2026-11-30, the writeups of fdivp, sorter, arbiter, aes_sbox and _example
+    # 2026-11-30, the writeups and task pages of fdivp, sorter, arbiter, aes_sbox and _example
+    "svgolf/site/content/tasks/_example.md": 1,
+    "svgolf/site/content/tasks/aes_sbox.md": 3,
+    "svgolf/site/content/tasks/arbiter.md": 4,
+    "svgolf/site/content/tasks/sorter.md": 4,
+    "svgolf/tasks/sorter/README.md": 7,
     "leaderboard/writeups/0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html": 4,
     "leaderboard/writeups/11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html": 1,
     "leaderboard/writeups/1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html": 5,

@@ -1,4 +1,4 @@
-Compute the bitwise AND of two `N`-bit inputs, `y = a & b`, combinationally, and prove it for
+Compute the bitwise AND of two $N$-bit inputs, `y = a & b`, combinationally, and prove it for
 {{range}}.
 
 The optimum is obvious: one AND gate per bit, {{band.area}} with a {{band.time}} critical path on sky130

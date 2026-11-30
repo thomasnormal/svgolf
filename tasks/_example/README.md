@@ -31,15 +31,15 @@ def task : CombTask where
 abbrev Statement : (Nat → LeanModels.Sv.Design2) → Prop := task.Statement
 ```
 
-For every `N` with `1 ≤ N < 2^31`: the design's ports are exactly `a`, `b` (inputs, `N`
+For every $N$ with $1 \le N < 2^{31}$: the design's ports are exactly `a`, `b` (inputs, `N`
 bits) and `y` (output, `N` bits); there is no combinational loop; every run terminates under every schedule
 and stimulus; and every cycle whose stimulus drives `a` and `b` with known
 values ends with `y = a &&& b`. `SvGolf/Task.lean` defines `CombTask` and
 explains why the statement cannot be met vacuously.
 
-The range ends below `2^31` (decided 2026-11-06): the port widths are `int` expressions of `N`
-(`[N-1:0]`), and an `int` holds no value of `2^31` or more. Every task's range keeps every width it
-implies below `2^31`.
+The range ends below $2^{31}$ (decided 2026-11-06): the port widths are `int` expressions of `N`
+(`[N-1:0]`), and an `int` holds no value of $2^{31}$ or more. Every task's range keeps every width it
+implies below $2^{31}$.
 
 ## Rules for this task
 

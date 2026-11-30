@@ -1,6 +1,6 @@
-Take `N` unsigned `W`-bit values, one per cycle, and give them back in ascending order, one per cycle,
+Take $N$ unsigned $W$-bit values, one per cycle, and give them back in ascending order, one per cycle,
 duplicates kept, behind a stream handshake: the environment raises `start` only while the design is idle,
-then drives `in_valid` = 1 with one value on `in_data` in exactly the `N` cycles after it, and the design
+then drives `in_valid` = 1 with one value on `in_data` in exactly the $N$ cycles after it, and the design
 answers on `out_valid` and `out_data`, every value out at most its declared latency after the cycle that
 samples `start` (cycle 0).
 
@@ -13,5 +13,5 @@ process, and `clk` is never read as data. No output may depend combinationally o
 the first reset included; no construct may create an unknown value, and a register that is never loaded is
 refused. No operator is banned but run-time `/ % **`, as in every task: comparisons are the task. Any schedule is
 allowed, and [the score](#score) prices it: an insertion array, a sorting network behind serial-parallel buffers,
-a merge structure. No design can finish before `2N - 1` cycles, because the smallest value
+a merge structure. No design can finish before $2N - 1$ cycles, because the smallest value
 depends on the last input.
