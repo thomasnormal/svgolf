@@ -358,7 +358,8 @@ def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_f
                 compact=False, desc_tail="The table under the chart lists the same numbers."):
     """The combined score over time. `entries`: dicts with id, kind (record | reference), date
     (YYYY-MM-DD), value (the score), score (its exact integer, for the order of equal values),
-    tip (lines), href, attrs, banned. `par`: {"value", "label"} or None. `levels`: the baselines,
+    tip (lines), href, attrs, banned. `par`: {"value", "label"} or None, and its "note" under "PAR" in the margin
+    ("proved" unless it says otherwise: an exploration task's par is "unproved"). `levels`: the baselines,
     dicts with id, name, value, banned, tip. `until`: the date the chart is as of (YYYY-MM-DD).
     The step line is the best score so far, from the first entry to the right edge; a dot that set
     a new best is drawn larger. `compact`: the phone drawing (SCORE_COMPACT), whose baselines are
@@ -419,7 +420,7 @@ def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_f
         if what == "par":
             parts.append(f'<text class="lv-name lv-par" x="{_f(lx)}" y="{_f(ly + 1)}">PAR</text>'
                          f'<text class="lv-note" x="{_f(lx)}" y="{_f(ly + 12)}">{_esc(value_fmt(item["value"]))}'
-                         " · proved</text>")
+                         f' · {_esc(item.get("note", "proved"))}</text>')
         else:
             parts.append(f'<g class="lv-label" data-tip="{_esc(chr(10).join(item["tip"]))}">'
                          f'{marker("baseline", lx + 3, ly - 3, item.get("banned"), 3)}'

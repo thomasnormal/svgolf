@@ -144,6 +144,7 @@ import posixpath
 import re
 import shutil
 import sys
+import types
 import urllib.parse
 
 sys.dont_write_bytecode = True
@@ -2335,15 +2336,17 @@ def statement_html(site, t, here, slugger):
     return site.render_md(intro, source=readme, here=here, first_line=start + 1, slugger=slugger).html
 
 
-def task_figures_html(site, t, here):
+def task_figures_html(site, t, here, designs=None):
     """The figures under a task's statement (decided 2026-11-30, the owner's request for figures on the task pages):
     content/tasks/<t>.json `figures`, a list of {"name", "alt", "caption"}: `name` a figure the site draws from a
     design of this task on the board (site/figs, as a writeup's; never a picture the content supplies), `alt` its text
     alternative, `caption` Markdown inline. As in a writeup, the caption ends with a line made from the figure's
     registration: the size it is drawn at against the task's scoring point, the design file, and how figures are
-    made."""
+    made. `designs` ({sv sha256: file name}) are the designs on the task's board: a ranked task's records unless
+    given; an exploration task's page (explorepage.task_page, the same hook since 2026-11-30) gives its entries'."""
     path = f"{CONTENT}/tasks/{t.name}.json"
-    files = {r["files"]["sv"]["sha256"]: r["files"]["sv"]["name"] for r in t.records}
+    files = designs if designs is not None else \
+        {r["files"]["sv"]["sha256"]: r["files"]["sv"]["name"] for r in t.records}
     out = []
     for k, f in enumerate((site.content(f"tasks/{t.name}.json") or {}).get("figures", []), 1):
         fig = figs.get(f.get("name"))
@@ -2662,15 +2665,17 @@ def trusted_page(mod):
     return f"trusted/{mod}.html"
 
 
-def legend_html(kinds, *, front=None, par=False, levels=False, extra=""):
+def legend_html(kinds, *, front=None, par=False, levels=False, extra="", words=None):
     """A chart's legend: the kinds of mark it shows (`kinds`: a set of record, reference, baseline,
     banned) and its lines (`front`: the step line's meaning, `par`, `levels`); `extra`: list items after them (the
-    count of the designs not measured at a size, `size_missing_item`)."""
+    count of the designs not measured at a size, `size_missing_item`); `words`: the record and reference marks'
+    words where they are not a ranked page's (an exploration task's page: "entry", "par, the plain design")."""
+    words = {"record": "submission", "reference": KIND_TEXT["reference"], **(words or {})}
     items = []
     if "record" in kinds:
-        items.append(svgplot.legend_icon("record") + "submission")
+        items.append(svgplot.legend_icon("record") + esc(words["record"]))
     if "reference" in kinds:
-        items.append(svgplot.legend_icon("reference") + KIND_TEXT["reference"])
+        items.append(svgplot.legend_icon("reference") + esc(words["reference"]))
     if "baseline" in kinds:
         items.append(svgplot.legend_icon("baseline") + KIND_TEXT["baseline"])
     if "banned" in kinds:
@@ -3114,20 +3119,7 @@ def score_html(site, t, here):
     levels = [{"id": d["id"], "name": d["name"], "value": d["m"]["adp"], "banned": d["banned"],
                "tip": tip_lines(d, ms)} for d in lv]
     until = max([d["date"] for d in t.designs if d["date"]] + [as_of() or ""])
-    svgs = {(log, compact): svgplot.score_chart(
-                pts, par=par, levels=levels, log=log, unit=combined.UNIT, value_fmt=combined.fmt,
-                until=until or None, compact=compact,
-                title=f"{task_word(t)}: the score of each entry by date" + (", log scale" if log else ""),
-                desc_tail=score_desc_tail(t))
-            for log in (False, True) for compact in (False, True)}
-    if not svgs[(False, False)]:
-        return ('<div class="chart-slot empty" id="over-time" data-hook="score-chart"><p>No entry has a date: '
-                f"the history of this task cannot be drawn here.</p>{score_note(t, chart=False)}</div>")
     undated = [d for d in es if not d["date"]]
-    variants = "".join(
-        f'<div class="chart-variant" data-scale="{"log" if log else "linear"}" '
-        f'data-size="{"compact" if compact else "wide"}"{"" if log else " hidden"}>{svgs[(log, compact)]}</div>'
-        for log in (False, True) for compact in (False, True))
     named = ""
     if lv:
         named = ('<ul class="levels-list compact-only" aria-label="the baselines drawn as levels">'
@@ -3137,10 +3129,45 @@ def score_html(site, t, here):
                            "</span></li>"
                            for d in sorted(lv, key=lambda d: (-d["exact"], d["id"])))
                  + "</ul>")
+    slot = score_slot(pts, par=par, levels=levels, named=named, unit=combined.UNIT, value_fmt=combined.fmt,
+                      until=until, title=f"{task_word(t)}: the score of each entry by date",
+                      desc_tail=score_desc_tail(t),
+                      legend=legend_html({d["kind"] for d in es}, front="the best score so far", par=bool(par),
+                                         levels=bool(lv)),
+                      note=score_note(t, levels=bool(lv), undated=len(undated)))
+    if slot is None:
+        return ('<div class="chart-slot empty" id="over-time" data-hook="score-chart"><p>No entry has a date: '
+                f"the history of this task cannot be drawn here.</p>{score_note(t, chart=False)}</div>")
+    return slot
+
+
+def score_slot(pts, *, par, levels=(), named="", unit, value_fmt, until, title, desc_tail, legend, note):
+    """The score card's drawing: the score of each entry by date (svgplot.score_chart; `pts`, `par`, `levels` as it
+    takes them) on a linear and a log axis, a wide and a compact drawing of each (charts.js shows one: the scale
+    switch, `scale_toggle`, and the page's width), the chart opening on the log axis; then `named` (the levels named
+    under a phone's drawing), the `legend` and the `note` under it. A ranked task's page (`score_html`) and an
+    exploration task's page (explorepage.score_card_html, which `build_site` hands this function) both draw their
+    score card through it. None when no entry has a date (nothing to draw)."""
+    svgs = {(log, compact): svgplot.score_chart(
+                pts, par=par, levels=levels, log=log, unit=unit, value_fmt=value_fmt, until=until or None,
+                compact=compact, title=title + (", log scale" if log else ""), desc_tail=desc_tail)
+            for log in (False, True) for compact in (False, True)}
+    if not svgs[(False, False)]:
+        return None
+    variants = "".join(
+        f'<div class="chart-variant" data-scale="{"log" if log else "linear"}" '
+        f'data-size="{"compact" if compact else "wide"}"{"" if log else " hidden"}>{svgs[(log, compact)]}</div>'
+        for log in (False, True) for compact in (False, True))
     return (f'<div class="chart-slot" id="over-time" data-hook="score-chart">'
             f'<figure class="chart-figure"><div class="chart-box" data-score-chart>{variants}</div>{named}'
-            + legend_html({d["kind"] for d in es}, front="the best score so far", par=bool(par), levels=bool(lv))
-            + "</figure>" + score_note(t, levels=bool(lv), undated=len(undated)) + "</div>")
+            + legend + "</figure>" + note + "</div>")
+
+
+def scale_toggle():
+    """The score card's linear/log switch, hidden until charts.js shows it; the chart opens on the log axis (decided
+    2026-11-24)."""
+    return (f'<div class="chart-tools" data-scale-toggle hidden>'
+            f'{page.seg(["Linear", "Log"], 1, label_text="scale of the score axis")}</div>')
 
 
 def nocase(text_html):
@@ -3162,10 +3189,7 @@ def as_of():
 def score_actions(t):
     """The score card's head: the unit, and the linear/log switch (shown by charts.js); the chart opens on the log
     axis (decided 2026-11-24)."""
-    tog = ""
-    if entries(t):
-        tog = (f'<div class="chart-tools" data-scale-toggle hidden>'
-               f'{page.seg(["Linear", "Log"], 1, label_text="scale of the score axis")}</div>')
+    tog = scale_toggle() if entries(t) else ""
     return (f'<span class="label">{pdk_text("", "ASAP7 routed · ")}area × time · {nocase(esc(combined.UNIT))} · lower is '
             f'better</span>{tog}')
 
@@ -7911,7 +7935,13 @@ def build_site(*, offline=False, strict=False, revision=None, config=None, denyl
                 reference_detail_page(site, t, ref, ge_tables)
         licence_texts(site, t)
     for t in site.explore_tasks:
-        explorepage.task_page(site, lbx, t, rel_link, read_text, BuildError)
+        explorepage.task_page(site, lbx, t, rel_link, read_text, BuildError,
+                              charts=types.SimpleNamespace(score_slot=score_slot, scale_toggle=scale_toggle,
+                                                           legend_html=legend_html, as_of=as_of,
+                                                           yosys=lambda: rating_build()["yosys"]["version"],
+                                                           rating_anchor=RATING_BUILD_ANCHOR,
+                                                           figures=lambda t_, here, designs: task_figures_html(
+                                                               site, t_, here, designs=designs)))
     trusted_pages(site, tasks)
     rules_page(site, refusals, tasks)
     reproduce_page(site, tasks)

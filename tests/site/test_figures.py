@@ -71,7 +71,8 @@ def explore_entries():
     out = {}
     d = os.path.join(SVGOLF, "leaderboard", "explore")
     for name in sorted(os.listdir(d)):
-        if name.endswith(".json"):
+        # (entered.json beside the boards: when each entry entered its board, exploreboard.py `dates_path`)
+        if name.endswith(".json") and name != "entered.json":
             with open(os.path.join(d, name), encoding="utf-8") as fh:
                 board = json.load(fh)
             with open(os.path.join(SVGOLF, "tasks", board["task"], "task.json"), encoding="utf-8") as fh:
@@ -539,6 +540,13 @@ class ModelTest(unittest.TestCase):
                 self.assertEqual(sorted(changed), sorted(k for k in set(mine) | set(theirs)
                                                         if mine.get(k) != theirs.get(k)))
                 self.assertEqual(figs.get(f"gemm-{entry.replace('_', '-')}").designs, (sha,))
+        # the task page's figure (2026-11-30): the machine they build on, fip's, with nothing marked
+        self.assertEqual(by_name["fip"], matmul.GEMM_MACHINE)
+        self.assertEqual(figs.get("gemm-machine").designs, (matmul.GEMM_MACHINE,))
+        plain = figs.svg_of(figs.get("gemm-machine"), alt="a", uid="u")
+        self.assertNotIn("b-hot", plain)
+        self.assertNotIn("Marked", plain)
+        self.assertIn("b-hot", figs.svg_of(figs.get("gemm-fip-sign"), alt="a", uid="u"))
         m = matmul.gemm_system()
         self.assertEqual((m["rows"], m["cells_per_row"], m["cells"]), (128, 64, 8192))
 
@@ -595,7 +603,8 @@ class GemmHierarchyTest(unittest.TestCase):
     def test_the_machine_of_every_entry(self):
         sram = os.path.join(SVGOLF, "tasks", "gemm", "env", "sram_asap7.sv")
         with tempfile.TemporaryDirectory() as tmp:
-            for entry, (sha, _, _, lgd) in matmul.GEMM_ENTRIES.items():
+            drawn = [*matmul.GEMM_ENTRIES.items(), ("fip", (matmul.GEMM_MACHINE, None, (), 4))]  # + the task page's
+            for entry, (sha, _, _, lgd) in drawn:
                 with self.subTest(entry=entry):
                     out = os.path.join(tmp, "h.json")
                     subprocess.run(yosys_cmd() + ["-q", "-p", f"read_verilog -sv {EXPLORE[sha][2]} {sram}; "

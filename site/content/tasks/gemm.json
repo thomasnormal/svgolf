@@ -4,5 +4,12 @@
   "sections": ["The first entries", "The interface", "Scoring", "What the check does not show", "Set up (once)",
                "Checking an entry", "The golfing loop", "Submitting an entry"],
   "folded": ["What a design may use", "What a proof will have to show"],
-  "files": ["task.json", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"]
+  "files": ["task.json", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"],
+  "figures": [
+    {
+      "name": "gemm-machine",
+      "alt": "The inner-product machine at LGE = 7: the weight memory outside; the control, the weight correction, the activation buffer and the skew, an array of 128 rows of 64 cells with their sums and output stages, and the result FIFO; nothing marked.",
+      "caption": "The inner-product machine of the entry `fip`, which the six inner-product entries build on: the weight memory outside, read in bursts; the control, the weight correction, the activation buffer and the skew; an array of 128 rows of 64 cells, each row with its sums in two SRAM blocks and an output stage; and the result FIFO. Each of those entries' writeups draws it again with what that entry changes in the accent."
+    }
+  ]
 }

@@ -1237,7 +1237,8 @@ svg.chart a:focus .hit, svg.chart a:focus-visible .hit { fill: var(--hover); str
   font: var(--fs-xs)/1.5 var(--mono); color: var(--text-2);
 }
 .chart-tip[hidden] { display: none; }
-.chart-tip strong { display: block; color: var(--text); font-size: var(--fs-sm); font-family: var(--font); }
+.chart-tip strong { display: block; color: var(--text); font-size: var(--fs-sm); font-family: var(--font);
+  overflow-wrap: anywhere; }                     /* a name longer than the tip (an exploration entry's) breaks */
 .chart-tip span { display: block; white-space: nowrap; }
 @media (max-width: 30rem) { .chart-tip span { white-space: normal; overflow-wrap: anywhere; } }   /* a phone: no clipped line */
 .explorer-controls { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); align-items: end; margin: 0 0 var(--sp-3); }

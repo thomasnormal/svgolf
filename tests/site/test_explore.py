@@ -4,7 +4,8 @@
 
 An exploration task has no statement: its entries are UNPROVED and its score is COMPOSED. The tests hold the site to
 that: the task page and the home page's card say so, the board is not a leaderboard, and nothing of the task is among
-the ranked tasks' data, the latest records or the machine-readable boards.
+the ranked tasks' data, the latest records or the machine-readable boards. Since 2026-11-30 the page has a ranked task
+page's layout (the Score card first), the differences listed with their reasons (explorepage.DIFFERENCES).
 """
 import contextlib
 import html
@@ -16,6 +17,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SVGOLF = os.path.dirname(os.path.dirname(HERE))
@@ -73,7 +75,7 @@ class ExplorePages(unittest.TestCase):
             with self.subTest(task=t):
                 self.assertIn("exploration: unproved entries", text)
                 self.assertIn("Exploration board", text)
-                self.assertIn("unproved · composed · lower is better", text)
+                self.assertIn("unproved · composed · by score", text)
                 self.assertIn("Not a leaderboard: no entry here has a proof.", text)
                 self.assertIn("no wires, no clock tree", text)
                 self.assertIn("which a wrong design can pass too", text)
@@ -86,8 +88,9 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("As arithmetic on the board's figures, not a measurement", text)
                 self.assertIn("none yet: every entry is unproved", text)
                 self.assertIn("What a proof will have to show", text)
-                # none of the ranked pages' words: no record, no leaderboard card, no under par, no course selector text
-                for word in ("Leaderboard", "under par", "record holder", "How to submit", "kernel-checked proof of the "
+                # none of the words that would claim a proof: no record, no leaderboard card, no route to submit one
+                # (since 2026-11-30 the page has a ranked page's layout and its numbers box, Under par included)
+                for word in ("Leaderboard", "Record", "record holder", "How to submit", "kernel-checked proof of the "
                              "statement, recorded"):
                     self.assertNotIn(word, text)
                 self.assertNotIn('id="leaderboard"', page)
@@ -119,6 +122,156 @@ class ExplorePages(unittest.TestCase):
             self.assertIsNotNone(par)
             par_row = next(r for r, n in zip(rows, order) if n == par["name"])
             self.assertEqual(text_of(re.findall(r"<td[^>]*>(.*?)</td>", par_row, re.S)[2]), "1.000")
+
+    def test_the_task_page_opens_with_the_score_card_of_its_entries(self):
+        """Decided 2026-11-30 (the owner: the exploration page "should show a plot at the top, like the other tasks"):
+        under the head, where a ranked task's page has it, the Score card drawn through the ranked card's own code path
+        (build.py `score_slot`, svgplot.score_chart): the score of each entry by the date it entered the board
+        (leaderboard/explore/entered.json), on a log and a linear axis with the switch in the card's head, the best
+        score so far, par's dashed line and par's ring, every entry a mark linked to its page (else its design file)
+        with its date and score in the tooltip; "lower is better" on the y axis; the exploration's words (the card's
+        head says unproved and composed, par's margin note "unproved", the caption links what the check does not
+        show); the board's unit, mm²·ms per job."""
+        for t in self.tasks:
+            board = xb.load(t)
+            dates = xb.entered(t)
+            page = self.read(f"explore/{t}/index.html")
+            m = re.search(r'<section class="card[^"]*" id="score">(.*?)</section>', page, re.S)
+            with self.subTest(task=t):
+                self.assertIsNotNone(m)
+                card = m.group(1)
+                self.assertLess(page.index('id="numbers"'), page.index('id="score"'))
+                self.assertLess(page.index('id="score"'), page.index('id="board"'))
+                self.assertNotIn('id="plot"', page)                            # no card a ranked page has not
+                text = text_of(card)
+                self.assertTrue(text.startswith("Score"), text[:40])
+                self.assertIn("unproved · composed · area × time per job · mm²·ms · lower is better", text)
+                self.assertIn('data-scale-toggle hidden', card)                     # the ranked card's switch
+                self.assertIn('<div class="chart-slot" id="over-time" data-hook="score-chart">', card)
+                self.assertIn("every entry is UNPROVED", text)
+                self.assertIn("It is a COMPOSED score", text)
+                self.assertIn("What the score, Par, Best entry and Under par mean", text)
+                self.assertIn('<details class="note" id="score-terms"><summary>', card)
+                self.assertIn('<p id="score-terms-text">', card)
+                self.assertIn('href="#what-the-check-does-not-show"', card)
+                self.assertIn('href="#scoring"', card)
+                self.assertIn("entry (unproved)", text)
+                self.assertIn("par, the plain design (unproved)", text)
+                self.assertIn("the best score so far", text)
+                variants = re.findall(r'<div class="chart-variant" data-scale="(\w+)" data-size="(\w+)"([^>]*)>', card)
+                self.assertEqual(sorted((s, z, "hidden" in rest) for s, z, rest in variants),
+                                 [("linear", "compact", True), ("linear", "wide", True), ("log", "compact", False),
+                                  ("log", "wide", False)])                         # it opens on the log axis
+                svgs = re.findall(r'<svg class="chart[^"]*".*?</svg>', card, re.S)
+                self.assertEqual(len(svgs), 4)
+                for svg in svgs:
+                    self.assertIn("score (mm²·ms per job)", svg)
+                    self.assertIn("· lower is better</text>", svg)
+                    self.assertIn(">date entered</text>", svg)
+                    self.assertIn('class="par-line"', svg)
+                    self.assertIn('class="frontier"', svg)
+                wide = svgs[[i for i, (s, z, _) in enumerate(variants) if (s, z) == ("log", "wide")][0]]
+                par = xb.par_entry(board)
+                self.assertIn(f"{xb.mm2ms(par):.2f} · unproved</text>", wide)       # par's margin note
+                marks = re.findall(r'<a href="([^"]+)" aria-label="[^"]*"><g class="mark([^"]*)" data-kind="(\w+)" '
+                                   r'data-entry="([^"]+)"[^>]*data-tip="([^"]*)"', wide)
+                self.assertEqual(sorted(x[3] for x in marks), sorted(e["name"] for e in board["entries"]))
+                best = xb.ordered(board)[0]["name"]
+                for href, cls, kind, name, tip in marks:
+                    e = next(x for x in board["entries"] if x["name"] == name)
+                    tip = html.unescape(tip)
+                    with self.subTest(entry=name):
+                        self.assertEqual(kind, "reference" if e.get("par") else "record")
+                        self.assertEqual(href, f"entries/{name}.html" if "player" in e else f"entries/{name}.sv")
+                        if re.match(r"\d+ entries at this point\n", tip):       # set side by side: one tooltip
+                            self.assertIn(f"{e['title']} · {name} · {xb.mm2ms(e):.2f}", tip)
+                            continue
+                        self.assertIn(f" · {dates[name]}", tip)
+                        self.assertIn(f"Score: {xb.mm2ms(e):.2f} mm²·ms per job", tip)
+                        self.assertEqual(f"entry by {e.get('player')}" in tip, "player" in e)
+                        if name == best:
+                            self.assertIn("best", cls.split())                     # the last new best: the large dot
+
+    def test_the_page_has_a_ranked_task_pages_layout(self):
+        """Decided 2026-11-30 (the owner: "I just wanted the task to look the same as all the other tasks"): the page is
+        a ranked task page's (build.py `task_page`), card for card, where the data allows: the head with the badges and
+        the numbers box (Par, Best entry in Record's place, Under par; each label a link to the Score card's
+        definitions), the Score card, then two columns, "This task" on the left and the board, At a glance and Files
+        on the right, the board a ranked board's list (page.board: rows by score, par's row, the first row marked when
+        it beats par) with every column folded under it. What differs is explorepage.DIFFERENCES, each with its reason;
+        the cards it says the page has not are not there."""
+        import explorepage
+        ranked = self.read("tasks/mul/index.html")
+
+        def outline(page_html):
+            """The cards before the two columns (their ids), and each column's cards (their titles or labels)."""
+            body = page_html[page_html.index('<header class="page-head">'):]
+            split = body.index('<div class="split">')
+            before = [i for i in re.findall(r'<(?:section|article) class="card[^"]*" id="([\w-]+)"', body[:split])
+                      if not i.endswith("-asap7pnr")]
+            cols = body[split:].split('<div class="col">')[1:3]
+            heads = re.compile(r'<(?:section|article|div) class="card[^"]*"[^>]*>\s*<div class="card-head"><div>'
+                               r'(?:<h2 class="card-title">|<p class="label[^"]*">)([^<]*)<')
+            return before, [heads.findall(c) for c in cols]
+        for t in self.tasks:
+            page = self.read(f"explore/{t}/index.html")
+            with self.subTest(task=t):
+                mine, cols = outline(page)
+                theirs, ranked_cols = outline(ranked)
+                self.assertEqual(mine, ["score"])                                  # the head, then the Score card
+                self.assertEqual(theirs[:1], ["score"])
+                self.assertEqual(cols, [["This task"], ["Exploration board", "At a glance", "Files"]])
+                self.assertEqual(ranked_cols[0][:1], ["This task"])
+                self.assertEqual([x for x in ranked_cols[1] if x != "Leaderboard"][:2], ["At a glance", "Files"])
+                head = page[page.index('<section id="numbers">'):page.index("</section>", page.index('id="numbers"'))]
+                self.assertEqual(re.findall(r"<dt>(.*?)</dt>", head),
+                                 [f'<a href="#score-terms-text">{x}</a>' for x in ("Par", "Best entry", "Under par")])
+                board = re.search(r'<section class="card[^"]*" id="board">(.*?)</section>', page, re.S).group(1)
+                rows = re.findall(r'<li(?: class="(lead|par)")?><span class="board-rank">', board)
+                entries = xb.ordered(xb.load(t))
+                self.assertEqual(len(rows), len(entries))
+                self.assertEqual(rows.count("par"), 1)
+                self.assertEqual(rows[0], "lead")                                  # the best entry beats par
+                self.assertIn("every column: score, × par, area, cycles per job, period", text_of(board))
+                for card_id in ("submit", "explore", "baselines", "leaderboard", "plot"):  # DIFFERENCES: none of them
+                    self.assertNotIn(f'id="{card_id}"', page)
+                self.assertEqual(len(explorepage.DIFFERENCES), 9)
+                for what, why in explorepage.DIFFERENCES:
+                    self.assertTrue(what and why)
+
+    def test_the_figures_under_the_statement_are_a_ranked_pages(self):
+        """The same hook as a ranked task page's (build.py `task_figures_html`, content/tasks/<t>.json `figures`,
+        2026-11-30): gemm's page shows the machine its entries build on, drawn from the entry fip's design with
+        nothing marked, under the README's opening and numbered, its caption's last line generated (the size drawn
+        against the scoring point, the design file, how figures are made); a figure of no entry fails the build."""
+        page = self.read("explore/gemm/index.html")
+        task = re.search(r'<article class="card[^"]*" id="task">(.*?)</article>', page, re.S).group(1)
+        figures = re.findall(r'<figure class="wfig" id="task-figure-(\d+)">(.*?)</figure>', task, re.S)
+        self.assertEqual([k for k, _ in figures], ["1"])
+        fig = figures[0][1]
+        self.assertLess(task.index('id="task-figure-1"'), task.index('id="the-first-entries"'))
+        self.assertIn('<span class="wfig-n">Figure 1.</span> The inner-product machine of the entry', fig)
+        self.assertIn("Drawn at the scoring size, LGE = 7, LAT = 32. Figure by the maintainers, generated from "
+                      "<code>fip.sv</code>", fig)
+        self.assertIn('href="../../rules.html#figures-in-a-writeup"', fig)
+        self.assertNotIn("b-hot", fig)                                     # nothing marked
+        self.assertNotIn("Accent:", fig)
+        ranked = self.read("tasks/mul/index.html")
+        self.assertIn('<figure class="wfig" id="task-figure-1">', ranked)  # the same block on a ranked page
+        site = mock.Mock()
+        site.content.return_value = {"figures": [{"name": "mul-array", "alt": "a", "caption": "c"}]}
+        task_ = mock.Mock()
+        task_.name = "gemm"
+        with self.assertRaisesRegex(build.BuildError, "is no figure drawn from a design of gemm"):
+            build.task_figures_html(site, task_, "explore/gemm/index.html", designs={})
+
+    def test_a_task_with_no_entry_has_no_score_card(self):
+        import explorepage
+        t = explorepage.ExploreTask("gemm", {}, {}, {"task": "gemm", "entries": []})
+        link = lambda here, to: to                                     # noqa: E731
+        self.assertEqual(explorepage.score_card_html(xb, t, "explore/gemm/index.html", link, {}, None), "")
+        self.assertEqual(explorepage.numbers_html(xb, t), "")
+        self.assertEqual(explorepage.board_html(xb, t, "explore/gemm/index.html", link), "<p>No entry yet.</p>")
 
     def test_the_entries_files_are_offered_byte_for_byte(self):
         for t in self.tasks:
@@ -170,11 +323,9 @@ class ExplorePages(unittest.TestCase):
             text = text_of(mine[0])
             self.assertIn("exploration", text)
             self.assertIn("exploration: unproved entries", text)
-            self.assertIn("Plain design", text)
-            self.assertIn("Best entry", text)
-            self.assertIn("Unproved", text)
-            for word in ("Par", "Record", "Under par"):                  # the ranked cards' three, never here
-                self.assertNotIn(f">{word}<", mine[0])
+            for word in ("Par", "Best entry", "Under par"):              # a ranked card's three (2026-11-30), with
+                self.assertIn(f">{word}<", mine[0])                       # Best entry in Record's place
+            self.assertNotIn(">Record<", mine[0])
 
     def test_nothing_of_it_is_in_the_ranked_data_or_the_latest_records(self):
         summary = json.loads(self.read("data/site.json"))

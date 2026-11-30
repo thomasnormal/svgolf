@@ -736,6 +736,7 @@ python3.12 leaderboard/exploreboard.py add --task gemm --name NAME --sv design.s
     --result result.json --title "..." [--note "..."] [--par] [--player HANDLE --assisted-by "..." ...]
 python3.12 leaderboard/exploreboard.py verify        # every entry's files are the ones it was checked on
 python3.12 leaderboard/exploreboard.py show --task gemm
+python3.12 leaderboard/exploreboard.py dates --check  # every entry has the date it entered its board
 ```
 
 `add` takes only a clean exploration run with a composed score, of exactly these files. An entry holds the files'
@@ -747,3 +748,9 @@ and keeps the records' rules: a note of at most 300 characters and a writeup,
 `leaderboard/explore/writeups/<task>/<name>.html`, of a record's writeup's form, which the site shows on the entry's
 own page. Its files sit in the task's `reference/` beside the maintainers' entries, marked `player` in `task.json`,
 as submitted (the generators leave them alone). Tests: `tests/leaderboard/test_exploreboard.py`.
+
+When each entry entered its board (2026-11-30; the site's Score card on the task's page plots the entries by it) is
+in `leaderboard/explore/entered.json`: `add` records the moment it adds a new name (an entry it replaces keeps its
+first date); the entries on the boards before that have the commit date (UTC) of the commit that first added their
+name to the board file, read once from the git history by `exploreboard.py dates`, which fails for an entry whose
+commit it cannot find (no date is made up). `dates --check` and the tests hold the file to the history.

@@ -338,6 +338,18 @@
     return tip;
   }
 
+  // Where a tooltip goes, up and down, in its chart's box (pure: tests/site/chartsjs_tip_check.js): above its mark
+  // when it fits there whole; else below it when it fits there; else (2026-11-30: a tall tooltip of a mark low in a
+  // phone's drawing, which the box, hiding what overflows it, cut off below) as low as the box holds it whole, over
+  // the mark, and at the box's top when it is taller than the box. `y`: the mark's top in the box; `h`: the mark's
+  // height; `tipH`, `boxH`: the tooltip's and the box's heights.
+  function tipTop(y, h, tipH, boxH) {
+    var above = y - tipH - 2, below = y + h + 2;
+    if (above >= 0) { return above; }
+    if (below + tipH <= boxH) { return below; }
+    return Math.max(0, boxH - tipH);
+  }
+
   function showTip(box, mark, clientX) {
     var lines = (mark.getAttribute("data-tip") || "").split("\n");
     var tip = tipFor(box);
@@ -355,8 +367,7 @@
     var x = cx - b.left + box.scrollLeft, y = r.top - b.top + box.scrollTop;
     var w = tip.offsetWidth, maxX = box.scrollWidth - w - 4;
     tip.style.left = Math.max(4, Math.min(maxX, x - w / 2)) + "px";
-    var above = y - tip.offsetHeight - 2;
-    tip.style.top = (above >= 0 ? above : y + r.height + 2) + "px";
+    tip.style.top = tipTop(y, r.height, tip.offsetHeight, box.clientHeight) + "px";
   }
 
   function wireTips(box) {

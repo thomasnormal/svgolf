@@ -12,6 +12,7 @@ reference point (the plain design), shown first.
         [--player HANDLE --assisted-by "TOOL OR MODEL" ...]
     python3.12 leaderboard/exploreboard.py verify [--task gemm]      # the files are the ones the entries were checked on
     python3.12 leaderboard/exploreboard.py show --task gemm
+    python3.12 leaderboard/exploreboard.py dates [--check]           # the date each entry entered its board
 
 `add` takes the result JSON of `python3.12 check.py tasks/<task> DESIGN.sv --unproved --declare DECLARE.json
 --json RESULT.json` and refuses anything but a clean exploration run (stage `unproved`, `exploration`, a composed
@@ -22,12 +23,23 @@ A PLAYER'S ENTRY (2026-11-26) names its player (`player`, a handle) and the tool
 most NOTES_MAX characters, and a writeup, `leaderboard/explore/writeups/<task>/<name>.html`, of a record's writeup's
 form (leaderboard.py `writeup_text_problems`: the title line `<h1>title</h1>`, then an HTML fragment the site renders
 safely, site/writeup.py). The maintainers' own entries (no `player`) need neither.
+
+WHEN AN ENTRY ENTERED ITS BOARD (2026-11-30; the site's score chart plots each entry at it): `leaderboard/explore/
+entered.json`, {task: {name: {"entered": "YYYY-MM-DDTHH:MM:SSZ" (UTC), "from": "add" | "history"}}}. `add` records
+the moment it adds a new name ("add"; an entry it replaces keeps its date). The entries on the boards before that
+have the date of the commit (its commit date, UTC) that first added their name to the board file, read once from
+the git history by `dates` ("history"), as site/gen_reference_dates.py reads the references' dates; an entry whose
+first commit is not in the history fails it: no date is made up. `dates --check` (and the tests) hold the file to
+the history: a "history" date is that commit's, an "add" date is not after it. Every entry needs a date
+(`problems`).
 """
 import argparse
+import datetime
 import hashlib
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +78,107 @@ def task_names(tasks_dir=None):
 
 def board_path(task, board_dir=None):
     return os.path.join(board_dir or BOARD_DIR, f"{task}.json")
+
+
+def dates_path(board_dir=None):
+    """The file of the dates the entries entered their boards (every exploration task's)."""
+    return os.path.join(board_dir or BOARD_DIR, "entered.json")
+
+
+DATES_COMMENT = ("When each exploration entry entered its board (UTC): `from` \"add\", the moment exploreboard.py "
+                 "`add` added it; `from` \"history\", the commit date of the commit that first added its name to the "
+                 "board file, read from the git history by `exploreboard.py dates`. The site's score chart plots the "
+                 "entries at these dates.")
+
+
+def load_dates(board_dir=None):
+    """{task: {name: {"entered", "from"}}} (`dates_path`; {} without the file)."""
+    path = dates_path(board_dir)
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
+def save_dates(dates, board_dir=None):
+    os.makedirs(board_dir or BOARD_DIR, exist_ok=True)
+    out = {"_comment": DATES_COMMENT, **{t: dict(sorted(v.items())) for t, v in sorted(dates.items()) if v}}
+    with open(dates_path(board_dir), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+
+
+def entered(task, board_dir=None):
+    """{name: the date it entered the board} of `task`'s entries that have one."""
+    return {n: d["entered"] for n, d in load_dates(board_dir).get(task, {}).items()}
+
+
+def utc_now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def first_added(task, name, board_dir=None, root=None):
+    """The commit date (UTC) of the oldest commit whose diff adds or removes `"name": "<name>"` in `task`'s board
+    file, from the git history of the repository the file is in; None without such a commit (no history, or a
+    shallow copy without it)."""
+    root = root or SVGOLF
+    path = os.path.relpath(board_path(task, board_dir), root)
+    try:
+        out = subprocess.run(["git", "-C", root, "log", "--format=%ct", f'-S"name": "{name}"', "--", path],
+                             capture_output=True, text=True, timeout=120, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    stamps = out.stdout.split() if out.returncode == 0 else []
+    if not stamps:
+        return None
+    when = datetime.datetime.fromtimestamp(int(stamps[-1]), tz=datetime.timezone.utc)
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def fill_dates(boards, dates, first=None):
+    """`dates` with every entry of `boards` ({task: board}) dated: an entry with a date keeps it; one without gets
+    its first commit's date (`first(task, name)`, `first_added` by default; "history"), or the generator fails
+    (BoardError): no date is made up. Entries no longer on a board are dropped."""
+    first = first or (lambda task, name: first_added(task, name))
+    out, missing = {}, []
+    for task, board in sorted(boards.items()):
+        have = dates.get(task, {})
+        for e in board["entries"]:
+            if e["name"] in have:
+                out.setdefault(task, {})[e["name"]] = have[e["name"]]
+                continue
+            when = first(task, e["name"])
+            if when is None:
+                missing.append(f"{task}: entry {e['name']}")
+            else:
+                out.setdefault(task, {})[e["name"]] = {"entered": when, "from": "history"}
+    if missing:
+        raise BoardError("no commit in the git history adds " + ", ".join(missing) + " to its board: the date it "
+                         "entered cannot be read (an entry `add` adds records its date when it is added)")
+    return out
+
+
+def dates_problems(boards, dates, first=None):
+    """Where `dates` disagrees with the git history (`first(task, name)`): a "history" date that is not the date of
+    the commit that first added the entry, an "add" date after it. An entry whose commit is not in the history
+    (a shallow copy, or an entry not committed yet) is not compared."""
+    first = first or (lambda task, name: first_added(task, name))
+    bad = []
+    for task, board in sorted(boards.items()):
+        for e in board["entries"]:
+            d = dates.get(task, {}).get(e["name"])
+            if d is None:
+                continue
+            when = first(task, e["name"])
+            if when is None:
+                continue
+            if d.get("from") == "history" and d["entered"] != when:
+                bad.append(f"{task}: entry {e['name']}: entered {d['entered']}, but the commit that first added it is "
+                           f"of {when}")
+            elif d.get("from") == "add" and d["entered"] > when:
+                bad.append(f"{task}: entry {e['name']}: entered {d['entered']}, after the commit that first added it "
+                           f"({when})")
+    return bad
 
 
 def writeup_path(task, name, board_dir=None):
@@ -183,7 +296,9 @@ def entry_from_result(task, name, sv, declare, result, title, note, par=False, r
     }
 
 
-def add(task, entry, board_dir=None):
+def add(task, entry, board_dir=None, now=None):
+    """Put `entry` on `task`'s board (an entry of the same name is replaced) and, for a new name, record the moment
+    it entered (`now`, else the clock, UTC; "add"); a replaced entry keeps the date it first entered."""
     board = load(task, board_dir)
     if entry.get("par"):
         for e in board["entries"]:
@@ -194,6 +309,10 @@ def add(task, entry, board_dir=None):
     os.makedirs(board_dir or BOARD_DIR, exist_ok=True)
     with open(board_path(task, board_dir), "w") as fh:
         fh.write(json.dumps(board, indent=1, sort_keys=True) + "\n")
+    dates = load_dates(board_dir)
+    if entry["name"] not in dates.get(task, {}):
+        dates.setdefault(task, {})[entry["name"]] = {"entered": now or utc_now(), "from": "add"}
+        save_dates(dates, board_dir)
     return board
 
 
@@ -207,7 +326,14 @@ def problems(task, board_dir=None, root=None):
     except (BoardError, ValueError) as e:
         return [str(e)]
     bad, seen = [], set()
+    try:
+        when = entered(task, board_dir)
+    except (OSError, ValueError) as e:
+        return [f"{dates_path(board_dir)}: {e}"]
     for e in board["entries"]:
+        if e["name"] not in when:
+            where = os.path.relpath(dates_path(board_dir), root)
+            bad.append(f"{task}: entry {e['name']} has no date it entered the board ({where}: `exploreboard.py dates`)")
         if e["name"] in seen:
             bad.append(f"{task}: entry {e['name']} twice")
         seen.add(e["name"])
@@ -254,8 +380,27 @@ def main(argv=None):
     v.add_argument("--task")
     s = sub.add_parser("show")
     s.add_argument("--task", required=True)
+    d = sub.add_parser("dates", help="date the entries that have no date from the git history")
+    d.add_argument("--check", action="store_true", help="only report: an entry without a date, a date the history "
+                   "contradicts")
     args = ap.parse_args(argv)
     try:
+        if args.cmd == "dates":
+            boards = {t: load(t) for t in task_names()}
+            dates = load_dates()
+            if args.check:
+                bad = [f"{t}: entry {e['name']} has no date" for t, b in boards.items() for e in b["entries"]
+                       if e["name"] not in dates.get(t, {})] + dates_problems(boards, dates)
+                for b in bad:
+                    print(f"[FAIL] {b}")
+                if not bad:
+                    print(f"[ok] the dates of {sum(len(b['entries']) for b in boards.values())} entries")
+                return 1 if bad else 0
+            new = fill_dates(boards, dates)
+            save_dates(new)
+            print(f"[ok] wrote {os.path.relpath(dates_path(), SVGOLF)}: "
+                  f"{sum(len(v) for v in new.values())} entries")
+            return 0
         if args.cmd == "add":
             with open(args.result) as fh:
                 result = json.load(fh)

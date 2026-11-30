@@ -145,6 +145,43 @@ class Board(unittest.TestCase):
         self.assertEqual([p for p in xb.problems("gemm", self.boards, self.root)],
                          ["gemm: writeups/gemm/a.html is the writeup of no player's entry"])
 
+    def test_add_records_when_an_entry_entered_and_a_replaced_entry_keeps_its_date(self):
+        xb.add("gemm", self.entry("a", par=True), self.boards, now="2026-12-01T10:00:00Z")
+        xb.add("gemm", self.entry("b"), self.boards)                           # the clock
+        dates = xb.load_dates(self.boards)["gemm"]
+        self.assertEqual(dates["a"], {"entered": "2026-12-01T10:00:00Z", "from": "add"})
+        self.assertRegex(dates["b"]["entered"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(dates["b"]["from"], "add")
+        xb.add("gemm", self.entry("a", par=True), self.boards, now="2026-12-09T00:00:00Z")    # replaced: date kept
+        self.assertEqual(xb.entered("gemm", self.boards)["a"], "2026-12-01T10:00:00Z")
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        os.remove(xb.dates_path(self.boards))                                   # every entry needs its date
+        self.assertEqual(sorted(p for p in xb.problems("gemm", self.boards, self.root) if "has no date" in p),
+                         [f"gemm: entry {n} has no date it entered the board (boards/entered.json: `exploreboard.py "
+                          "dates`)" for n in ("a", "b")])
+
+    def test_the_generator_dates_from_the_history_and_never_makes_a_date_up(self):
+        boards = {"gemm": {"entries": [{"name": "a"}, {"name": "b"}, {"name": "c"}]}}
+        have = {"gemm": {"a": {"entered": "2026-11-26T04:12:21Z", "from": "history"},
+                         "gone": {"entered": "2026-11-20T00:00:00Z", "from": "add"}}}
+        history = {"a": "2026-11-26T04:12:21Z", "b": "2026-11-27T00:53:49Z", "c": None}
+        with self.assertRaises(xb.BoardError) as cm:                 # c: no commit adds it
+            xb.fill_dates(boards, have, first=lambda task, name: history[name])
+        self.assertIn("gemm: entry c", str(cm.exception))
+        self.assertNotIn("entry b", str(cm.exception))
+        boards["gemm"]["entries"].pop()
+        got = xb.fill_dates(boards, have, first=lambda task, name: history[name])
+        self.assertEqual(got, {"gemm": {"a": {"entered": "2026-11-26T04:12:21Z", "from": "history"},
+                                        "b": {"entered": "2026-11-27T00:53:49Z", "from": "history"}}})   # gone dropped
+        # the history check: a "history" date is the first commit's, an "add" date not after it
+        self.assertEqual(xb.dates_problems(boards, got, first=lambda task, name: history[name]), [])
+        got["gemm"]["b"]["entered"] = "2026-11-28T00:00:00Z"
+        self.assertEqual(len(xb.dates_problems(boards, got, first=lambda task, name: history[name])), 1)
+        got["gemm"]["b"] = {"entered": "2026-11-27T00:50:00Z", "from": "add"}            # added, then committed
+        self.assertEqual(xb.dates_problems(boards, got, first=lambda task, name: history[name]), [])
+        got["gemm"]["b"] = {"entered": "2026-11-27T01:00:00Z", "from": "add"}            # after its commit: wrong
+        self.assertEqual(len(xb.dates_problems(boards, got, first=lambda task, name: history[name])), 1)
+
     def test_an_empty_board(self):
         self.assertEqual(xb.load("gemm", self.boards)["entries"], [])
         self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
@@ -183,6 +220,22 @@ class Repository(unittest.TestCase):
                     self.assertEqual(mine.get("player"), e.get("player"))
                     if "player" in e:
                         self.assertTrue(os.path.isfile(xb.writeup_path(t, e["name"])))
+
+
+    def test_the_entry_dates_match_the_git_history(self):
+        """leaderboard/explore/entered.json against the repository's history (`exploreboard.py dates --check`): a date
+        read from the history is the commit date of the commit that first added the entry to its board file; a date
+        `add` recorded is not after that commit. In a shallow copy without those commits (a pull request's checkout)
+        nothing is compared."""
+        boards = {t: xb.load(t) for t in xb.task_names()}
+        dates = xb.load_dates()
+        for t, board in boards.items():
+            for e in board["entries"]:
+                self.assertIn(e["name"], dates.get(t, {}), f"{t}: {e['name']} has no date")
+        compared = [(t, e["name"]) for t, b in boards.items() for e in b["entries"] if xb.first_added(t, e["name"])]
+        if not compared:
+            self.skipTest("the git history does not hold the commits that added the entries (a shallow copy)")
+        self.assertEqual(xb.dates_problems(boards, dates), [])
 
 
 if __name__ == "__main__":

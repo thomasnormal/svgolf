@@ -776,6 +776,9 @@ GEMM_ENTRIES = {
     "fip_row_off17_fifo8hi_add44_csa3_fix1000": ("1390d91ef5b084f311db6bd45d3ac6a665089629e6ed5c5d629129b535162334",
         "fip_row_off17_csa3", ('gemm', 'gemm_rowf', 'gemm_skewp', 'gemm_wcorr'), 3),
 }
+# the machine the entries build on, fip.sv, drawn with nothing marked: the figure under the task's statement
+# (site/content/tasks/gemm.json `figures`, 2026-11-30)
+GEMM_MACHINE = "40d15808c8a070ad807f010fe00d96d5a133178743b84ab99a7850687dca3940"
 
 
 def gemm_system(lge=GEMM_LGE, fifo_lgd=4):
@@ -790,7 +793,9 @@ def gemm_system(lge=GEMM_LGE, fifo_lgd=4):
 
 
 def gemm_figure(entry):
-    _, base, changed, lgd = GEMM_ENTRIES[entry]
+    """The machine of `entry` with what it changes from the entry it is built on in the accent; of "fip", the machine
+    they all build on, with nothing marked."""
+    _, base, changed, lgd = (GEMM_MACHINE, None, (), 4) if entry == "fip" else GEMM_ENTRIES[entry]
     m = gemm_system(fifo_lgd=lgd)
     w, h = 704, 392
     d = Drawing(w, h)
@@ -843,8 +848,9 @@ def gemm_figure(entry):
     d.arrow(ax + 230, 254, ax + 230, 292, "e")
     d.arrow(ax + 256, 312, 700, 312, "e-blue")
     d.text(700, 304, "y: results", "t-mono", "end")
-    d.text(10, 360, "Accent: what this entry changes", "t-note")
-    d.text(10, 374, f"from {base}.", "t-note")
+    if changed:
+        d.text(10, 360, "Accent: what this entry changes", "t-note")
+        d.text(10, 374, f"from {base}.", "t-note")
     names = {"gemm": "the top module (control, the FIFO's depth)", "gemm_cellf": "the cell",
              "gemm_rowf": "the row", "gemm_wcorr": "the weight correction", "gemm_skewp": "the skew",
              "gemm_xbuf": "the activation buffer", "gemm_scale": "the output stage"}
@@ -852,8 +858,9 @@ def gemm_figure(entry):
             f"in bursts; beside it the accelerator with its control, a weight-correction unit of {m['wcorr']} "
             f"products, an activation buffer of {m['xbuf_banks'] * m['xbuf_blocks_per_bank']} SRAM blocks feeding "
             f"the skew, an array of {m['rows']} rows of {m['cells_per_row']} cells ({m['cells']} cells), each row "
-            f"with two accumulator SRAM blocks and an output stage, and a result FIFO of {m['fifo']} entries. "
-            f"Marked: what {entry} changes from {base}: " + ", ".join(names[c] for c in changed) + ".")
+            f"with two accumulator SRAM blocks and an output stage, and a result FIFO of {m['fifo']} entries."
+            + (f" Marked: what {entry} changes from {base}: " + ", ".join(names[c] for c in changed) + "."
+               if changed else ""))
     return d, desc
 
 
@@ -932,3 +939,5 @@ for _name, _shas, _make in (
 for _entry, (_sha, _base, _changed, _lgd) in GEMM_ENTRIES.items():
     register(f"gemm-{_entry.replace('_', '-')}", task="gemm", designs=[_sha], drawn_at=GEMM_SCORED,
              scored_at=GEMM_SCORED, make=(lambda e: lambda: _fit(lambda: gemm_figure(e)))(_entry))
+register("gemm-machine", task="gemm", designs=[GEMM_MACHINE], drawn_at=GEMM_SCORED, scored_at=GEMM_SCORED,
+         make=lambda: _fit(lambda: gemm_figure("fip")))

@@ -1,10 +1,19 @@
 """The pages of an EXPLORATION task (kind `explore-stream`: a task without a trusted statement yet).
 
-An exploration task has no proved records, no par of a ranked board and no leaderboard. Its page shows the task
-(the README's own sections), and an exploration board of UNPROVED entries (leaderboard/explore/<task>.json), every
-number labelled `composed` and `unproved`, on a page of its own kind: nothing of it appears on a ranked board, in
-the latest records, in the charts or in the machine-readable boards. Its pages are under explore/, not tasks/. The
-home page lists it in a block of its own under the ranked tasks' cards, headed "Exploration".
+An exploration task has no proved records and no leaderboard: its entries are UNPROVED (leaderboard/explore/<task>.json)
+and their scores COMPOSED, and nothing of it appears on a ranked board, in the latest records, in the ranked tasks'
+charts or in the machine-readable boards. Its pages are under explore/, not tasks/; the home page lists it in a block
+of its own under the ranked tasks' cards, headed "Exploration".
+
+THE TASK PAGE LOOKS LIKE A RANKED TASK'S (decided 2026-11-30, the owner: "I just wanted the task to look the same as
+all the other tasks"): build.py `task_page`'s layout, card for card, wherever the data allows, with the words honesty
+needs. The head (crumbs, title and id, subtitle, the badges, the numbers box Par / Best entry / Under par, each label
+linking its definition), then the Score card through the ranked card's own code path (build.py `score_slot`, handed
+in as `charts`: the score of each entry by the date it entered the board, leaderboard/explore/entered.json), then the
+two columns: "This task" (the README's sections) on the left; on the right the board as a ranked board's list (rows
+by score, par's row in its place, "every column" folded under it), "At a glance" and "Files". Where it differs, and
+why, is `DIFFERENCES`. A merge into one generator for both kinds of task is not done (the report of 2026-11-30 says
+what it would take).
 
 build.py calls `collect` (the tasks), `home_html` (the home page's block) and `task_page` (the page and the files
 it offers). The texts come from the task's README.md; site/content/tasks/<t>.json gives the display title and
@@ -27,10 +36,29 @@ import writeup
 esc = html.escape
 code = page.code
 
+# Where the task page differs from a ranked task's page (build.py `task_page`), and why (2026-11-30).
+DIFFERENCES = (
+    ("no task number in the title", "the numbers are the ranked tasks' order on the front page"),
+    ("the badge \"exploration: unproved entries\" in place of \"open for submissions\", and \"ASAP7 · composed "
+     "score\"", "honesty: nothing here is proved, and the score is composed"),
+    ("\"Best entry\" in place of \"Record\" in the numbers box", "honesty: a record is a proved design"),
+    ("one course: no sky130 view, no routed ASAP7 view", "the score is composed on the ASAP7 cells-only view alone"),
+    ("the board is the \"Exploration board\", its rows numbered by score, with \"Not a leaderboard\" under it",
+     "honesty: no entry has a proof"),
+    ("\"This task\" shows the README's sections, no Statement, Interface and trusted statement, no Proving guide",
+     "there is no statement yet"),
+    ("no \"How to submit\" card and no \"First submission\" line", "entries are added to the board by its tool, "
+     "leaderboard/exploreboard.py, not by a record's pull request"),
+    ("no \"Compare the designs\" card", "its explorer reads the ranked metrics (build.py `task_metrics`, "
+     "`page_data`); the composed numbers have none yet"),
+    ("no Baselines card", "the task has no baselines"),
+)
+
 
 class ExploreTask:
-    def __init__(self, name, task, info, board):
+    def __init__(self, name, task, info, board, entered=None):
         self.name, self.task, self.info, self.board = name, task, info, board
+        self.entered = entered or {}        # entry name -> the date it entered the board (exploreboard.entered)
         self.dir = f"svgolf/tasks/{name}"
         self.page = f"explore/{name}/index.html"       # (not under tasks/: those are the ranked tasks' pages)
         self.title = info.get("title") or task.get("title", name)
@@ -59,7 +87,7 @@ def collect(site, lbx, names, tasks_dir, listing, build_error):
         bad = lbx.problems(name)
         if bad:
             raise build_error("exploration board: " + "; ".join(bad))
-        out.append(ExploreTask(name, task, info, lbx.load(name)))
+        out.append(ExploreTask(name, task, info, lbx.load(name), lbx.entered(name)))
     return out
 
 
@@ -108,31 +136,82 @@ def card_html(lbx, t, here, rel_link):
             + f'<div class="tags">{status_badge()}</div>{number}</li>')
 
 
-def numbers_html(lbx, t):
-    """The task's numbers, in the ranked tasks' place but under other names: the plain design and the best entry
-    (composed scores, never "par" and "record" of a ranked board), and how many entries there are, all unproved."""
+def factors(e):
+    """An entry's score as its two factors, as a ranked board writes a score's ('460.4 µm² × 2.60 ns'): its area and
+    its time per job, cycles × period ('3.169 mm² × 7.58 ms'; the cycles and the period are in the every-column
+    table)."""
+    s = e["score"]
+    return f"{fmt_area(s['area_um2'])} mm² × {s['cycles'] * s['period_ps'] / 1e9:.2f} ms"
+
+
+def under_par(lbx, t):
+    """How far the best entry is below par, as a share of par's score (a ranked page's Under par), or None."""
+    b, p = best(lbx, t), lbx.par_entry(t.board)
+    return 1 - lbx.score_value(b) / lbx.score_value(p) if b and p else None
+
+
+def pct(share):
+    return f"{round(share * 100)}%" if share >= 0 else f"{round(-share * 100)}% over par"
+
+
+SCORE_TERMS_TEXT = "score-terms-text"      # the Score card's definitions (build.py's id): the numbers' labels link it
+
+
+def numbers_html(lbx, t, notes=False):
+    """The numbers box: a ranked task's three (build.py `big_numbers`), Par, Best entry (a record is proved: the
+    honest word) and Under par, in mm²·ms per job; with `notes` (the task page's head) each with its design and its
+    factors and each label a link to the Score card's definitions."""
     b, p = best(lbx, t), lbx.par_entry(t.board)
     if not b or not p:
         return ""
-    n = len(t.board["entries"])
+    href = f"#{SCORE_TERMS_TEXT}" if notes else None
+    who = b.get("player") or b["name"]
+    under = under_par(lbx, t)
     return page.stats([
-        page.Stat("Plain design", score_text(lbx, p), unit="mm²·ms", title="The plain classical array's composed "
-                  "score, unproved: area × cycles per job × period"),
-        page.Stat("Best entry", score_text(lbx, b), unit="mm²·ms", title="The best composed score among the "
-                  "unproved entries"),
-        page.Stat("Unproved", f"{n} {'entry' if n == 1 else 'entries'}", title="No entry of this task has a proof")])
-
+        page.Stat("Par", score_text(lbx, p), unit="mm²·ms", note=f"{p['name']} · {factors(p)}" if notes else None,
+                  label_href=href),
+        page.Stat("Best entry", score_text(lbx, b), unit="mm²·ms", note=f"{who} · {factors(b)}" if notes else None,
+                  label_href=href),
+        page.Stat("Under par", pct(under), kind="good" if under > 0 else None, label_href=href)])
 
 def entry_page_path(t, e):
     return f"explore/{t.name}/entries/{e['name']}.html"
 
 
 def board_html(lbx, t, here, rel_link, writeups=()):
-    """The exploration board: the entries by composed score, par marked, every row unproved; a player's entry with
-    its player, its title linking its page (`writeups`: the names of the entries that have one)."""
+    """The exploration board as a ranked board is drawn (build.py `leaderboard_html`, page.board): one row per entry
+    by composed score, its player (else its name) and its title, the date it entered, the score with its factors and
+    the bar; par's row (no number) in its place by score, the first row marked when it beats par; under it, folded as
+    a ranked board's "every column", the table of every entry's numbers (`board_table_html`)."""
     rows = lbx.ordered(t.board)
     if not rows:
         return "<p>No entry yet.</p>"
+    par = lbx.par_entry(t.board)
+    worst = max(lbx.score_value(e) for e in rows)
+    out, prev, rank, k = [], None, 0, 0
+    for e in rows:
+        v = lbx.score_value(e)
+        when = t.entered.get(e["name"], "")[:10]
+        dest = rel_link(here, entry_target(t, e, writeups))
+        title = f'<span class="board-title">{esc(e["title"])}</span>'
+        if e.get("par"):
+            out.append(page.BoardRow("", page.link(dest, code(e["name"])) + title,
+                                     f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
+                                                                                       if when else ""),
+                                     score_text(lbx, e), esc(factors(e)), v / worst, "par"))
+            continue
+        k += 1
+        if v != prev:
+            rank, prev = k, v
+        name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
+        lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
+        out.append(page.BoardRow(rank, name + title, esc(when), score_text(lbx, e), esc(factors(e)), v / worst, lead))
+    return page.board(out) + board_table_html(lbx, t, here, rel_link, writeups)
+
+
+def board_table_html(lbx, t, here, rel_link, writeups=()):
+    """Every entry with all its numbers, by score, folded under the board (a ranked board's "every column")."""
+    rows = lbx.ordered(t.board)
     par = lbx.par_entry(t.board)
     body = []
     for e in rows:
@@ -147,10 +226,89 @@ def board_html(lbx, t, here, rel_link, writeups=()):
         body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
                      f"<strong>{score_text(lbx, e)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
                      fmt_int(s["period_ps"])])
-    table = page.table(["entry", "score, mm²·ms per job", "× par", "area, mm²", "cycles per job", "period, ps"], body,
-                       numeric=(1, 2, 3, 4, 5), stack=True)
-    return table
+    return page.details("every column: score, × par, area, cycles per job, period", page.table(
+        ["entry", "score, mm²·ms per job", "× par", "area, mm²", "cycles per job", "period, ps"], body,
+        numeric=(1, 2, 3, 4, 5), stack=True))
 
+# -- the score card at the top -------------------------------------------------------------------------------------
+
+SCORE_UNIT = "mm²·ms per job"           # the board's: area x cycles per job x period (exploreboard.mm2ms)
+
+
+def entry_target(t, e, writeups):
+    """Where an entry's mark links: its page (a player's entry), else its design file (the board's links)."""
+    return entry_page_path(t, e) if e["name"] in writeups else f"explore/{t.name}/entries/{e['name']}.sv"
+
+
+def score_point(lbx, t, e, here, rel_link, writeups):
+    """An entry as a point of the score chart (svgplot.score_chart's points, as build.py's ranked page makes them):
+    its composed score in mm²·ms per job against the date it entered the board (`t.entered`). Par is drawn as a ranked
+    page draws par's design (`kind` reference), every other entry as an entry; the tooltip's heading names the entry
+    (its title and name), the next line its kind (its player, as the board names one) and its date, then its
+    numbers."""
+    s = e["score"]
+    when = t.entered[e["name"]]
+    kind = "par" if e.get("par") else (f"entry by {e['player']}" if "player" in e else "entry")
+    tip = [f"{e['title']} · {e['name']}", f"{kind} · {when}", f"Score: {score_text(lbx, e)} {SCORE_UNIT}",
+           f"Area: {fmt_area(s['area_um2'])} mm²", f"Time per job: {s['cycles'] * s['period_ps'] / 1e9:.3f} ms",
+           "unproved · composed"]
+    return {"id": e["name"], "kind": "reference" if e.get("par") else "record", "date": when,
+            "value": lbx.mm2ms(e), "score": lbx.score_value(e), "tip": tip,
+            "href": rel_link(here, entry_target(t, e, writeups)), "brief": f"{e['title']} · {e['name']}",
+            "attrs": {"id": e["name"], "entry": e["name"], **({"player": e["player"]} if "player" in e else {})}}
+
+
+def score_note(t, here, rel_link, charts):
+    """The Score card's line and its closed note under the plot, as a ranked task's (build.py `score_note`: the same
+    ids, which the numbers' labels link): the build the numbers are made with, how the score is composed and what the
+    check does not show; then the definitions of the score, Par, Best entry and Under par, which say that the score
+    is composed and every entry unproved."""
+    line = ('<p class="small score-links">Composed with '
+            + page.link(rel_link(here, f"rules.html#{charts.rating_anchor}"), f"Yosys {esc(charts.yosys())}")
+            + "\u00a0· " + page.link("#scoring", "How the score is composed")
+            + "\u00a0· " + page.link("#what-the-check-does-not-show", "What the check does not show") + "</p>")
+    terms = ("<strong>Score</strong> = area × cycles per job × period: the ASAP7 cell area of the design in mm², "
+             "composed module by module (no wires, no clock tree), times the cycles the scored job takes, times the "
+             "slowest module's clock period, so mm²·ms per job. Lower is better. It is a COMPOSED score, not a flat "
+             "synthesis and not a placed and routed one, and every entry is UNPROVED: none has a proof, and each "
+             "passed only the simulation check, which a wrong design can pass too. Par (the score of the plain "
+             "classical array, the bar to beat), Best entry (the best score among the entries; a record would be "
+             "proved), Under par (how far the best entry is below par, as a share of par's score) and the board use "
+             "it.")
+    return line + page.details("What the score, Par, Best entry and Under par mean",
+                               f'<p id="{SCORE_TERMS_TEXT}">{terms}</p>', cls="note", id_="score-terms")
+
+
+def score_card_html(lbx, t, here, rel_link, writeups, charts):
+    """The card at the top of an exploration task's page, where a ranked task's page has its Score card, drawn through
+    that card's own code path (`charts`: build.py's `score_slot`, `scale_toggle`, `legend_html`, `as_of`): the score
+    of each entry by the date it entered the board, on a log and a linear axis (the switch in the card's head), the
+    best score so far as the step line, par's dashed line labelled "unproved" in the margin and par's ring, tooltips,
+    every mark a link, the legend. The words are the exploration's: the card's head says unproved and composed, the
+    unit is the board's (mm²·ms per job), and the note under it (`score_note`) says that nothing here is proved,
+    linking what the check does not show. "" for a task with no entry."""
+    entries = [e for e in t.board["entries"] if e["name"] in t.entered]
+    if not entries:
+        return ""
+    par = lbx.par_entry(t.board)
+    pts = [score_point(lbx, t, e, here, rel_link, writeups) for e in entries]
+    line = ({"value": lbx.mm2ms(par), "label": f"par: {par['name']}, {score_text(lbx, par)} {SCORE_UNIT}",
+             "note": "unproved"} if par and par["name"] in t.entered else None)
+    note = score_note(t, here, rel_link, charts)
+    slot = charts.score_slot(
+        pts, par=line, unit=SCORE_UNIT, value_fmt=lambda v: f"{v:.2f}",
+        until=max([p["date"] for p in pts] + [charts.as_of() or ""]),
+        title=f"{t.name}: the score of each entry by date, unproved and composed",
+        desc_tail="The same entries as numbers: the exploration board under the chart.",
+        legend=charts.legend_html({p["kind"] for p in pts}, front="the best score so far", par=bool(line),
+                                  words={"record": "entry (unproved)",
+                                         "reference": "par, the plain design (unproved)"}),
+        note=note)
+    if slot is None:
+        return ""
+    return page.card(slot, tag="section", id_="score", title_html="Score",
+                     actions_html='<span class="label">unproved · composed · area × time per job · '
+                                  f'<span class="nocase">mm²·ms</span> · lower is better</span>{charts.scale_toggle()}')
 
 def entry_page(site, lbx, t, e, w, rel_link):
     """explore/<t>/entries/<name>.html, a player's entry: the writeup `w` (title, body HTML, source path) as a
@@ -190,6 +348,11 @@ def entry_page(site, lbx, t, e, w, rel_link):
                           "Unproved; composed score.")
 
 
+def point_text(t):
+    """The scoring point, as a ranked page's badge says it ("scored at LGE = 7, LAT = 32")."""
+    return ", ".join(f"{k} = {v}" for k, v in t.task["scoring"]["params"].items())
+
+
 def facts_html(t):
     task = t.task
     sp, job = task["scoring"]["params"], task["scoring"]["job"]
@@ -206,8 +369,8 @@ def facts_html(t):
     return page.dl([(esc(k), v) for k, v in pairs])
 
 
-def task_page(site, lbx, t, rel_link, read_text, build_error):
-    """tasks/<t>/index.html and the files it offers."""
+def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None):
+    """explore/<t>/index.html and the files it offers; `charts`, build.py's score card code (`score_card_html`)."""
     here = t.page
     readme = f"{t.dir}/README.md"
     # the files the page offers, byte for byte; README links to them resolve to these copies
@@ -239,7 +402,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error):
     text = read_text(readme)
     lines = text.split("\n")
     secs = {title: (start, end) for level, title, start, end in md.split_sections(text) if level in (2, 3)}
-    slugger = md.Slugger(["board", "facts", "files", "task"])
+    slugger = md.Slugger(["board", "facts", "files", "numbers", "over-time", "score", "score-terms", "task"])
 
     def section(title, shift=1):
         if title not in secs:
@@ -260,19 +423,27 @@ def task_page(site, lbx, t, rel_link, read_text, build_error):
                      f"Tasks</a> / {esc(t.name)}"),
         title_html=f'{esc(t.title)} <span class="task-id">{code(t.name)}</span>',
         sub_html=esc(t.subtitle) if t.subtitle else None,
-        tags_html=" ".join([status_badge(), page.badge("ASAP7 · composed score", "plain")]),
-        aside_html=f'<section id="numbers">{numbers_html(lbx, t)}</section>')
+        tags_html=" ".join([status_badge(), page.badge("clocked, stream", "plain"),
+                            page.badge(f"scored at {point_text(t)}", "plain"),
+                            page.badge("ASAP7 · composed score", "plain")]),
+        aside_html=f'<section id="numbers">{numbers_html(lbx, t, notes=True)}</section>')
     open_secs = "".join(
         f'<section id="{esc(slugger.slug(title))}"><h3>{esc(title)}</h3>{section(title)}</section>'
         for title in t.info.get("sections", []))
     folded = "".join(page.details(esc(title), section(title), id_=slugger.slug(title))
                      for title in t.info.get("folded", []))
-    task_card = page.card(lead() + open_secs + folded, tag="article", id_="task", label_html="This task")
+    # the figures under the statement, by a ranked task page's hook (build.py `task_figures_html`, content/tasks/<t>.json
+    # `figures`), drawn from the board's entries; here under the README's opening, where a ranked page has its statement
+    designs = {e["sv_sha256"]: posixpath.basename(e["sv"]) for e in t.board["entries"]}
+    figures = charts.figures(t, here, designs) if charts else ""
+    task_card = page.card(lead() + figures + open_secs + folded, tag="article", id_="task", label_html="This task")
     board = page.card(
         board_html(lbx, t, here, rel_link, writeups), tag="section", id_="board",
         title_html="Exploration board", flush=True,
-        actions_html='<span class="label">unproved · composed · lower is better</span>',
-        foot_html=('<p class="small">Not a leaderboard: no entry here has a proof. Each passed the simulation check, '
+        actions_html='<span class="label">unproved · composed · by score</span>',
+        foot_html=('<div class="legend-row"><span>score: area × time per job (cycles × period), mm²·ms</span>'
+                   '<span class="lg-par">par</span></div>'
+                   '<p class="small">Not a leaderboard: no entry here has a proof. Each passed the simulation check, '
                    f'which a wrong design can pass too ({page.link("#what-the-check-does-not-show", "what it does not show")}). '
                    "The cycles per job were measured by running the scored job with identity weights; the area and "
                    "the period are composed from the modules: no wires, no clock tree "
@@ -282,8 +453,10 @@ def task_page(site, lbx, t, rel_link, read_text, build_error):
                       + "".join(page.button(rel_link(here, dest), esc(posixpath.basename(rel)), "quiet sm",
                                             download=True) for rel, dest in offered) + "</div>",
                       id_="files", label_html="Files")
-    # the board across the page, under the head (six columns do not fit beside the task); then the task and the facts
-    body = (head + board + f'<div class="split"><div class="col">{task_card}</div>'
-            f'<div class="col">{facts}{files}</div></div>')
-    site.page(here, f"{t.title} ({t.name})", body,
+    # a ranked task page's layout (build.py `task_page`): the head, the Score card, then the task on the left and the
+    # board, At a glance and Files on the right
+    score = score_card_html(lbx, t, here, rel_link, writeups, charts) if charts else ""
+    body = (head + score + f'<div class="split"><div class="col">{task_card}</div>'
+            f'<div class="col">{board}{facts}{files}</div></div>')
+    site.page(here, f"{t.title} ({t.name})", body, scripts=("charts.js",) if score else (), scores=True,
               description=f"svGolf exploration task {t.name}: {t.title}. {t.subtitle} Entries are unproved.")
