@@ -120,17 +120,29 @@ def job(row, out):
     return dict(row, job=name, why=None)
 
 
+def tree_files(svgolf=pnr.SVGOLF):
+    """[(file, name in the archive)] of the tree's files as they are in the working tree now (git ls-files: the tracked
+    ones and the new ones git does not ignore), each named under svgolf/ in the archive, whichever layout the tree has:
+    the svGolf directory of the source repository (svgolf/ inside it) or the public repository, whose root it is
+    (fixed 2026-11-30: the first version listed only the first layout's paths and failed in the public one)."""
+    top = subprocess.run(["git", "-C", svgolf, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    prefix = os.path.relpath(os.path.realpath(svgolf), os.path.realpath(top))
+    names = subprocess.run(["git", "-C", svgolf, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+                            "."], capture_output=True, text=True, check=True).stdout.split("\0")
+    return [(os.path.join(svgolf, n), "svgolf/" + n) for n in names
+            if n and os.path.isfile(os.path.join(svgolf, n))] if prefix in (".", "svgolf") else []
+
+
 def tree_tar(out):
-    """ROUND/tree.tar: the tree's files as they are in the working tree now, under svgolf/ (git ls-files: the tracked
-    ones and the new ones git does not ignore)."""
-    root = os.path.dirname(pnr.SVGOLF)
-    names = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-                            "svgolf"], capture_output=True, text=True, check=True).stdout.split("\0")
+    """ROUND/tree.tar: `tree_files`, under svgolf/."""
+    files = tree_files()
+    if not files:
+        raise ValueError(f"{pnr.SVGOLF} is neither the root of a git repository nor its svgolf/ directory")
     path = os.path.join(out, "tree.tar")
     with tarfile.open(path, "w") as tar:
-        for n in names:
-            if n and os.path.isfile(os.path.join(root, n)):
-                tar.add(os.path.join(root, n), arcname=n, recursive=False)
+        for f, name in files:
+            tar.add(f, arcname=name, recursive=False)
     return path
 
 

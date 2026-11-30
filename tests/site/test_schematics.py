@@ -83,9 +83,10 @@ class CommittedTest(unittest.TestCase):
         total = sum(os.path.getsize(os.path.join(OUT, t, f)) for t in self.tasks
                     for f in os.listdir(os.path.join(OUT, t)) if f.endswith(".svg"))
         # 5 MB until 2026-11-25, raised to 5.5 MB so that every design of the tasks but matmul has its drawing (the
-        # first outside records had none); a published site of a reasonable size, matmul's undrawn designs left so
-        self.assertLessEqual(total, 5_500_000)
-        self.assertEqual(self.display["max_total_bytes"], 5_500_000)
+        # first outside records had none), and to 5.7 MB on 2026-11-30 for the same rule (that day's new records); a
+        # published site of a reasonable size, matmul's undrawn designs left so
+        self.assertLessEqual(total, 5_700_000)
+        self.assertEqual(self.display["max_total_bytes"], 5_700_000)
 
     def test_every_design_outside_matmul_is_drawn(self):
         """Decided 2026-11-25 (with the budget at 5.5 MB): every design of a task other than matmul has its drawing,

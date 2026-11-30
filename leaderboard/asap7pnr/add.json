@@ -62,6 +62,134 @@
  "designs": [
   {
    "a0_asap7": {
+    "area_e5um2": 880632,
+    "delay_ps": 410,
+    "time_ps": 410
+   },
+   "cycles": null,
+   "layout": {
+    "caption": "The scored layout: placed and routed by OpenROAD-flow-scripts on ASAP7, placement seed 1106846668; die 6.7 \u00d7 6.7 \u00b5m (power and ground wires not drawn).",
+    "core_um": [
+     "4.644",
+     "4.59"
+    ],
+    "die_um": [
+     "6.692",
+     "6.692"
+    ],
+    "image": "site/layouts/add/1a5ca6ffc05a5ea6.webp",
+    "image_bytes": 132672,
+    "image_px": [
+     1600,
+     1600
+    ],
+    "image_sha256": "117e1adb6dc71f7c7ab4ea82bfac602a461cbeaabd75b6c4c7de30d2e0619667",
+    "odb_sha256": "c4be9e52d90502e58c7dc6c432bd7901e09a9f87cfb7776fa2f4e5037c982d64",
+    "render_png_px": [
+     1600,
+     1600
+    ],
+    "render_png_sha256": "324b5454d55a535a6009ea657acaed170142605bc4746ec7a3e817773533bb77",
+    "run_seed": 1106846668,
+    "thumb": "site/layouts/add/1a5ca6ffc05a5ea6.thumb.webp",
+    "thumb_bytes": 43646,
+    "thumb_px": [
+     640,
+     640
+    ],
+    "thumb_sha256": "69ec8c628f003f0ca485d471efe2b880bed9d76b89a9c6756a90d504cbeb5e40",
+    "view": "the flow's routing view (the settings of its scripts/save_images.tcl): every layer, net and instance; power and ground nets hidden",
+    "webp_quality": 80
+   },
+   "netlist_sha256": "2bcde51d4cf0c003262df95634cd5a346177a424572e67e7d58e72b8315ca078",
+   "of": [
+    "record:eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812"
+   ],
+   "record": "eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812",
+   "request": {
+    "seed": 1106846668,
+    "settings": {},
+    "settings_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "source": "drawn"
+   },
+   "runs": [
+    {
+     "area_e5um2": 880632,
+     "artifacts": {
+      "1_2_yosys.v": "2bcde51d4cf0c003262df95634cd5a346177a424572e67e7d58e72b8315ca078",
+      "2_floorplan.odb": "291f3e4edbc8d7f50afdfa758f0c98176444097caa637a272dc921c7ec0fac30",
+      "3_place.odb": "968145332e5668bf60b7feb70d36361090c497f533055d15d5efc84ff28e4c53",
+      "4_cts.odb": "227ebb456a837ef4210d408cf822ee6cd3a156a037e25542baf98fa68411aee2",
+      "5_route.odb": "1e1817aabe42109325dc892ababfe2e3cd2d9815f28b03d09877fbd0991dceee",
+      "6_final.def": "2f894d515ff2f4d9e6df28b05d4606dd3ae3e86694f872e947ff5ac769bd450a",
+      "6_final.odb": "c4be9e52d90502e58c7dc6c432bd7901e09a9f87cfb7776fa2f4e5037c982d64",
+      "6_final.spef(normalized)": "2d3d81a83005fbad4b70134df024bc108992e8f39cffb6c36c898be2db083683",
+      "6_final.v": "9e32ed14f69c10a8fe854708d6738480ad42f288e7137d1e02743e2a9e415c57"
+     },
+     "cells_in": 107,
+     "cells_out": 107,
+     "config_mk_sha256": "f30070357c7f13907ea28451f9e48cd7c62a483dfb089fbaa52205b038b708ee",
+     "delay_ps": 396,
+     "drc": 0,
+     "drv": {
+      "max_cap": 0,
+      "max_fanout": 0,
+      "max_slew": 0
+     },
+     "exact": 348730272,
+     "hold_violations": 0,
+     "host": {
+      "cpu": "Intel(R) Xeon(R) Platinum 8488C",
+      "kernel": "5.14.0-687.54.1.el9_8.x86_64",
+      "os": "Rocky Linux 9.8 (Blue Onyx)",
+      "runtime": "rootless userns+chroot"
+     },
+     "io_tcl_sha256": null,
+     "lec": [
+      "6_final:IDENTICAL"
+     ],
+     "lec_reference": {
+      "config_sha256": "c93ee4fcbdd26b39216e6b9b92ddff4f050a4ca82164f781e812060fa2d131bb",
+      "log_sha256": "f39aaff0b89c328bb6b7180da3be66a60e25fbdae122b985401bb30770165c1f",
+      "reference_sha256": "2bcde51d4cf0c003262df95634cd5a346177a424572e67e7d58e72b8315ca078",
+      "routed_lec_sha256": "9e32ed14f69c10a8fe854708d6738480ad42f288e7137d1e02743e2a9e415c57",
+      "verdict": "IDENTICAL"
+     },
+     "measured_at": "2026-11-30",
+     "orfs": {
+      "area_stdcell": "9.79776",
+      "area_tap_cell": "0.99144",
+      "period_min": "395.85",
+      "sdc_period": "410.0",
+      "setup_ws": "14.1522"
+     },
+     "peak_mb": 717,
+     "role": "scoring",
+     "sdc_sha256": "286b10e85f961692c0b63139ba88dbca824f1129852fe6e3f71f8dd10d4e7fca",
+     "seconds": 75.6,
+     "seed": 1106846668,
+     "settings_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "status": "ok",
+     "time_ps": 396,
+     "wire_um": "147"
+    }
+   ],
+   "scored_netlist_sha256": "34c50f29e83d763c65e4528c0f413ddf617fa5254d36748011192f0a3f16fb60",
+   "scores": {
+    "v_median": null,
+    "v_owner": {
+     "area_e5um2": 880632,
+     "exact": 348730272,
+     "seed": 1106846668,
+     "time_ps": 396,
+     "um2ns": 3.48730272
+    }
+   },
+   "status": "measured",
+   "sv_sha256": "1a5ca6ffc05a5ea633be4c0ed77694502107f349bb9ad78a8010fc4d44a3ffd8"
+  },
+  {
+   "a0_asap7": {
     "area_e5um2": 1255338,
     "delay_ps": 336,
     "time_ps": 336

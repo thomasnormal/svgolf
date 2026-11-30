@@ -37,6 +37,21 @@ class PrepareTest(unittest.TestCase):
         self.assertEqual((rows, none), ([], []))
 
 
+class TreeTest(unittest.TestCase):
+    def test_the_tree_is_packed_under_svgolf_in_either_layout(self):
+        """The tree host.py unpacks (ROUND/svgolf/...): every file under svgolf/, the course's tools among them, from
+        the public repository (its root) as from the source repository (its svgolf/ directory). Found 2026-11-30: the
+        first version listed only the source layout's paths."""
+        files = prepare.tree_files()
+        names = {n for _f, n in files}
+        self.assertTrue(files)
+        self.assertTrue(all(n.startswith("svgolf/") for n in names))
+        for need in ("svgolf/score/pnr/campaign/host.py", "svgolf/score/pnr/collect.py", "svgolf/score/pnr/pins.json",
+                     "svgolf/leaderboard/leaderboard.py"):
+            self.assertIn(need, names)
+        self.assertTrue(all(os.path.isfile(f) for f, _n in files))
+
+
 class ChrootTest(unittest.TestCase):
     def test_the_same_mounts_environment_and_command(self):
         """The chroot form of run_job.py's `run` command: the pinned memory cap and no swap, nice 19, the CPU set, the

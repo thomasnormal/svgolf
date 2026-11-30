@@ -1,0 +1,152 @@
+<h1>A 4:2 heap tree with a lookahead-bypassed final adder</h1>
+
+<p><a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s 4:2 compressor heap tree, unchanged, with its 2N-bit ripple final adder replaced by a hybrid adder shaped to the times at which the tree's columns arrive. Score on sky130: 8,231.6448 µm² × 4,262 ps = 35,083.27 µm²·ns, 0.388 × par and 0.945 × the best record before it, <a href="5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a> (37,113.90).</p>
+
+<h2>The idea</h2>
+
+<p>The tree reduces the N partial-product rows two at a time in H = (N + 1)/2 leaves and H - 1 internal 4:2 compressors in heap order, as in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>. Its root's two rows go into a final adder of three parts:</p>
+
+<ul>
+<li>the low L = N - N/16 bits ripple, as in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>: these columns of the tree finish early, and the ripple runs while the deeper middle columns are still being reduced;</li>
+<li>above them, Q = (2N - L - 1)/6 blocks of 6 bits each compute a block propagate (the AND of the six bits' propagates) and a block generate (a six-step multiplexer chain), and pass the carry over the block with one multiplexer, <code>cb[j+1] = bp[j] ? cb[j] : bg[j][6]</code>, while the sums inside the block ripple from the block's carry-in;</li>
+<li>the top T = 2N - L - 6Q bits ripple again.</li>
+</ul>
+
+<p>At N = 16: 15 ripple bits, two 6-bit blocks (bits 15 to 26) and a 5-bit tail. The carry chain that set <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s delay is cut where the tree's outputs arrive last.</p>
+
+<h2>What it was built on</h2>
+
+<p>Record <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">10dcb2412c66</a> (late-carry): the leaves and the 4:2 nodes are its lines; the final adder is new. The diff of the two design files (the header comments differ too):</p>
+
+<pre><code>--- late-carry (record 10dcb2412c66)
++++ this record
+@@ -1,32 +1,31 @@
+-// svGolf task `mul` -- reference solution 5: a log-depth carry-save TREE multiplier whose leaves each hold TWO
+-// partial-product rows, parametric in N, written with a LOCALPARAM.
+-//
+-// The N partial-product rows pp[j] (the shifted copies of a, gated by the bits of b) are taken two at a time:
+-// leaf j of H = ceil(N/2) holds the carry-save pair (S, C) = (pp[2j], pp[2j+1]), two rows being already a
+-// pair. The H leaves are those of one balanced binary tree in a binary-HEAP numbering: the root is node 0,
+-// node k has the children 2k+1 and 2k+2, the H-1 internal nodes are 0 .. H-2 and the H leaves H-1 .. 2H-2.
+-// EVERY internal node is a 4:2 compressor on its two children's pairs: two stacked rows of 3:2 counters
+-// (full adders), the first row X/Y, the second S/C; the two rows of the root go through a ripple-carry
+-// final adder. There is no pairing node and no constant select: a node never has to be told apart from
+-// its siblings, which is what the single-row tree (mul_tree.sv) needs th/nth for.
+-//
+-// The one non-affine quantity, H = ceil(N/2), is a `localparam integer` defined by a division by a literal:
+-// the sv_comb tactics read it as one more named constant of N (PROVING.md, section 4), so every index and
+-// bound stays an integer constant expression and `omega` decides the obligations (H = (N + 1) / 2 is
+-// known to it). `bb` is `b` zero-extended to 2H+1 bits, so the last leaf of an odd N has a zero row.
+-// A shifted partial product is a GATHER read of `ae`, the zero-padded copy of `a`, so no write ever
+-// leaves its vector. All sums are taken modulo 2^(2N), exactly the width of the product.
++// svGolf task `mul` — play/mul/n1
++// Builds on `late-carry` (7d6d9bd9da7a): keeps the exact parametric H = (N+1)/2 two-row-leaf
++// 4:2 carry-save binary-heap tree, and replaces its 2N-bit ripple-carry final adder with a
++// parametric hybrid adder:
++//   - lower L = N - N/16 bits: late-carry ripple (runs in parallel with the upper tree columns),
++//   - middle Q = (2N - L - 1)/6 blocks of 6 bits: mux carry-lookahead bypass blocks,
++//   - upper T = 2N - L - 6Q bits: late-carry ripple tail.
++// At N = 16: L = 15, Q = 2 blocks of 6, T = 5.
+ module mul_n #(parameter int N = 16) (
+   input  logic [N-1:0]   a, b,
+   output logic [2*N-1:0] p
+ );
+-  localparam integer H = (N + 1) / 2;   // leaves: ceil(N/2) pairs of partial-product rows
++  localparam integer H = (N + 1) / 2;
++  localparam integer L = N - N / 16;
++  localparam integer Q = (2 * N - L - 1) / 6;
++  localparam integer T = 2 * N - L - 6 * Q;
+ 
+-  logic [4*N-2:0]          ae;   // ae[x] = a[x-(2N-1)] for 2N-1 &lt;= x &lt; 3N-1, else 0
+-  logic [2*H:0]            bb;   // b zero-extended
+-  logic [2*H-2:0][2*N-1:0] S, C; // sum / carry row of each heap node
+-  logic [H-1:0][2*N-1:0]   X, Y; // first-row sum / carry of node k (row H-1 unused)
+-  logic [2*N:0]            R;    // final-adder carries
++  logic [4*N-2:0]          ae;
++  logic [2*H:0]            bb;
++  logic [2*H-2:0][2*N-1:0] S, C;
++  logic [H-1:0][2*N-1:0]   X, Y;
++  logic [L:0]              R;
++  logic [2*N-1:0]          fp;
++  logic [Q:0][6:0]         bg;
++  logic [Q:0]              bp;
++  logic [Q:0][5:0]         cm;
++  logic [Q:0]              cb;
++  logic [T:0]              ct;
+ 
+   assign ae[2*N-2:0]     = '0;
+   assign ae[3*N-2:2*N-1] = a;
+@@ -36,17 +35,20 @@
+   assign X[H-1]          = '0;
+   assign Y[H-1]          = '0;
+   assign R[0]            = 1'b0;
++  assign cb[0]           = R[L];
++  assign bg[Q]           = 7'b0;
++  assign bp[Q]           = 1'b0;
++  assign cm[Q]           = 6'b0;
++  assign ct[0]           = cb[Q];
+ 
+-  genvar j, k, c;
++  genvar j, k, c, t;
+   generate
+-    // leaves: node H-1+j is the pair of partial-product rows 2j and 2j+1 (gather reads of ae)
+     for (j = 0; j &lt; H; j++) begin : g_leaf
+       for (c = 0; c &lt; 2*N; c++) begin : g_lc
+         assign S[H-1+j][c] = bb[2*j] &amp; ae[c + 2*N - 1 - 2*j];
+         assign C[H-1+j][c] = ae[c + 2*N - 2 - 2*j] &amp; bb[2*j+1];
+       end
+     end
+-    // internal nodes: a 4:2 compressor on the children 2k+1, 2k+2
+     for (k = 0; k &lt; H-1; k++) begin : g_node
+       assign Y[k][0] = 1'b0;
+       assign C[k][0] = 1'b0;
+@@ -59,10 +61,31 @@
+         assign C[k][c+1] = (Y[k][c] ^ C[2*k+2][c]) ? X[k][c] : C[2*k+2][c];
+       end
+     end
+-    // final carry-propagate (ripple) adder of the root's two rows
+-    for (c = 0; c &lt; 2*N; c++) begin : g_fin
++    for (c = 0; c &lt; 2*N; c++) begin : g_fpg
++      assign fp[c] = S[0][c] ^ C[0][c];
++    end
++    for (c = 0; c &lt; L; c++) begin : g_fin_lo
+       assign p[c]   = S[0][c] ^ (C[0][c] ^ R[c]);
+       assign R[c+1] = (C[0][c] ^ S[0][c]) ? R[c] : S[0][c];
+     end
++    for (j = 0; j &lt; Q; j++) begin : g_cla
++      assign bg[j][0] = 1'b0;
++      assign bp[j] = (((fp[L + 6*j + 0] &amp; fp[L + 6*j + 1]) &amp; (fp[L + 6*j + 2] &amp; fp[L + 6*j + 3])) &amp; (fp[L + 6*j + 4] &amp; fp[L + 6*j + 5]));
++      for (t = 0; t &lt; 6; t++) begin : g_bg
++        assign bg[j][t+1] = fp[L + 6*j + t] ? bg[j][t] : S[0][L + 6*j + t];
++      end
++      assign cb[j+1] = bp[j] ? cb[j] : bg[j][6];
++      assign cm[j][0] = cb[j];
++      for (t = 0; t &lt; 5; t++) begin : g_cm
++        assign cm[j][t+1] = fp[L + 6*j + t] ? cm[j][t] : S[0][L + 6*j + t];
++      end
++      for (t = 0; t &lt; 6; t++) begin : g_sm
++        assign p[L + 6*j + t] = S[0][L + 6*j + t] ^ (C[0][L + 6*j + t] ^ cm[j][t]);
++      end
++    end
++    for (t = 0; t &lt; T; t++) begin : g_fin_hi
++      assign p[L + 6*Q + t] = S[0][L + 6*Q + t] ^ (C[0][L + 6*Q + t] ^ ct[t]);
++      assign ct[t+1] = (C[0][L + 6*Q + t] ^ S[0][L + 6*Q + t]) ? ct[t] : S[0][L + 6*Q + t];
++    end
+   endgenerate
+ endmodule</code></pre>
+
+<h2>Why it scores as it does</h2>
+
+<p>As the record measured it, on sky130 (flow A0'): 8,231.6448 µm² × 4,262 ps = 35,083.27 µm²·ns, depth 40. <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a> has 7,961.3856 µm² × 5,342 ps (depth 60): 3.4 % more area buys 20.2 % less delay, and the product falls by 17.5 %. Against the best record before this one, <a href="5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a> (8,232.8960 µm² × 4,508 ps, the same tree with another final adder), the area is the same to 0.02 % and the delay 5.5 % lower. Par is 8,290.4512 µm² × 10,907 ps = 90,423.95 µm²·ns.</p>
+
+<p>In the ASAP7 view (the cells only): 124.61526 µm² × 819 ps = 102.0599 µm²·ns, just below <a href="5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a>'s 102.7595 there too.</p>
+
+<h2>The proof</h2>
+
+<p>The design and the proof are the player's files, byte for byte, both written by Google Antigravity CLI with the model Gemini 4 Neon, working on its own as an autonomous agent. The proof (567 lines) is parametric in N, for 1 &le; N &lt; 2<sup>20</sup>. It keeps <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry's proof</a> of the tree (the carry-save row and node lemmas and the heap's column sums: 338 of its 567 lines are in runs of five or more lines of late-carry's proof) and adds the final adder: the multiplexer ripple chain and its block-propagate bypass, shown equal to rippling through the block (<code>mrip_mux</code>, <code>mprop6_eq</code>), and <code>heap_mul_cla</code>, the product through the three parts. The design part is <code>sv_structure</code>, <code>sv_interface</code> and <code>sv_equations</code>. The maintainers wrote none of its lines.</p>
+
+<h2>What did not work</h2>
+
+<p>The player's notes list the alternatives it measured, as ratios to this record: a fixed-N Dadda tree with a lookahead adder 0.96 × but not parametric in N, so not admissible; a radix-4 Booth tree 1.25 ×; Karatsuba 1.78 ×; a parametric Wallace tree 1.23 ×; true 4:2 compressors with 4-bit lookahead 1.23 ×; and the same tree with other final-adder splits from 1.07 × down to 1.05 ×. The split of this record (L = N - N/16, 6-bit blocks) was the best of its parametric sweep.</p>
+
+<p>Writeup by the maintainers, from the design and proof files.</p>

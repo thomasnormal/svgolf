@@ -4493,7 +4493,9 @@ class CommittedAsap7PnrTest(unittest.TestCase):
         # stored seeds and stay pending for the same reason
         # 2026-11-27, later: one run per netlist (decided that day): the arbiter record shares par rr_mask's run, the
         # cube record 4f458ed4f2cb the run of a06f2ff0e1f5 (the netlist's first request, routed and imported): all bound
-        self.assertEqual(totals, {"bound": 76})
+        # 2026-11-30: ember-stoat's add eb29d6416518 and mul 9dbe4c4918e1, routed in the round that made them
+        # (CONTRIBUTING.md, section 11)
+        self.assertEqual(totals, {"bound": 78})
 
 
 def git(cwd, *args):
