@@ -7,7 +7,7 @@
   "add_n_byhand": "The same design as `add_n`, proved by hand without the tactics: the by-hand proof."
  },
  "baselines": {
-  "plus": "Yosys's own adder, `assign {cout, s} = a + b + cin;`, which uses the banned `+`: proved with that banlist lifted, so not rankable.",
+  "plus": "Yosys's own adder, `assign {cout, s} = a + b + cin;`, which uses the banned `+`: proved with that banlist lifted, so not rankable. It loses on the ranked flow mainly because the pinned logic-optimisation script contains an area-first rewriting step that turns Yosys's fast (Brent–Kung) adder into a ripple chain (measured 2026-11-30).",
   "cmp_carry": "Every carry computed by a run-time comparison, which Yosys builds as its own adder: banned in this task since 2026-11-05, like `+`; proved with that banlist lifted, so not rankable."
  },
  "new_design_reviewed": {

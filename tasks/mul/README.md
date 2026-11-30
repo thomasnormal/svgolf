@@ -492,6 +492,11 @@ The ranked numbers at `N = 16` (sky130 A0', `score/tests/ppa/expected_ppa.json`,
 | `tests/mul/baselines/yosys_mul.sv` (Yosys's own `*`, banned; a baseline proved with the banlist lifted) | 8825.9648 | 6261 | 55 259.4 |
 | `tests/mul/baselines/dadda_rc.sv` (Dadda + ripple, every `N`; proved, an entry) | 8230.3936 | 5461 | 44 946.2 |
 
+Yosys's own multiplier loses on the ranked flow mainly because the pinned logic-optimisation script contains an
+area-first rewriting step that turns its fast (Brent–Kung) final adder into a ripple chain: at `N = 16` the depth
+goes from 34 to 59 gates, and about 65% of the critical path is that ripple. Yosys's multiplier tree itself is a
+level-optimal Wallace tree (measured 2026-11-30).
+
 Measured, not proved, not on the site (test material since 2026-11-12, `tests/mul/unproved/`: each file is
 right at one width only, so no proof of the statement can exist for it):
 

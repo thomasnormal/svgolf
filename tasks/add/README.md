@@ -422,6 +422,9 @@ banned baselines, Yosys's own adder (497.9776, 3143) is dominated by the ripple,
 (857.072, 1965), Yosys's adder behind comparisons, cannot be a record. On the ranked product, area x
 time, neither prefix adder is ahead of the ripple.
 
+Yosys's own adder loses on the ranked flow mainly because the pinned logic-optimisation script contains an
+area-first rewriting step that turns Yosys's fast (Brent–Kung) adder into a ripple chain (measured 2026-11-30).
+
 The ripple is exactly 7 GE per bit (3 NAND + 2 XOR) and depth `2N + 1` at
 every width measured (`N = 2, 4, 8, 16, 32, 64`). Gate mixes at `N = 16`:
 ripple 48 NAND + 32 XOR; the prefix designs are mapped by ABC into
