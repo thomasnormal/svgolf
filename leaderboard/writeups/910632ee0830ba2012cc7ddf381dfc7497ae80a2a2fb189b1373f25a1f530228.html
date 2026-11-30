@@ -9,7 +9,7 @@
 <p>The carry chain is <a href="../reference/add_n.html">par</a>'s, one cell per bit in series (Figure 1).</p>
 
 <figure data-figure="add-ripple" data-alt="The carry chain drawn as a prefix graph at N = 8: one carry cell per bit, eight in series.">
-<figcaption>The carry chain: each node is bit l's carry cell, the multiplexer <code>c[l+1]</code> = <code>e[l] ? a[l] : c[l]</code>.</figcaption>
+<figcaption>The carry chain: each node is bit $l$'s carry cell, the multiplexer <code>c[l+1]</code> = <code>e[l] ? a[l] : c[l]</code>.</figcaption>
 </figure>
 
 <h2>Why it scores as it does</h2>
@@ -21,7 +21,7 @@
 <p>The proof is 97 code lines and follows the intended tactic route with no detours. Unlike the <code>always_comb</code> variants, every process here is a continuous assign, so <code>design.sem N</code> is itself a <code>CombDesign</code>:</p>
 
 <ol>
-<li><code>add_struct</code> calls <code>sv_structure</code> once to prove <code>CombDesign</code> and <code>Acyclic</code>, using the player's rank. The carry-in gets 0, bit <code>i</code>'s three cells get <code>3i + 1</code> to <code>3i + 3</code> in source order, and the carry-out gets <code>3N + 1</code>. Every obligation closes with <code>intros; omega</code>.</li>
+<li><code>add_struct</code> calls <code>sv_structure</code> once to prove <code>CombDesign</code> and <code>Acyclic</code>, using the player's rank. The carry-in gets 0, bit $i$'s three cells get $3i + 1$ to $3i + 3$ in source order, and the carry-out gets $3N + 1$. Every obligation closes with <code>intros; omega</code>.</li>
 <li><code>add_interface</code> is one line of <code>sv_interface</code>.</li>
 <li><code>sv_equations</code> derives the netlist's equations over <code>Bool</code> under stable names: <code>eq_c_1</code> (<code>c[0] = cin</code>), <code>eq_e_1</code> (the XNOR), <code>eq_c_2</code> (the carry cell, read as an <code>if</code> on <code>e[i]</code>), <code>eq_s_1</code> and <code>eq_cout_1</code>. It also proves every driven bit is known. The side goals close by <code>omega</code>, <code>sv_cover</code> and <code>inKnown_ofBitVec</code>.</li>
 <li><code>add_final</code> holds the only mathematics. Two case splits over three Booleans show that the multiplexer is the majority and that the double XNOR is the parity. Together these give <code>CombLib.AddView</code>, <code>add_spec</code> yields the sum, and <code>SvState.lookup_eq_ofBitVec_bv</code> turns the bits back into port values.</li>

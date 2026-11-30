@@ -49,7 +49,7 @@ FORMULAS = {
     "svgolf/site/content/tasks/fdivp.md": 1,
     "svgolf/site/content/tasks/matmul.md": 5,
     "svgolf/site/content/tasks/mul.md": 3,
-    "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 10,
+    "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 13,
     "leaderboard/writeups/TEMPLATE.html": 2,
     # 2026-11-30, the writeups and task pages of fdivp, sorter, arbiter, aes_sbox and _example, and the rules page's
     # score formulas (README.md's Rules and Scoring sections)
@@ -73,6 +73,28 @@ FORMULAS = {
     "leaderboard/writeups/e23da644c53ee5364df817d833e204682d34b9b69928d4d4184daeebcf1543f6.html": 8,
     "leaderboard/writeups/eaef556c295d7c214890217904914e0324c60cee4f7c4f4bd5ca1e652ac3db2a.html": 9,
     "leaderboard/writeups/f4c841c77f04f5fb637426ef479a8f1acc60aacd702356e51dcab9cbabe27932.html": 2,
+    # 2026-11-30, the writeups and task pages of add, mul and clmul
+    "svgolf/site/content/tasks/clmul.md": 5,
+    "leaderboard/writeups/10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html": 2,
+    "leaderboard/writeups/15ca3004eb19d8ecc38241b5f11c6a9159c329261d446b44ebfd928f91d45584.html": 22,
+    "leaderboard/writeups/1995ebdbe38ab6aeda453ab30f0b1a0f59527a9702b76f4af21ddba356003235.html": 17,
+    "leaderboard/writeups/21247fbe04d2fe292ab793863053dcecea3997c14031310e1e9786f50bfa3848.html": 8,
+    "leaderboard/writeups/2eceecded8d96ed8556d0e6c9184ebc14a4cea445d1db7a54e2006e987190645.html": 15,
+    "leaderboard/writeups/59decb754e903016bc778acbecae3c5f8fc9bc64c24b4eb3bde64030970d6f8d.html": 12,
+    "leaderboard/writeups/841b91a33872f0b5d20365a9af4dfa3e6f2e3471577afc45b10d19d25746bf22.html": 32,
+    "leaderboard/writeups/855fdbeec80dee5a23c4873e008fedd421a8b31a484f3c0d4de21f546f253a30.html": 28,
+    "leaderboard/writeups/8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html": 16,
+    "leaderboard/writeups/87cdbb67ca281accf0c38fde89eaa4712ba9c54e01be76cb6f4d022eb5605706.html": 22,
+    "leaderboard/writeups/8dc195468698c506c7e191dc865f1b1dee165c1970a0197031ff382d9a301bb8.html": 2,
+    "leaderboard/writeups/8e466b8510dae5eef96730982a71b457ce50ea38f0d90ee9fedafd7e02d77f11.html": 18,
+    "leaderboard/writeups/910632ee0830ba2012cc7ddf381dfc7497ae80a2a2fb189b1373f25a1f530228.html": 5,
+    "leaderboard/writeups/9a19e39e9f2313abfa41b315673099bfad7eb62ec3ac6d5ecb6a7e7080898aed.html": 6,
+    "leaderboard/writeups/a0abe75062d30836a441790c388fe3666be4c2371f9c856de4a7d1c670636a26.html": 4,
+    "leaderboard/writeups/b3eb2e73efbd802902309579458233ecdb51c59175982ac43370bd34713ec268.html": 11,
+    "leaderboard/writeups/bafe3dba02872e983010173f531e8f32e0782e431347897304e9d18cff0ec3d3.html": 12,
+    "leaderboard/writeups/c28965fd22189c599741a0899510eca59502d1168e55cd5c86abce32de76cec6.html": 24,
+    "leaderboard/writeups/eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812.html": 8,
+    "leaderboard/writeups/eb45cd8183a47ef2a0ce7f30832f070bb23cbf4d5dd2971e1daa4c8d159c7053.html": 13,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and

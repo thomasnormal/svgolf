@@ -1,19 +1,19 @@
 <h1>Carry-less array multiplier</h1>
 
-<p>This is par for <code>clmul</code>, the simplest algorithm: the array multiplier of the <code>mul</code> task with XOR where it has a full adder and no carries at all, in <code>clmul_n.sv</code>. One 2-D packed array <code>r</code> of <code>N</code> rows of <code>N</code> bits and four generate loops make it a single design for every <code>N</code>.</p>
+<p>This is par for <code>clmul</code>, the simplest algorithm: the array multiplier of the <code>mul</code> task with XOR where it has a full adder and no carries at all, in <code>clmul_n.sv</code>. One 2-D packed array <code>r</code> of $N$ rows of $N$ bits and four generate loops make it a single design for every $N$.</p>
 
 <h2>The idea</h2>
 
-<p>Row <code>i</code> holds the accumulator of the first <code>i + 1</code> rows of partial products, shifted down by <code>i</code>:</p>
+<p>Row $i$ holds the accumulator of the first $i + 1$ rows of partial products, shifted down by $i$:</p>
 
 <pre><code class="language-systemverilog">assign r[i][j] = r[i-1][j+1] ^ (a[i] &amp; b[j]);</code></pre>
 
-<p>with <code>r[0][j] = a[0] &amp; b[j]</code> and <code>r[i][N-1] = a[i] &amp; b[N-1]</code> at the edge. Output bit <code>i &lt; N</code> is bit 0 of row <code>i</code>; the top <code>N - 1</code> bits are the upper bits of the last row. That is <code>N^2</code> ANDs and <code>(N - 1)^2</code> XORs, with a linear XOR chain of depth <code>N</code> as written.</p>
+<p>with <code>r[0][j] = a[0] &amp; b[j]</code> and <code>r[i][N-1] = a[i] &amp; b[N-1]</code> at the edge. Output bit $i &lt; N$ is bit 0 of row $i$; the top $N - 1$ bits are the upper bits of the last row. That is $N^2$ ANDs and $(N - 1)^2$ XORs, with a linear XOR chain of depth $N$ as written.</p>
 
 <p>Figure 1 draws the array at <code>N = 8</code>.</p>
 
 <figure data-figure="clmul-array" data-alt="The carry-less array at N = 8, drawn by weight: each row XORs its partial products onto the row above; output bit 7&#x27;s chain of seven XORs is marked.">
-<figcaption>Row i XORs a[i] &amp; b[j] onto the cell one weight up in the row above. The accent is output bit 7's chain of seven XORs, as written; synthesis rebalances it.</figcaption>
+<figcaption>Row $i$ XORs a[i] &amp; b[j] onto the cell one weight up in the row above. The accent is output bit 7's chain of seven XORs, as written; synthesis rebalances it.</figcaption>
 </figure>
 
 <h2>Why it scores as it does</h2>
@@ -22,13 +22,13 @@
 
 <h2>The proof</h2>
 
-<p>The proof (238 code lines) covers every <code>N</code> in the statement's range, and its arithmetic is what the other tactic-proved entries of this task reuse:</p>
+<p>The proof (238 code lines) covers every $N$ in the statement's range, and its arithmetic is what the other tactic-proved entries of this task reuse:</p>
 
 <ol>
 <li><code>clmul_struct</code>: <code>sv_structure</code> with a lexicographic key <code>(row, 0, 0)</code> (<code>clmulKey</code>). The key goes through a partial classifier of the five site families, <code>clmulFamily?</code>, and <code>clmul_sites_classified</code> proves every site is classified, so a change of layout fails loudly instead of falling into a default rank. A <code>#guard_msgs</code> check prints the (empty) list of unclassified sites.</li>
 <li><code>clmul_interface</code> by <code>sv_interface</code>; <code>sv_equations</code> returns the five equations, and <code>sv_cover</code> closes coverage.</li>
 <li>A <code>View</code> structure with one field per equation, each filled by one <code>sv_bridge</code> line.</li>
-<li>The mathematics in plain Lean: <code>view_row</code>, by induction on the row, shows <code>r i j</code> is the XOR over <code>t &lt;= i</code> of <code>a t &amp; b (i + j - t)</code> (<code>rowSum</code>); <code>view_spec</code> collapses the trusted statement's double sum with <code>bx_pair</code> for the low outputs and the last row; <code>coeff_eq</code> and <code>getLsbD_ofBits</code> connect to the statement's <code>BitVec</code>.</li>
+<li>The mathematics in plain Lean: <code>view_row</code>, by induction on the row, shows <code>r i j</code> is the XOR over $t \le i$ of $a_t \wedge b_{i + j - t}$ (<code>rowSum</code>); <code>view_spec</code> collapses the trusted statement's double sum with <code>bx_pair</code> for the low outputs and the last row; <code>coeff_eq</code> and <code>getLsbD_ofBits</code> connect to the statement's <code>BitVec</code>.</li>
 </ol>
 
 <p>The record lists a build time of about 17 s.</p>

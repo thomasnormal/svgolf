@@ -1,7 +1,7 @@
 # Task `mul`: N-bit unsigned multiplier
 
-The main svGolf challenge: build an `N × N → 2N` unsigned multiplier out of
-bitwise logic, prove it correct for EVERY width `N ≥ 1`, and make it small
+The main svGolf challenge: build an $N \times N \to 2N$ unsigned multiplier out of
+bitwise logic, prove it correct for EVERY width $N \ge 1$, and make it small
 and fast at `N = 16`.
 
 **Par** is the proved array multiplier `mul_n`, the simplest algorithm (one design per task, `leaderboard/par.json`, decided 2026-11-12): **8290.4512 um^2 x 10907 ps =
@@ -140,9 +140,9 @@ module mul_n #(parameter int N = 16) (
 );
 ```
 
-It must compute the full product `p = a * b` of the two unsigned inputs,
-combinationally. Nothing is truncated: `p` has `2N` bits and every product
-of two `N`-bit numbers fits.
+It must compute the full product $p = a \cdot b$ of the two unsigned inputs,
+combinationally. Nothing is truncated: `p` has $2N$ bits and every product
+of two $N$-bit numbers fits.
 
 ## The statement (`Spec.lean`, trusted)
 
@@ -156,20 +156,20 @@ def task : CombTask where
 abbrev Statement : (Nat → LeanModels.Sv.Design2) → Prop := task.Statement
 ```
 
-For every `N` with `1 ≤ N < 2^20`: the design's ports are exactly `a`, `b` (inputs, `N`
-bits) and `p` (output, `2N` bits); no process is clocked (`Unclocked`) and
+For every $N$ with $1 \le N < 2^{20}$: the design's ports are exactly `a`, `b` (inputs, $N$
+bits) and `p` (output, $2N$ bits); no process is clocked (`Unclocked`) and
 there is no combinational loop; every run terminates under every schedule and stimulus; and every cycle whose stimulus drives `a` and `b` with known
-values ends with `p` holding the natural-number product `a * b` as a
-`2N`-bit vector. `Spec.lean` also proves that this really is the untruncated
+values ends with `p` holding the natural-number product $a \cdot b$ as a
+$2N$-bit vector. `Spec.lean` also proves that this really is the untruncated
 product (`fn_toNat`) and that it equals `BitVec` multiplication at double
 width (`fn_eq_mul`). `SvGolf/Task.lean` defines `CombTask` and explains
 why the statement cannot be met vacuously.
 
-The range ends below `2^20` (decided 2026-11-14; from 2026-11-06 it ended below `2^30`, where the elaborated
+The range ends below $2^{20}$ (decided 2026-11-14; from 2026-11-06 it ended below $2^{30}$, where the elaborated
 `2*N` of the output port `[2*N-1:0]` wraps): the port widths are `int` expressions of `N`, and so is every
 index or localparam a design computes from `N` (a Booth multiplier's `localparam int P = 2*N + 4` wraps from
-`N = 2^30 - 2`). Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
-indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below `2^31`, where an
+$N = 2^{30} - 2$). Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
+indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31}$, where an
 `int` wraps.
 
 ## Rules for this task

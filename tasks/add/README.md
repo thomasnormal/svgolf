@@ -168,8 +168,8 @@ def task : CombTask where
 abbrev Statement : (Nat → LeanModels.Sv.Design2) → Prop := task.Statement
 ```
 
-For every `N` with `1 ≤ N < 2^20`: the design's input ports are exactly `a`, `b` (`N` bits)
-and `cin` (1 bit), its output ports exactly `s` (`N` bits) and `cout`
+For every $N$ with $1 \le N < 2^{20}$: the design's input ports are exactly `a`, `b` ($N$ bits)
+and `cin` (1 bit), its output ports exactly `s` ($N$ bits) and `cout`
 (1 bit), in that order; no process is clocked (no `always_ff`, no
 `always @(posedge …)`); there is no combinational loop; every run terminates under every schedule and
 stimulus; and every cycle whose stimulus drives `a`, `b`, `cin` with known
@@ -180,10 +180,10 @@ sum). `SvGolf/Task.lean` defines `CombTask` and explains why the statement
 cannot be met vacuously (no settling, `x` values, extra or renamed ports,
 history, a clock that never ticks, ...).
 
-The range ends below `2^20` (decided 2026-11-14; from 2026-11-06 it ended below `2^31`, the values an `int`
+The range ends below $2^{20}$ (decided 2026-11-14; from 2026-11-06 it ended below $2^{31}$, the values an `int`
 holds): the port widths are `int` expressions of `N` (`[N-1:0]`), and so is every index or localparam a design
 computes from `N`. Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
-indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below `2^31`, where an
+indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31}$, where an
 `int` wraps.
 
 The "no clocked process" requirement closes a gap between ls-sv and every

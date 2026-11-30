@@ -1,12 +1,12 @@
 <h1>4:2 compressor heap, two rows per leaf</h1>
 
-<p>A carry-save tree multiplier for every <code>N</code> in which each leaf holds two partial-product rows: <code>H = ⌈N/2⌉</code> leaves, each already a carry-save pair, every internal node a 4:2 compressor, and a ripple-carry adder on the root's two rows.</p>
+<p>A carry-save tree multiplier for every $N$ in which each leaf holds two partial-product rows: $H = \lceil N/2 \rceil$ leaves, each already a carry-save pair, every internal node a 4:2 compressor, and a ripple-carry adder on the root's two rows.</p>
 
 <h2>The idea</h2>
 
-<p>Two rows of partial products already form a carry-save pair, so leaf <code>j</code> is <code>(S, C) = (pp[2j], pp[2j+1])</code>, both gather reads of a zero-padded copy of <code>a</code>. With the <code>H</code> leaves numbered as the last nodes of a heap (<code>H-1</code> to <code>2H-2</code>, node <code>k</code> with children <code>2k+1</code>, <code>2k+2</code>), every internal node compresses. Unlike the one-row-per-leaf heap, there are no pairing nodes and no constant selects to tell nodes apart.</p>
+<p>Two rows of partial products already form a carry-save pair, so leaf $j$ is <code>(S, C) = (pp[2j], pp[2j+1])</code>, both gather reads of a zero-padded copy of <code>a</code>. With the $H$ leaves numbered as the last nodes of a heap ($H - 1$ to $2H - 2$, node $k$ with children $2k + 1$, $2k + 2$), every internal node compresses. Unlike the one-row-per-leaf heap, there are no pairing nodes and no constant selects to tell nodes apart.</p>
 
-<p>The count is <code>localparam integer H = (N + 1) / 2</code>. The <code>sv_comb</code> tactics read it as one more constant of <code>N</code> and inline it as <code>(N + 1) / 2</code>, which <code>omega</code> handles. <code>b</code> is zero-extended to <code>2H+1</code> bits, so the last leaf of an odd <code>N</code> gets a zero row. Each compressor is two rows of full adders in the textbook form: three-input XOR sums and AND/OR majority carries.</p>
+<p>The count is <code>localparam integer H = (N + 1) / 2</code>. The <code>sv_comb</code> tactics read it as one more constant of $N$ and inline it as <code>(N + 1) / 2</code>, which <code>omega</code> handles. <code>b</code> is zero-extended to $2H + 1$ bits, so the last leaf of an odd $N$ gets a zero row. Each compressor is two rows of full adders in the textbook form: three-input XOR sums and AND/OR majority carries.</p>
 
 <h2>Why it scores as it does</h2>
 
@@ -14,7 +14,7 @@
 
 <h2>The proof</h2>
 
-<p>307 lines on the tactic route. The arithmetic, <code>heap_mul</code> in <code>HeapArith</code>, is plain Lean. Each leaf is two gated, shifted lanes of <code>a</code> (<code>lane_gated</code>), and <code>csum_leaves2</code> sums the leaves to <code>a * b</code>. Each compressor keeps its children's value up to <code>2^(2N)</code> (<code>node_sum</code>, built from <code>csa_row</code> twice). The sum over the cut <code>{t, ..., 2t}</code> of the heap is then invariant modulo <code>2^(2N)</code> from <code>t = H-1</code> down to the root, by induction with no pairing case. The library's <code>ripple_row</code> finishes the final adder.</p>
+<p>307 lines on the tactic route. The arithmetic, <code>heap_mul</code> in <code>HeapArith</code>, is plain Lean. Each leaf is two gated, shifted lanes of <code>a</code> (<code>lane_gated</code>), and <code>csum_leaves2</code> sums the leaves to $a \cdot b$. Each compressor keeps its children's value up to $2^{2N}$ (<code>node_sum</code>, built from <code>csa_row</code> twice). The sum over the cut $\{t, \dots, 2t\}$ of the heap is then invariant modulo $2^{2N}$ from $t = H - 1$ down to the root, by induction with no pairing case. The library's <code>ripple_row</code> finishes the final adder.</p>
 
 <p>On the netlist side, <code>sv_structure</code> with the key <code>treeKey</code> (stage, node order, phase; <code>H</code> inlined) proves structure and acyclicity, <code>sv_interface</code> handles the ports and the localparam's valuation, sixteen <code>sv_bridge</code> lines turn the printed equations into <code>heap_mul</code>'s hypotheses, and <code>sv_cover</code> proves every heap read has a writer.</p>
 

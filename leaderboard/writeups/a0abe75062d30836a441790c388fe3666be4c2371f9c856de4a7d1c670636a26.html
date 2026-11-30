@@ -9,7 +9,7 @@
 <p>The carry chain is <a href="../reference/add_n.html">par</a>'s, one cell per bit in series (Figure 1).</p>
 
 <figure data-figure="add-ripple" data-alt="The carry chain drawn as a prefix graph at N = 8: one carry cell per bit, eight in series.">
-<figcaption>The carry chain: each node is bit l's carry cell, <code>c[l+1]</code> = <code>p[l] ? c[l] : a[l]</code>, written as an <code>if</code>/<code>else</code> in an <code>always_comb</code> block.</figcaption>
+<figcaption>The carry chain: each node is bit $l$'s carry cell, <code>c[l+1]</code> = <code>p[l] ? c[l] : a[l]</code>, written as an <code>if</code>/<code>else</code> in an <code>always_comb</code> block.</figcaption>
 </figure>
 
 <h2>Why it scores as it does</h2>
@@ -21,7 +21,7 @@
 <p>The proof (115 code lines) uses the <code>sv_comb</code> tactics like par's <a href="../reference/add_n.html"><code>add_n.lean</code></a>, with one twist. <code>design.sem N</code> is not a <code>CombDesign</code>, because that profile requires every process to be a continuous assign. The settle theory instead reaches the design through its <em>lowering</em> <code>Design2.lowerComb</code>, which replaces each <code>always_comb</code> body with the one assign it computes.</p>
 
 <ul>
-<li><code>add_struct</code> proves <code>CombDesign</code> and <code>Acyclic</code> for the lowering <code>d'</code>. <code>sv_structure</code> takes a <code>rippleRank</code> with <code>p[i]</code> at rank 0, bit <code>i</code>'s carry and sum cells at <code>i + 1</code>, and the carry-out at <code>N + 1</code>. It returns arithmetic obligations, including a <code>noSelfRead</code> goal for the procedural body, and <code>intros; omega</code> closes all of them.</li>
+<li><code>add_struct</code> proves <code>CombDesign</code> and <code>Acyclic</code> for the lowering <code>d'</code>. <code>sv_structure</code> takes a <code>rippleRank</code> with <code>p[i]</code> at rank 0, bit $i$'s carry and sum cells at $i + 1$, and the carry-out at $N + 1$. It returns arithmetic obligations, including a <code>noSelfRead</code> goal for the procedural body, and <code>intros; omega</code> closes all of them.</li>
 <li><code>satisfiedAt_of_lowered</code> is a short bridge, local to the file, from the lowering to the task's statement. It uses <code>Design2.lowerComb_phases</code>, <code>Terminates2.of_lowerComb_acyclic</code> and <code>Models2.of_combProc_inputs</code>. <code>NoQ.sem_noQ</code> rules out <code>unique</code> and <code>priority</code> cases with one <code>decide</code>.</li>
 <li><code>sv_equations</code> states the carry cell's equation as the body's own <code>if</code>. In <code>add_final</code>, a case split on three Booleans shows that <code>if p then c else a</code>, with <code>p = a ^ b</code>, is the majority. That gives the library's <code>CombLib.AddView</code>, and <code>add_spec</code> turns it into the sum and carry out.</li>
 </ul>

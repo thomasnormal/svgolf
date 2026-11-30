@@ -1,10 +1,10 @@
 <h1>Radix-4 Booth rows on a carry-save tape</h1>
 
-<p>An unsigned radix-4 (modified) Booth multiplier for every <code>N</code>. Recoding <code>b</code> into digits in <code>{-2, ..., 2}</code> cuts the partial-product rows to <code>K = (N + 3) / 2</code>, and a carry-save tape of full-adder rows reduces them before a ripple-carry adder.</p>
+<p>An unsigned radix-4 (modified) Booth multiplier for every $N$. Recoding <code>b</code> into digits in $\{-2, \dots, 2\}$ cuts the partial-product rows to $K = \lfloor (N + 3)/2 \rfloor$, and a carry-save tape of full-adder rows reduces them before a ripple-carry adder.</p>
 
 <h2>The idea</h2>
 
-<p><code>b</code> is padded to <code>{0, b, 0}</code> and digit <code>k</code> is <code>-2·bb[2k+2] + bb[2k+1] + bb[2k]</code>; a small encoder per digit gives <code>one</code>, <code>two</code> and the sign. Row <code>k</code> selects <code>a</code>, <code>2a</code> or 0 on <code>N+1</code> bits and XORs it with the sign. A negative row's <code>+1</code> goes into a free column of the next row, and sign extension uses constant bits (<code>s, s, ~s</code> above row 0, <code>~s</code> and a one above the others) whose total vanishes modulo <code>2^(2N)</code>. Shifted reads go through padded gather vectors (<code>ae</code>, a window mask <code>wm</code>, a one-hot <code>pt</code>), so every index stays affine.</p>
+<p><code>b</code> is padded to <code>{0, b, 0}</code> and digit $k$ is $-2 \cdot \mathit{bb}[2k+2] + \mathit{bb}[2k+1] + \mathit{bb}[2k]$; a small encoder per digit gives <code>one</code>, <code>two</code> and the sign. Row $k$ selects $a$, $2a$ or 0 on $N + 1$ bits and XORs it with the sign. A negative row's $+1$ goes into a free column of the next row, and sign extension uses constant bits (<code>s, s, ~s</code> above row 0, <code>~s</code> and a one above the others) whose total vanishes modulo $2^{2N}$. Shifted reads go through padded gather vectors (<code>ae</code>, a window mask <code>wm</code>, a one-hot <code>pt</code>), so every index stays affine.</p>
 
 <p>Figure 1 draws the rows at <code>N = 8</code>, where there are five.</p>
 
@@ -119,7 +119,7 @@
 <text class="t-hot" x="433" y="198" text-anchor="middle">s0</text>
 <text class="t-note" x="452" y="198">the row above's +1</text>
 </svg>
-<figcaption>The partial-product rows at <code>N = 8</code>, by column: row k's nine bits start at column 2k, the boxes are the sign-extension constants, and the accent is the row above's <code>+1</code> in row k's free column 2k − 2. Columns 16 and up fall off modulo 2^16. Drawn by the maintainers from the design.</figcaption>
+<figcaption>The partial-product rows at <code>N = 8</code>, by column: row $k$'s nine bits start at column $2k$, the boxes are the sign-extension constants, and the accent is the row above's <code>+1</code> in row $k$'s free column $2k - 2$. Columns 16 and up fall off modulo $2^{16}$. Drawn by the maintainers from the design.</figcaption>
 </figure>
 
 <p>At <code>N = 16</code> that is 9 rows instead of 16. Seven carry-save adders, each reading the three oldest rows on the tape and appending a sum and a carry row, leave two rows for the final adder.</p>
@@ -133,10 +133,10 @@
 <p>768 lines of plain Lean over <code>CombLib</code>, connected to the netlist by <code>sv_structure</code> (with its own rank, <code>boothKey</code>), <code>sv_interface</code>, <code>sv_equations</code>, <code>sv_bridge</code> and <code>sv_cover</code>. The arithmetic:</p>
 
 <ol>
-<li>A <code>bfVal</code> toolkit for rows built from windows and single bits: an OR of disjoint supports is a sum (<code>bfVal_or</code>), a complement is <code>2^n - 1 - x</code> (<code>bfVal_not</code>), a single bit is a power of two (<code>bfVal_pt</code>).</li>
+<li>A <code>bfVal</code> toolkit for rows built from windows and single bits: an OR of disjoint supports is a sum (<code>bfVal_or</code>), a complement is $2^n - 1 - x$ (<code>bfVal_not</code>), a single bit is a power of two (<code>bfVal_pt</code>).</li>
 <li>Each row's integer value by a case split on its three recoded bits (<code>rowK_int</code>, <code>row0_int</code>).</li>
-<li>The Booth identity by induction on the rows (<code>booth_sum</code>): after <code>n</code> rows the sum is <code>a</code> times the recoded prefix of <code>b</code>, less the pending <code>+1</code>, plus the telescoped sign-extension constants.</li>
-<li>A generic tape theorem (<code>tape_sum</code>), generalized from <a href="../reference/mul_wallace.lean">the Wallace reference</a>: for any number of leaf rows, the last two rows sum to the leaves modulo <code>2^W</code>.</li>
+<li>The Booth identity by induction on the rows (<code>booth_sum</code>): after $n$ rows the sum is $a$ times the recoded prefix of $b$, less the pending $+1$, plus the telescoped sign-extension constants.</li>
+<li>A generic tape theorem (<code>tape_sum</code>), generalized from <a href="../reference/mul_wallace.lean">the Wallace reference</a>: for any number of leaf rows, the last two rows sum to the leaves modulo $2^W$.</li>
 </ol>
 
 <p><code>booth_mul</code> puts them together.</p>

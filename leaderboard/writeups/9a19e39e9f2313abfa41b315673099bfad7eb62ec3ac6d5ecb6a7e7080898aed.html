@@ -1,10 +1,10 @@
 <h1>Carry-select adder, 6-bit blocks</h1>
 
-<p>A carry-select adder for every <code>N</code>: <code>Q = N / 6</code> blocks of six bits and a ripple tail of <code>R = N % 6</code> bits, both counts integer localparams. At the scoring width <code>N = 16</code> that is two blocks and a four-bit tail. It beats par on sky130.</p>
+<p>A carry-select adder for every $N$: $Q = \lfloor N/6 \rfloor$ blocks of six bits and a ripple tail of $R = N \bmod 6$ bits, both counts integer localparams. At the scoring width <code>N = 16</code> that is two blocks and a four-bit tail. It beats par on sky130.</p>
 
 <h2>The idea</h2>
 
-<p>Each block computes its carries twice, as two ripple chains stored in row <code>j</code> of the 2-D arrays <code>c0</code> (block carry-in 0) and <code>c1</code> (block carry-in 1). A row of multiplexers, <code>cs[j][t]</code>, uses the block carry <code>cb[j]</code> to pick the real carry into each bit. The block carries ripple through one multiplexer per block: <code>cb[j+1] = cb[j] ? c1[j][6] : c0[j][6]</code>. The tail ripples from <code>cb[Q]</code>, and the sum bits are <code>p ^ carry</code>, written in two trailing loops. Row <code>Q</code> of each array is unused and tied to a literal, so that every declared bit is driven.</p>
+<p>Each block computes its carries twice, as two ripple chains stored in row $j$ of the 2-D arrays <code>c0</code> (block carry-in 0) and <code>c1</code> (block carry-in 1). A row of multiplexers, <code>cs[j][t]</code>, uses the block carry <code>cb[j]</code> to pick the real carry into each bit. The block carries ripple through one multiplexer per block: <code>cb[j+1] = cb[j] ? c1[j][6] : c0[j][6]</code>. The tail ripples from <code>cb[Q]</code>, and the sum bits are <code>p ^ carry</code>, written in two trailing loops. Row $Q$ of each array is unused and tied to a literal, so that every declared bit is driven.</p>
 
 <p>Figure 1 draws the design at the scoring width.</p>
 
@@ -20,7 +20,7 @@
 
 <p>The proof is 332 code lines and follows the tactic route. Its own rank function, <code>cselRank</code>, is defined by cases on the site ids of the nested loops, and <code>sv_structure</code> with <code>sv_rowmajor</code> closes the structure obligations. After <code>sv_equations</code>, one <code>sv_bridge</code> per equation family passes the equations to the arithmetic in <code>Nat</code>-index form, bridging 2-D cells through <code>rmN</code> or the file's own lemma <code>rmN_flat</code>.</p>
 
-<p>The arithmetic is generic in the block size <code>K</code> and lives in a namespace that never mentions the design:</p>
+<p>The arithmetic is generic in the block size $K$ and lives in a namespace that never mentions the design:</p>
 
 <ul>
 <li><code>rip</code> is the ripple carry restarted at any position from any carry. <code>chain_eq</code> shows that a stored chain is one of these, and <code>rip_add</code> shows that restarting at the true carry changes nothing.</li>
