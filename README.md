@@ -85,7 +85,8 @@ cloned, never built. Measured from a fresh clone: about 6 minutes, and about 1 G
 Apple M2 Pro laptop with 16 GB and the toolchain already installed (2026-11-05); on a slower Linux machine
 with Lean on 2 threads (2026-11-10), 484 s for elan's first toolchain download, then 1215 s for `lake build`
 (about 8 minutes of it cloning) at a peak resident memory of 3.75 GB. Before it, `check.py` stops with an
-infrastructure error that names the missing extractor.
+infrastructure error that names the missing extractor (on the exploration task `gemm`, for now a Python traceback
+naming its path; that task needs only the extractor, not the build: its README's "Set up (once)").
 
 A proof that imports Mathlib needs Mathlib's build, which `lake build` does not make (svGolf and the
 references import no Mathlib): in a clone of the public repository, `lake exe cache get` fetches it (109 s

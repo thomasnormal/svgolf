@@ -1,5 +1,10 @@
 # Task `gemm`: a streamed inference layer (exploration)
 
+**Rules in motion (2026-11-30).** Two changes are planned this week: a design may store its weights in a transformed
+layout computed offline (a declared linear map), and the external memory's speed will be fixed in time (picoseconds
+per beat and of latency) instead of in clock cycles, so that a faster clock no longer makes the memory faster. The
+published entries will be checked and scored again when each change lands.
+
 Build an accelerator for one neural-network layer beside an external read-only memory. A job is a layer applied to
 a batch of activation vectors:
 
@@ -24,6 +29,13 @@ simulation against [`oracle.py`](oracle.py) and shown on an exploration board, a
 other tasks. A simulation shows less than a proof: [what the check does not show](#what-the-check-does-not-show).
 [What a proof will have to show](#what-a-proof-will-have-to-show) describes the statement to come.
 
+Words used below: **par** is the plain classical array, the board's reference point, and "× par" is a score divided
+by par's. A **composed** score weighs every module of a design alone on the ASAP7 cells-only view (each gate of the
+pinned netlist one cell of the open ASAP7 library, with its area and delay; no wires) and puts the modules together
+([Scoring](#scoring)). An entry's **declaration** is a small JSON file beside the design: its cycle formula and its
+memory layout ([Checking an entry](#checking-an-entry)). To take part: [set up once](#set-up-once),
+[the golfing loop](#the-golfing-loop), [submitting an entry](#submitting-an-entry).
+
 | file | what |
 |---|---|
 | [`task.json`](task.json) | kind `explore-stream`, the ports, the check points, the scored job |
@@ -37,7 +49,8 @@ other tasks. A simulation shows less than a proof: [what the check does not show
 ## The first entries
 
 The board starts with five plain designs, published as they are: the classical array (par), the inner-product
-form, and Strassen at one and two levels. Under this score the inner-product form leads: half the multipliers and a
+form (fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)), and Strassen at
+one and two levels. Under this score the inner-product form leads: half the multipliers and a
 shorter cell. The Strassen entries trail par. A level does save passes (11 % fewer cycles at one level, 20 % at two
 on one array), but these designs pay more than that in area, in two places:
 
@@ -73,7 +86,7 @@ unsigned $17 \times 17$ product, two shifted subtractions and a constant give th
 the old cell, the cell then setting the clock): the row drops to 1,664 ps, 12 ps above the cell: 0.600 x par.
 
 The sixth, `fip_row_off17_fifo8hi_add44_csa3_fix1000`, narrows the row's accumulator add to 44 bits (a job's sums
-stay below $2^{43}$ in magnitude, $N$ being at most $32E$) and, at the scored size, halves the result FIFO to 8 entries and
+stay below $2^{43}$ in magnitude, $N$ being at most $32E$ with `E` the entries per beat) and, at the scored size, halves the result FIFO to 8 entries and
 narrows the two correction trees by a bit. The row drops to 1,617 ps, so the cell's 1,652 ps sets the clock, and the
 design is 0.36 % smaller; the smaller FIFO adds 15,872 cycles of backpressure per job (0.35 %), which its
 declaration states: 0.596 x par, the board's best.
@@ -151,11 +164,60 @@ design stores its weight-block sums at 17 or 18 bits. The format is `oracle.py`'
 fixes the storage order (square blocks, tile after tile, the low 16 bits of a tile first), and a combination must
 fit its declared width for every weight matrix; an order the format cannot express cannot be declared yet.
 
+## Set up (once)
+
+gemm needs no Lean: skip `lake build`, which builds the Lean of the proved tasks (6 to 23 minutes in the measurements,
+after a 3 GB toolchain download) and nothing gemm uses. It needs Python 3.12, Verilator 5, a C++ compiler and `make`,
+the pinned extractor (a Python program in the Proglib repository, fetched alone by the sparse checkout of the
+repository's unit workflow, `.github/workflows/unit.yml`) and, for a scored run, the five ASAP7 liberty files. On
+Linux or macOS:
+
+```bash
+git clone https://github.com/thomasnormal/svgolf && cd svgolf
+python3.12 -m venv .venv && . .venv/bin/activate
+python3.12 -m pip install -r requirements.txt
+python3.12 score/yosys_wasm.py --self-check
+verilator --version; c++ --version; make --version
+# the pinned extractor alone, as the unit workflow fetches it
+rev=$(python3.12 -c 'import json; print(next(p["rev"] for p in json.load(open("lake-manifest.json"))["packages"] if p["name"].strip("\u00ab\u00bb") == "lean-models"))')
+dep=.lake/packages/lean-models
+git init -q "$dep"
+git -C "$dep" remote add origin https://github.com/thomasnormal/lean-surfaces
+git -C "$dep" sparse-checkout set --no-cone /LeanModels/ /docs/sv-refusals.json /extractors/sv/ /tools/gen_sv_refusals.py
+git -C "$dep" fetch -q --depth 1 --filter=blob:none origin "$rev"
+git -C "$dep" checkout -q FETCH_HEAD
+python3.12 score/ppa.py --pdk asap7 --fetch-liberty
+```
+
+Any CPython 3.12 will do (install one first if there is none), and Verilator, the C++ compiler and `make` are
+installed by hand: the version line must say Verilator 5. `pip` installs pyslang and the rating build of Yosys (about
+26 MB); the self-check's last line is "ok: the rating build ..."; the last line fetches the five pinned ASAP7 files
+(46 MB, checked by their hashes). In a fresh clone on Linux all of it took under a minute. Without the ASAP7 files the
+cheap check still runs, but a scored run and `score/hier.py` (except `--rules`) stop only after the synthesis, minutes
+in. Without the extractor, `check.py` stops at once with a Python traceback (`FileNotFoundError` naming
+`.lake/packages/lean-models/extractors/sv/extract.py`). Verilator was checked at 5.052; a Verilator from conda-forge
+writes its own compiler's name (such as `x86_64-conda-linux-gnu-c++`) into the model's makefile, so put that
+environment's `bin` on `PATH` too.
+
 ## Checking an entry
 
 ```bash
-python3.12 check.py tasks/gemm design.sv --unproved --declare design.json
+cp tasks/gemm/reference/par.sv design.sv; cp tasks/gemm/reference/par.json design.json   # start from par
+python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --no-score       # the cheap check
+python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --json result.json   # the scored run
 ```
+
+**On Linux, add `--sandbox off` for now.** The default sandbox (bubblewrap) cannot start a virtual environment's
+Python on every machine, and the check then stops at stage `extract` ("the extractor refused the design") or `banlist`
+("banned run-time operators (or the design does not elaborate)") with a message that ends in
+`bwrap: execvp ... python3.12: No such file or directory`. That message is the sandbox failing, not your design.
+
+**What a pass looks like.** The check prints one line per stage and per check point on stderr and a JSON result on
+stdout (and into the `--json` file). A pass exits with status 0 and its result says `"stage": "unproved"`,
+`"unproved_ok": true` and `"accepted": false`: `accepted` is false for every gemm entry, because the task has no
+statement yet and nothing is accepted without a proof. A scored run's last line on stderr is its composed score
+(`composed (asap7 cells only, unproved): ... mm2*ms per job`). A failure exits with status 1, its stage in `"stage"`
+and the reason in `"errors"`.
 
 `design.json` is the entry's declaration: `{"cycles": "<formula>", "layout": null}`. `cycles` is the number of
 cycles from one job's last result beat to the next job's, identical jobs back to back at nominal timing, as a
@@ -176,7 +238,62 @@ The check points are `(LGE, LAT) = (2, 3), (2, 1), (3, 2)`, beats of 4 and 8 ent
 and the scored parameters `(7, 32)` themselves. There the design text as it is scored runs short jobs (`N = 128`,
 `256` and `4096`, one to three vectors) and then the scored job, `N = 4096` with a batch of 4096, twice. With
 identity weights the reference's sums are the activations, so that job can be judged; its cycle count is measured,
-and the declared formula must give the same number. `--no-score` leaves this run out.
+and the declared formula must give the same number. `--no-score` leaves this run out, and with it the hierarchy rule
+(stage `hier`), the netlist run and the score.
+
+### What each step costs
+
+Measured on par, on a loaded shared Linux machine (64 cores at a load of about 100, every process at the lowest
+priority); a laptop may well be faster. On Linux add `--sandbox off` to the two `check.py` lines.
+
+| step | time | memory |
+|---|---|---|
+| one module weighed alone | 2 to 3 min | under 0.3 GB |
+| the hierarchy rule alone | 2 to 2.5 min | under 0.3 GB |
+| the cheap check | 6 to 9 min | about 2 GB |
+| the scored run | 45 to 60 min | 2 to 3 GB |
+
+```bash
+python3.12 score/hier.py design.sv --top gemm_cell                                       # one module weighed alone
+python3.12 score/hier.py design.sv --top gemm --param LGE=2 --param LAT=3 --rules        # the hierarchy rule alone
+python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --no-score     # the cheap check
+python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --json result.json   # the scored run
+```
+
+Of the scored run, the scored job alone takes 30 to 35 minutes, and it prints nothing while it runs.
+
+## The golfing loop
+
+Change one module of your copy, then:
+
+1. weigh that module alone (`score/hier.py design.sv --top <module>`): its cells, area and own period. The board's
+   period is the slowest module's (par's is `gemm_row`'s, 2,119 ps), so a faster module moves the score only if it
+   was the slowest;
+2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run reaches it only
+   after five to eight minutes of synthesis;
+3. run the cheap check: every result right at every check point, the declared cycles, the same schedule on other data.
+   A change of schedule needs a new cycle formula in the declaration; par's is in
+   [`par.json`](reference/par.json);
+4. only then the scored run.
+
+## Submitting an entry
+
+Open a pull request with three files: the design, `tasks/gemm/reference/<name>.sv`; its declaration,
+`tasks/gemm/reference/<name>.json` (the cycle formula and the layout, in the format above); and a writeup,
+`leaderboard/explore/writeups/gemm/<name>.html`, in a record writeup's form: a first line `<h1>title</h1>`, then what
+the idea is, why it scores as it does and what did not work (start from `leaderboard/writeups/TEMPLATE.html`;
+README.md, "Writeups"). Give your handle, a note of at most 300 characters and the tools or AI systems that helped in
+the pull request's text.
+
+You do not need to finish the scored run yourself: the cheap check's output is enough to open the pull request. The
+maintainers re-make every score on the rating setup with the pinned tools before an entry is listed, so a number from
+your own machine is a preview, not a binding score. They add the entry's row to the board,
+`leaderboard/explore/gemm.json` (`leaderboard/exploreboard.py add`, from their scored run), and its line to
+`tasks/gemm/task.json`. Until that row is there, the pull request's unit check fails with "writeups/gemm/<name>.html is
+the writeup of no player's entry": that failure is expected.
+
+Entries are unproved for now, and the score is composed module by module; a placed-and-routed score of hardened blocks
+is the next stage.
 
 ## What the check does not show
 

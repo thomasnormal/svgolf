@@ -82,7 +82,8 @@ trees: entries, on the board under handles of their own since 2026-11-12) and th
 One task is an EXPLORATION task: `gemm` has no statement yet, so there is nothing to prove. Its entries are checked
 by simulation (`python3.12 check.py tasks/gemm design.sv --unproved --declare design.json`), scored by composition
 and shown on an exploration board, apart from the records (README.md, "Exploration tasks"; the task's README says
-what a design declares and what a proof will have to show).
+what a design declares and what a proof will have to show). It needs no Lean build: the task README's "Set up
+(once)", "The golfing loop" and "Submitting an entry" are its route.
 
 ## 3. The edit-check loop with `check.py`
 
