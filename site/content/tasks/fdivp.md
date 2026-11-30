@@ -1,5 +1,5 @@
 IEEE 754 division for every binary format at once: the exponent width `W` and the precision `P` are
-parameters, a value is `W + P` bits, and the divider must be right for {{range}}
+parameters, a value is $W + P$ bits, and the divider must be right for {{range}}
 (binary16 is `(5, 11)`, bfloat16 `(8, 8)`, binary32 `(8, 24)`). Rounding is to nearest with ties to even,
 subnormals are kept, and every NaN result is the format's canonical quiet NaN: the statement's function is
 IEEE 754 division itself, `LeanModels.SoftFloat.Binary.divide` from Proglib's IEEE 754 library, which cites the

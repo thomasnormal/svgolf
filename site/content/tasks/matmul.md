@@ -1,4 +1,10 @@
-Multiply two `N × N` matrices of signed `W`-bit entries: `C = A · B`, every sum wrapping at `AccW` bits.
+Multiply two $N \times N$ matrices of signed $W$-bit entries: $C = A \cdot B$, every sum wrapping at `AccW` bits,
+
+$$
+C[i][j] = \Bigl(\sum_{k=0}^{N-1} A[i][k] \, B[k][j]\Bigr) \bmod 2^{\mathit{AccW}},
+$$
+
+computed exactly in the integers and then reduced, so `C` holds two's-complement `AccW`-bit entries.
 A handshake frames each product: the environment raises `start` only while the design is idle and holds `A`
 and `B` from `start` until `done` rises, and after each start the design raises `done` once `C` holds the
 product, at most its declared latency after the cycle that samples `start` (cycle 0).
@@ -12,5 +18,5 @@ The design is clocked by `clk` alone, on its rising edge, with the synchronous r
 process, and `clk` is never read as data. No output may depend combinationally on an input; the claims hold
 from every power-up value of every register, the first reset included; no construct may create an unknown
 value, and a register that is never loaded is refused. Every operator but run-time `/ % **` (banned in every
-task) is allowed, `*` included, and any schedule goes: `N²` multiply-accumulate units at once, fewer units
+task) is allowed, `*` included, and any schedule goes: $N^2$ multiply-accumulate units at once, fewer units
 over more cycles, a systolic array. [The score](#score) prices the schedule.

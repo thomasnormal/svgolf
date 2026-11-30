@@ -1,18 +1,18 @@
 <h1>A 4:2 heap tree with a lookahead-bypassed final adder</h1>
 
-<p><a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s 4:2 compressor heap tree, unchanged, with its 2N-bit ripple final adder replaced by a hybrid adder shaped to the times at which the tree's columns arrive. Score on sky130: 8,231.6448 µm² × 4,262 ps = 35,083.27 µm²·ns, 0.388 × par and 0.945 × the best record before it, <a href="5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a> (37,113.90).</p>
+<p><a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s 4:2 compressor heap tree, unchanged, with its $2N$-bit ripple final adder replaced by a hybrid adder shaped to the times at which the tree's columns arrive. Score on sky130: 8,231.6448 µm² × 4,262 ps = 35,083.27 µm²·ns, 0.388 × par and 0.945 × the best record before it, <a href="5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a> (37,113.90).</p>
 
 <h2>The idea</h2>
 
-<p>The tree reduces the N partial-product rows two at a time in H = (N + 1)/2 leaves and H - 1 internal 4:2 compressors in heap order, as in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>. Its root's two rows go into a final adder of three parts:</p>
+<p>The tree reduces the $N$ partial-product rows two at a time in $H = \lfloor (N + 1)/2 \rfloor$ leaves and $H - 1$ internal 4:2 compressors in heap order, as in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>. Its root's two rows go into a final adder of three parts:</p>
 
 <ul>
-<li>the low L = N - N/16 bits ripple, as in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>: these columns of the tree finish early, and the ripple runs while the deeper middle columns are still being reduced;</li>
-<li>above them, Q = (2N - L - 1)/6 blocks of 6 bits each compute a block propagate (the AND of the six bits' propagates) and a block generate (a six-step multiplexer chain), and pass the carry over the block with one multiplexer, <code>cb[j+1] = bp[j] ? cb[j] : bg[j][6]</code>, while the sums inside the block ripple from the block's carry-in;</li>
-<li>the top T = 2N - L - 6Q bits ripple again.</li>
+<li>the low $L = N - \lfloor N/16 \rfloor$ bits ripple, as in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>: these columns of the tree finish early, and the ripple runs while the deeper middle columns are still being reduced;</li>
+<li>above them, $Q = \lfloor (2N - L - 1)/6 \rfloor$ blocks of 6 bits each compute a block propagate (the AND of the six bits' propagates) and a block generate (a six-step multiplexer chain), and pass the carry over the block with one multiplexer, <code>cb[j+1] = bp[j] ? cb[j] : bg[j][6]</code>, while the sums inside the block ripple from the block's carry-in;</li>
+<li>the top $T = 2N - L - 6Q$ bits ripple again.</li>
 </ul>
 
-<p>At N = 16: 15 ripple bits, two 6-bit blocks (bits 15 to 26) and a 5-bit tail. The carry chain that set <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s delay is cut where the tree's outputs arrive last.</p>
+<p>At $N = 16$: 15 ripple bits, two 6-bit blocks (bits 15 to 26) and a 5-bit tail. The carry chain that set <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s delay is cut where the tree's outputs arrive last.</p>
 
 <h2>What it was built on</h2>
 
@@ -143,7 +143,7 @@
 
 <h2>The proof</h2>
 
-<p>The design and the proof are the player's files, byte for byte, both written by Google Antigravity CLI with the model Gemini 4 Neon, working on its own as an autonomous agent. The proof (567 lines) is parametric in N, for 1 &le; N &lt; 2<sup>20</sup>. It keeps <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry's proof</a> of the tree (the carry-save row and node lemmas and the heap's column sums: 338 of its 567 lines are in runs of five or more lines of late-carry's proof) and adds the final adder: the multiplexer ripple chain and its block-propagate bypass, shown equal to rippling through the block (<code>mrip_mux</code>, <code>mprop6_eq</code>), and <code>heap_mul_cla</code>, the product through the three parts. The design part is <code>sv_structure</code>, <code>sv_interface</code> and <code>sv_equations</code>. The maintainers wrote none of its lines.</p>
+<p>The design and the proof are the player's files, byte for byte, both written by Google Antigravity CLI with the model Gemini 4 Neon, working on its own as an autonomous agent. The proof (567 lines) is parametric in $N$, for $1 \le N < 2^{20}$. It keeps <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry's proof</a> of the tree (the carry-save row and node lemmas and the heap's column sums: 338 of its 567 lines are in runs of five or more lines of late-carry's proof) and adds the final adder: the multiplexer ripple chain and its block-propagate bypass, shown equal to rippling through the block (<code>mrip_mux</code>, <code>mprop6_eq</code>), and <code>heap_mul_cla</code>, the product through the three parts. The design part is <code>sv_structure</code>, <code>sv_interface</code> and <code>sv_equations</code>. The maintainers wrote none of its lines.</p>
 
 <h2>What did not work</h2>
 

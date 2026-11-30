@@ -3,9 +3,16 @@
 Build an accelerator for one neural-network layer beside an external read-only memory. A job is a layer applied to
 a batch of activation vectors:
 
-```
-Y[i][b] = clamp( round( (sum_j W[i][j] * X[j][b]) * M >> s ) + zp, lo, hi )      0 <= i < N,  0 <= b < batch
-```
+$$
+\begin{aligned}
+Y[i][b] &= \operatorname{clamp}\bigl(\operatorname{round}(\sigma M / 2^{s}) + \mathit{zp},\ \mathit{lo},\ \mathit{hi}\bigr),\\
+\sigma &= \sum_{j=0}^{N-1} W[i][j] \, X[j][b],
+\end{aligned}
+$$
+
+for $0 \le i < N$ and $0 \le b < \mathit{batch}$, where $\operatorname{round}(v) = \lfloor v + \tfrac{1}{2} \rfloor$
+rounds half up and $\operatorname{clamp}(v, \mathit{lo}, \mathit{hi}) = \min(\max(v, \mathit{lo}), \mathit{hi})$, as
+[`oracle.py`](oracle.py)'s `scale` computes them in integers.
 
 `W` is an `N x N` matrix of signed 16-bit weights that the design reads from the memory in bursts. `X` arrives as
 a stream of unsigned 16-bit activations, vector by vector. `Y`, unsigned 16-bit, leaves as a stream from the
@@ -36,8 +43,8 @@ on one array), but these designs pay more than that in area, in two places:
 
 - **memory**: they hold the activation block sums in extra buffer banks and keep one accumulator group per result
   block, so the on-chip memory grows from 0.75 mm² in par to 1.65 at one level and 3.86 at two;
-- **the cell**: the 17 x 17 and 18 x 18 products are written with a plain `*`, and the cell is 23 % and 35 %
-  larger than par's 16 x 16 one.
+- **the cell**: the $17 \times 17$ and $18 \times 18$ products are written with a plain `*`, and the cell is 23 % and 35 %
+  larger than par's $16 \times 16$ one.
 
 As arithmetic on the board's figures, not a measurement: one level with par's memory would stand at about 1.03 x
 par; with a cell that grows about 5 % per operand bit, about 1.13 x par; with both, about 0.95 x par. (A product
@@ -46,11 +53,11 @@ written as an unsigned core plus separate sign rows measured about 5 % per extra
 sharing accumulators between result blocks, and a cheaper wide product. The plain array has slack of its own: its
 read-out pass idles the array, its result FIFO is flip-flops, and its accumulate add sets the period.
 
-The first player's entry, `fip_sign`, takes the cheaper product: the inner-product form with its cell's 18 x 18
+The first player's entry, `fip_sign`, takes the cheaper product: the inner-product form with its cell's $18 \times 18$
 product written as an unsigned core and sign rows. The cell grows 0.14 % and its own period drops from 1,880 to
 1,699 ps, so the row module's 1,809 ps now sets the clock: 0.685 x par.
 
-The same player's second entry, `fip_row_csa`, builds on it: the weight-correction unit's 16 x 16 products are
+The same player's second entry, `fip_row_csa`, builds on it: the weight-correction unit's $16 \times 16$ products are
 written the same way, and the row's 48-bit accumulator add becomes six 8-bit carry-select slices. The row grows
 4.6 % and its own period drops from 1,809 to 1,735 ps; the row still sets the clock: 0.657 x par.
 
@@ -59,14 +66,14 @@ Its third, `fip_row_csa4`, is the same idea at a finer granularity: twelve 4-bit
 5 ps above the cell's 1,699: 0.645 x par.
 
 The fourth, `fip_row_csa4_off17`, changes the cell's product instead. Each pre-added operand, a signed 16-bit weight
-plus an unsigned 16-bit activation, lies in [-2^15, 2^15 + 2^16 - 2]; offset by 2^15 it fits 17 unsigned bits, so one
-unsigned 17 x 17 product, two shifted subtractions and a constant give the signed product exactly. The cell shrinks
+plus an unsigned 16-bit activation, lies in $[-2^{15}, 2^{15} + 2^{16} - 2]$; offset by $2^{15}$ it fits 17 unsigned bits, so one
+unsigned $17 \times 17$ product, two shifted subtractions and a constant give the signed product exactly. The cell shrinks
 6.7 % and its own period drops to 1,652 ps, but the row's 1,704 ps still sets the clock: 0.614 x par. The fifth,
 `fip_row_off17_csa3`, cuts that design's row adder into sixteen 3-bit carry-select slices (which bought little with
 the old cell, the cell then setting the clock): the row drops to 1,664 ps, 12 ps above the cell: 0.600 x par.
 
 The sixth, `fip_row_off17_fifo8hi_add44_csa3_fix1000`, narrows the row's accumulator add to 44 bits (a job's sums
-stay below 2^43 in magnitude, N being at most 32 E) and, at the scored size, halves the result FIFO to 8 entries and
+stay below $2^{43}$ in magnitude, $N$ being at most $32E$) and, at the scored size, halves the result FIFO to 8 entries and
 narrows the two correction trees by a bit. The row drops to 1,617 ps, so the cell's 1,652 ps sets the clock, and the
 design is 0.36 % smaller; the smaller FIFO adds 15,872 cycles of backpressure per job (0.35 %), which its
 declaration states: 0.596 x par, the board's best.
@@ -105,7 +112,8 @@ module gemm #(parameter int LGE = 7, parameter int LAT = 32) (
 holds valid and its payload until then. Every output is a register.
 
 - **Job.** `N = 2^job_lgn` with `E <= N <= 32*E` (128 to 4096 at the scored point), `1 <= batch`,
-  `lo <= hi`. `round` is half up: `floor((sum*M + 2^(s-1)) / 2^s)` for `s >= 1`, `sum*M` for `s = 0`.
+  `lo <= hi`. `round` is half up: $\operatorname{round}(\sigma M / 2^s) = \lfloor (\sigma M + 2^{s-1}) / 2^s \rfloor$
+  for $s \ge 1$, and $\sigma M$ for $s = 0$.
 - **Memory.** It is addressed in beats and holds the job's weights in the entry's
   [declared layout](#the-memory-layout). Bursts are sequential: a request is accepted only when the previous
   burst has ended, the first beat is valid no earlier than `LAT` cycles after the request's transfer, and the later
@@ -135,10 +143,10 @@ holds valid and its payload until then. Every output is a register.
 ### The memory layout
 
 Without a declaration the memory holds the matrix in `E x E` blocks, block after block (row-major over the
-blocks), each block row-major, one block row per beat: block `(R, C)` starts at beat `(R*(N/E) + C)*E`.
+blocks), each block row-major, one block row per beat: block $(R, C)$ starts at beat $(R \cdot N/E + C) \cdot E$.
 
 An entry may declare another layout: a list of segments, each an exact integer combination of aligned square
-blocks of the matrix (`sum_k c_k * W[block k]`), stored tile by tile at the width it needs. This is how a Strassen
+blocks of the matrix ($\sum_k c_k \cdot W[\text{block } k]$), stored tile by tile at the width it needs. This is how a Strassen
 design stores its weight-block sums at 17 or 18 bits. The format is `oracle.py`'s (`check_layout`, `image`). It
 fixes the storage order (square blocks, tile after tile, the low 16 bits of a tile first), and a combination must
 fit its declared width for every weight matrix; an order the format cannot express cannot be declared yet.
@@ -186,11 +194,11 @@ A proof closes the first four; a placed-and-routed score closes the last.
 
 ## Scoring
 
-```
-score = area x cycles x period        (lower is better; mm2*ms per job)
-```
+$$
+\text{score} = \text{area} \times \text{cycles} \times \text{period}
+$$
 
-at the scored job `N = 4096`, `batch = 4096`, `LGE = 7`, `LAT = 32`, on the ASAP7 cells-only view. The score is
+in mm²·ms per job (lower is better), at the scored job `N = 4096`, `batch = 4096`, `LGE = 7`, `LAT = 32`, on the ASAP7 cells-only view. The score is
 **composed** ([`score/hier.py`](../../score/hier.py)), because a design of this size cannot be flattened:
 
 - **area**: every distinct module is synthesized once by the pinned passes, hierarchy kept; the area is the sum of

@@ -159,7 +159,9 @@ The matrices are flat, row-major, least significant entry first: entry `(i, k)` 
 
 The entries of `A` and `B` are two's complement. The products are sign-extended, and
 
-    C[i][j] = (sum over k < N of A[i][k] * B[k][j])  mod 2^AccW,
+$$
+C[i][j] = \Bigl(\sum_{k=0}^{N-1} A[i][k] \cdot B[k][j]\Bigr) \bmod 2^{\mathit{AccW}},
+$$
 
 computed exactly in the integers and then reduced, so `C` holds two's-complement `AccW`-bit entries and
 every summation order is legal. Overflow wraps, as GPU accumulators do (decided 2026-11-03). Examples:

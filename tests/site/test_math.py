@@ -44,6 +44,12 @@ needs_node = unittest.skipUnless(NODE, "needs node (the site build typesets form
 # rule leaves text anyway (SV_PROSE below): 0 accidental formulas. A formula written on purpose adds its count here;
 # a count that grows by itself is a dollar sign that became a formula by accident.
 FORMULAS = {
+    "svgolf/tasks/gemm/README.md": 24,
+    "svgolf/site/content/tasks/add.md": 4,
+    "svgolf/site/content/tasks/fdivp.md": 1,
+    "svgolf/site/content/tasks/matmul.md": 5,
+    "svgolf/site/content/tasks/mul.md": 3,
+    "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 10,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and
@@ -416,6 +422,19 @@ class SiteMathTest(unittest.TestCase):
                          sorted(["katex/katex.css", "katex/LICENSE", "katex/fonts/OFL.txt"]
                                 + [f"katex/{u}" for u in urls]))
         self.assertNotIn("katex.min.js", " ".join(self.files))
+
+    def test_the_gemm_layer(self):
+        """The pages whose sources write formulas hold them; the exploration task's layer, the owner's example, is
+        displayed, with the round and the clamp written out."""
+        for p in ("explore/gemm/index.html", "tasks/add/index.html", "tasks/fdivp/index.html",
+                  "tasks/matmul/index.html", "tasks/mul/index.html",
+                  "tasks/mul/records/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html"):
+            self.assertIn(p, self.site.math_pages)
+        h = self.files["explore/gemm/index.html"].decode("utf-8")
+        self.assertIn('<span class="katex-display">', h)
+        for tex in (r"Y[i][b] &amp;= \operatorname{clamp}\bigl(\operatorname{round}(\sigma M / 2^{s}) + \mathit{zp},"
+                    r"\ \mathit{lo},\ \mathit{hi}\bigr),\\", r"\operatorname{round}(v) = \lfloor v + \tfrac{1}{2} \rfloor"):
+            self.assertIn(tex, h)
 
     def test_no_math_no_assets(self):
         """A site without a formula publishes no KaTeX file (math_assets is a no-op)."""

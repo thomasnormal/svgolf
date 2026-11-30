@@ -222,13 +222,13 @@ Reading order in `LeanModels/SoftFloat/Binary/Defs.lean`:
 
 1. **`Format`** (§3.3, §3.4, Table 3.5) is given by `w` (exponent-field width) and `p` (precision,
    including the hidden bit), with `2 ≤ w` and `2 ≤ p`. The derived quantities are
-   `t = p − 1`, `k = 1 + w + t`, `emax = bias = 2^(w−1) − 1`, `emin = 1 − emax`, and
-   `qmin = emin − t`. binary16 is `⟨5, 11⟩` and binary32 is `⟨8, 24⟩`.
+   $t = p - 1$, $k = 1 + w + t$, $\mathit{emax} = \mathit{bias} = 2^{w-1} - 1$, $\mathit{emin} = 1 - \mathit{emax}$, and
+   $\mathit{qmin} = \mathit{emin} - t$. binary16 is `⟨5, 11⟩` and binary32 is `⟨8, 24⟩`.
 2. **`decode`** (§3.4 (a)–(e)) maps a bit pattern to a `Datum`: `nan signaling`, `inf neg`,
-   `zero neg`, or `finite neg q c`, meaning `(−1)^neg × 2^q × c` in §3.3's integral-significand
+   `zero neg`, or `finite neg q c`, meaning $(-1)^{\mathit{neg}} \times 2^q \times c$ in §3.3's integral-significand
    notation. **`Datum.value?`** is the exact value as a fraction `(num : Int, den : Nat)`.
 3. **`round`** (§4.3, §5.4.1, §7.4, §7.5) correctly rounds an exact positive fraction
-   `n / d`. It measures the fraction in *units* of the least subnormal `2^qmin`, so every
+   $n / d$. It measures the fraction in *units* of the least subnormal $2^{\mathit{qmin}}$, so every
    representable magnitude is a natural number. It then rounds with unbounded exponent range
    (`roundUnits`) and encodes the result (`finite`). If the rounded magnitude exceeds the
    largest finite one, the result is the §7.4 overflow value. Subnormal results are produced
@@ -296,11 +296,11 @@ In `divide_isNearestTiesToEven`, `divide_overflowsAtThreshold` and `divide_ofNum
 * **`divide_isNearestTiesToEven`**. Suppose the roundTiesToEven quotient has an exact value
   `r` (it is zero or finite). Then:
   * no finite number `v` of the format is strictly closer to `x / y` than `r`:
-    `NoFarther r v (fracDiv x y)`, i.e. `|r − x/y| ≤ |v − x/y|` by cross-multiplication;
-  * if some `v ≠ r` is equally close, the delivered pattern's last bit is 0 (ties to even).
+    `NoFarther r v (fracDiv x y)`, i.e. $|r - x/y| \le |v - x/y|$ by cross-multiplication;
+  * if some $v \ne r$ is equally close, the delivered pattern's last bit is 0 (ties to even).
 * **`divide_overflowsAtThreshold`**. The roundTiesToEven quotient is an infinity exactly when
-  `|x/y| ≥ 2^emax × (2 − 2^(−p))`, the §4.3.1 threshold. As integers:
-  `d · 2^emax · (2^(p+1) − 1) ≤ |n| · 2^p` for `x/y = n/d`.
+  $|x/y| \ge 2^{\mathit{emax}} \times (2 - 2^{-p})$, the §4.3.1 threshold. As integers:
+  $d \cdot 2^{\mathit{emax}} \cdot (2^{p+1} - 1) \le |n| \cdot 2^p$ for $x/y = n/d$.
 * **`divide_ofNumbersIsNotNaN`**. Under every rounding mode, the quotient is an infinity or
   has an exact value; it is never a NaN (§7.2). This closes a gap the first two leave open on
   their own: the first applies only to results with a value and the second only says "not an
@@ -320,15 +320,15 @@ non-NaN results are also covered by `divide_signIsXor`; its NaN results are the 
 by inspection and by the golden vectors. Axioms: `propext`, `Classical.choice`, `Quot.sound`. (Until 2026-11-13 these
 five were proved in the reference proofs' section `IEEE754Proofs`, about the task's own definitions.)
 
-Proof outline (the library's): in units of `2^qmin`, `roundUnits` writes `N = c·(D·2^j) + r`. A gap lemma
-shows that no magnitude `c'·2^i` with `c' < 2^p` lies strictly between `c·2^j` and
-`(c+1)·2^j`, which gives the nearest and tie properties. The overflow threshold follows from
-them: the threshold is the midpoint between `maxFinite`, whose significand `2^p − 1` is odd,
-and `2^(emax+1)`. Bit-field lemmas show that the encoder round-trips, that every finite
+Proof outline (the library's): in units of $2^{\mathit{qmin}}$, `roundUnits` writes $N = c \cdot (D \cdot 2^j) + r$. A gap lemma
+shows that no magnitude $c' \cdot 2^i$ with $c' < 2^p$ lies strictly between $c \cdot 2^j$ and
+$(c+1) \cdot 2^j$, which gives the nearest and tie properties. The overflow threshold follows from
+them: the threshold is the midpoint between `maxFinite`, whose significand $2^p - 1$ is odd,
+and $2^{\mathit{emax}+1}$. Bit-field lemmas show that the encoder round-trips, that every finite
 pattern's value is a representable number of units, and that `round` writes the sign it is
 given and never an all-ones exponent with a nonzero trailing field. For uniqueness, every
 pattern with a value is the encoding of its own units. A nearest magnitude is one of the two
-neighbours `c·2^j`, `(c+1)·2^j`, and those two never both have even significands.
+neighbours $c \cdot 2^j$ and $(c+1) \cdot 2^j$, and those two never both have even significands.
 
 ## Rules for this task
 
