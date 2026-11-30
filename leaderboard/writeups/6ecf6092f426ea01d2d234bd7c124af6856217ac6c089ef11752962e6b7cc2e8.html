@@ -4,13 +4,19 @@
 
 <h2>The idea</h2>
 
-<p>Start captures A into a register one entry longer and B into one two rows longer (the spare words zero, so the two static windows stay in range for every N), and clears C and a 32-bit step counter k; in each busy cycle every cell (i, j) adds A[i][k]*B[k][j] + A[i][k+1]*B[k+1][j] (sign-extended, wrapping at AccW; entries past N read as 0), the A register shifts by two entries, the B register by two rows, and k grows by 2; when k + 2 &gt;= N the controller drops busy and raises done, so the latency is ceil(N/2) = (N + 1) / 2, 2 at the scoring point.</p>
+<p>Start captures A into a register one entry longer and B into one two rows longer (the spare words zero, so the two static windows stay in range for every N), and clears C and a 32-bit step counter k; in each busy cycle every cell $(i, j)$ adds $A[i][k] \cdot B[k][j] + A[i][k+1] \cdot B[k+1][j]$ (sign-extended, wrapping at AccW; entries past $N$ read as 0), the A register shifts by two entries, the B register by two rows, and k grows by 2; when <code>k + 2 &gt;= N</code> the controller drops busy and raises done, so the latency is $\lceil N/2 \rceil$ = <code>(N + 1) / 2</code>, 2 at the scoring point.</p>
+
+<p>Figure 1 shows the schedule at the scoring point.</p>
+
+<figure data-figure="matmul-schedule-two" data-alt="The schedule at N = 4: two busy cycles, each reading two columns of A and two rows of B; done rises on edge 2.">
+<figcaption>Two steps of every dot product per cycle, as in <a href="07891f3d8f2dd0ba10dc22b19bbc65c67cba2ce8ffcfb5ab3600edcf1f7bb29d.html">record 9cfd97744f0b</a>.</figcaption>
+</figure>
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 
 <h2>What it was built on</h2>
 
-<p>The design is record <a href="07891f3d8f2dd0ba10dc22b19bbc65c67cba2ce8ffcfb5ab3600edcf1f7bb29d.html">9cfd97744f0b</a>'s design with three lines of code changed and its comments reworded: its B register is (N*N + 2*N)*W bits wide instead of (N*N + N)*W, and each register's shift by two words is written as two shifts by one.</p>
+<p>The design is record <a href="07891f3d8f2dd0ba10dc22b19bbc65c67cba2ce8ffcfb5ab3600edcf1f7bb29d.html">9cfd97744f0b</a>'s design with three lines of code changed and its comments reworded: its B register is <code>(N*N + 2*N)*W</code> bits wide instead of <code>(N*N + N)*W</code>, and each register's shift by two words is written as two shifts by one.</p>
 
 <h2>Why it scores as it does</h2>
 

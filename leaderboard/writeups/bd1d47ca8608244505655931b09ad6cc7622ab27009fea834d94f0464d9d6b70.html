@@ -1,6 +1,13 @@
 <h1>Weight-FIFO systolic array, cleared on start</h1>
 
-<p><code>ws_fifo_array_clear.sv</code> is the same weight-FIFO systolic array as <a href="1a79420162f5e1db4bdfad07699b7786a3c24a2b38f190707a9f74d51b95c1de.html">its sibling record</a>. Its header cites the same published description of the TPU's matrix multiply unit (Jouppi et al., ISCA 2017). B enters through a FIFO into shadow weights, which shift down the array and are swapped into the active weights at step N. A enters as a diagonal wavefront through a triangle of delay stages, and partial sums move south. Each column ends in a rotating file of N accumulator words that share one adder. The latency is 4N, 16 cycles at N = 4.</p>
+<p><code>ws_fifo_array_clear.sv</code> is the same weight-FIFO systolic array as <a href="1a79420162f5e1db4bdfad07699b7786a3c24a2b38f190707a9f74d51b95c1de.html">its sibling record</a>. Its header cites the same published description of the TPU's matrix multiply unit (Jouppi et al., ISCA 2017). B enters through a FIFO into shadow weights, which shift down the array and are swapped into the active weights at step $N.$ A enters as a diagonal wavefront through a triangle of delay stages, and partial sums move south. Each column ends in a rotating file of $N$ accumulator words that share one adder. The latency is $4N,$ 16 cycles at N = 4.</p>
+
+<p>Figure 1 shows the phases at the scoring point; they are <a href="1a79420162f5e1db4bdfad07699b7786a3c24a2b38f190707a9f74d51b95c1de.html">the sibling</a>'s, edge for edge.</p>
+
+<figure data-figure="matmul-spacetime-fifo" data-alt="The weight-FIFO array at N = 4, edge by edge: B enters the shadow weights on edges 1 to 4, last row first; edge 5 swaps them in; the rows of A cross the PEs as a diagonal wavefront on edges 6 to 15; the accumulators collect the sums on edges 10 to 16; done rises on edge 16.">
+<figcaption>The phases edge by edge; edge $t + 1$ is the design's step $t.$ PE $(k, j)$ adds its term of row $i$ of A on edge $N + 2 + i + k + j,$ so one anti-diagonal of the array works on one row at a time.</figcaption>
+</figure>
+
 
 <h2>The idea</h2>
 
@@ -12,7 +19,7 @@
 
 <h2>The proof</h2>
 
-<p>This variant's interest is in the proof. Every register is cleared at the start, so every register family has an exact closed form t steps later. Next to <code>wfV</code>, <code>ubV</code>, <code>datV</code> and <code>cV</code>, the shadow weights, active weights and partial sums get <code>shV</code>, <code>waV</code> and <code>psV</code>, and each describes the whole register. <a href="1a79420162f5e1db4bdfad07699b7786a3c24a2b38f190707a9f74d51b95c1de.html">The sibling</a> needs partial-knowledge machinery: <code>PEnt</code> with its fold lemmas, and the invariants <code>shOK</code>, <code>waOK</code> and <code>psOK</code>. Here all of it is gone, replaced by start lemmas (<code>pe_start</code>, <code>mem_p0Q_start</code>, <code>mem_pkQ_start</code>) that show the clears. The proof is 2,317 code lines, against the sibling's 2,381.</p>
+<p>This variant's interest is in the proof. Every register is cleared at the start, so every register family has an exact closed form $t$ steps later. Next to <code>wfV</code>, <code>ubV</code>, <code>datV</code> and <code>cV</code>, the shadow weights, active weights and partial sums get <code>shV</code>, <code>waV</code> and <code>psV</code>, and each describes the whole register. <a href="1a79420162f5e1db4bdfad07699b7786a3c24a2b38f190707a9f74d51b95c1de.html">The sibling</a> needs partial-knowledge machinery: <code>PEnt</code> with its fold lemmas, and the invariants <code>shOK</code>, <code>waOK</code> and <code>psOK</code>. Here all of it is gone, replaced by start lemmas (<code>pe_start</code>, <code>mem_p0Q_start</code>, <code>mem_pkQ_start</code>) that show the clears. The proof is 2,317 code lines, against the sibling's 2,381.</p>
 
 <p>The rest is shared:</p>
 

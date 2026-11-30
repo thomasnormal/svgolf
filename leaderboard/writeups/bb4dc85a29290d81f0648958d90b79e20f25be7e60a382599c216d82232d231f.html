@@ -1,10 +1,16 @@
 <h1>Four multiply-accumulate steps per cycle, an 8-bit counter</h1>
 
-<p>Four multiply-accumulate steps per cell per cycle, as in record <a href="7162033b554f4b36ef5ac0d9f7848b8d8f12661d05650233fe7ce816c780ed9c.html">65342538360f</a>: start captures A and B into two registers with three spare (zero) entries and rows and clears C and a step counter k; in each busy cycle every cell (i, j) adds A[i][k..k+3] . B[k..k+3][j] (sign-extended, wrapping at AccW; entries past N read as 0), A shifts by four entries, B by four rows and k grows by 4; done rises after ceil(N/4) busy cycles (latency (N+3)/4, 1 at the scoring point).</p>
+<p>Four multiply-accumulate steps per cell per cycle, as in record <a href="7162033b554f4b36ef5ac0d9f7848b8d8f12661d05650233fe7ce816c780ed9c.html">65342538360f</a>: start captures A and B into two registers with three spare (zero) entries and rows and clears C and a step counter k; in each busy cycle every cell $(i, j)$ adds $\sum_{s=0}^{3} A[i][k+s] \cdot B[k+s][j]$ (sign-extended, wrapping at AccW; entries past $N$ read as 0), A shifts by four entries, B by four rows and k grows by 4; done rises after $\lceil N/4 \rceil$ busy cycles (latency <code>(N+3)/4</code>, 1 at the scoring point).</p>
+
+<p>Figure 1 shows the schedule at the scoring point.</p>
+
+<figure data-figure="matmul-schedule-four" data-alt="The schedule at N = 4: one busy cycle reads all four columns of A and rows of B, and done rises on edge 1.">
+<figcaption>At the scoring point the four steps of a cycle are the whole dot product, as in <a href="7162033b554f4b36ef5ac0d9f7848b8d8f12661d05650233fe7ce816c780ed9c.html">record 65342538360f</a>.</figcaption>
+</figure>
 
 <h2>What it was built on</h2>
 
-<p>The design is that record's design with five lines changed: k is 8 bits wide instead of 32 (enough for N &lt;= 256: while busy, k is a multiple of 4 below N), and the completion test k + 4 &gt;= N is written (N &lt;= 4) || (k &gt;= N-4). At N = 4 that test is constant, so nothing reads the counter and synthesis removes it (770 flops against 800).</p>
+<p>The design is that record's design with five lines changed: k is 8 bits wide instead of 32 (enough for $N \le 256{:}$ while busy, k is a multiple of 4 below $N$), and the completion test <code>k + 4 &gt;= N</code> is written <code>(N &lt;= 4) || (k &gt;= N-4)</code>. At N = 4 that test is constant, so nothing reads the counter and synthesis removes it (770 flops against 800).</p>
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 
@@ -14,7 +20,7 @@
 
 <h2>The proof</h2>
 
-<p>The proof file has 1029 lines (798 of code, the board's count). 871 of them are the player's: its port of that record's first proof (the board's copy is the maintainers' later port of it) to this design, with the counter's width in the mirror and the queues, a lemma on the 8-bit test and the range N &lt;= 256 carried to the busy step; 1054 of the 1114 lines of the player's file when it asked for help were lines of that proof, in its order.</p>
+<p>The proof file has 1029 lines (798 of code, the board's count). 871 of them are the player's: its port of that record's first proof (the board's copy is the maintainers' later port of it) to this design, with the counter's width in the mirror and the queues, a lemma on the 8-bit test and the range $N \le 256$ carried to the busy step; 1054 of the 1114 lines of the player's file when it asked for help were lines of that proof, in its order.</p>
 
 <p>Lines 2 to 4 are the header of record <a href="7162033b554f4b36ef5ac0d9f7848b8d8f12661d05650233fe7ce816c780ed9c.html">65342538360f</a>'s proof, copied by the player; they describe that record's port, not this file.</p>
 

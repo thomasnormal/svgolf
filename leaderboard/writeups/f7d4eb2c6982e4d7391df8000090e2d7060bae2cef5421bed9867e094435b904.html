@@ -4,17 +4,23 @@
 
 <h2>The idea</h2>
 
-<p>On <code>start</code> the design copies <code>A</code> and <code>B</code> into the shift registers <code>a_sh</code> and <code>b_sh</code> and clears <code>C</code>. In each of the next N busy cycles, unit (i, j) adds A[i][k]·B[k][j] to its accumulator. Both operands are sign-extended to AccW bits by hand, and the register width does the wrap modulo 2^AccW. After each step <code>a_sh</code> shifts by one entry and <code>b_sh</code> by one row, so every select is a static window and no run-time index appears. <code>done</code> rises after the N-th step and holds, with <code>C</code>, until the next start. The reset clears only <code>busy</code>, <code>done</code> and <code>k</code>.</p>
+<p>On <code>start</code> the design copies <code>A</code> and <code>B</code> into the shift registers <code>a_sh</code> and <code>b_sh</code> and clears <code>C</code>. In each of the next $N$ busy cycles, unit $(i, j)$ adds $A[i][k] \cdot B[k][j]$ to its accumulator. Both operands are sign-extended to AccW bits by hand, and the register width does the wrap modulo $2^{\mathit{AccW}}.$ After each step <code>a_sh</code> shifts by one entry and <code>b_sh</code> by one row, so every select is a static window and no run-time index appears. <code>done</code> rises after the $N$-th step and holds, with <code>C</code>, until the next start. The reset clears only <code>busy</code>, <code>done</code> and <code>k</code>.</p>
 
 <p>Figure 1 shows the schedule at the scoring point.</p>
 
 <figure data-figure="matmul-schedule-g1" data-alt="The schedule at N = 4: on edges 1 to 4 every unit adds term k = 0 to 3 of its dot product, reading column k of A and row k of B; done rises on edge 4.">
-<figcaption>Step k is a rank-one update: column k of A against row k of B, all sixteen units at once.</figcaption>
+<figcaption>Step $k$ is a rank-one update: column $k$ of A against row $k$ of B, all sixteen units at once.</figcaption>
+</figure>
+
+<p>Figure 2 shows where the operands sit after the first busy edge: every unit reads the head of its row of <code>a_sh</code> and one entry of the first row of <code>b_sh</code>, and the shifts bring the next step's entries to those places.</p>
+
+<figure data-figure="matmul-operands-shift" data-alt="The operand registers after edge 1 at N = 4: a_sh holds A shifted by one entry, so the head of row i is A[i][1]; b_sh holds B shifted by one row, so its first row is row 1 of B; the sixteen units each read one head of a_sh and one entry of that row.">
+<figcaption>The shift registers word by word after the first busy edge; the accent marks the two words each unit multiplies in step $k = 1.$</figcaption>
 </figure>
 
 <h2>Why it scores as it does</h2>
 
-<p>At the scoring point (N = 4, W = 8, AccW = 32) the design has 16 multipliers and 16 accumulators, 802 flip-flops and about 87,170 µm² on sky130. The critical path is one multiply-add into an accumulator, 60 cells long, for a period of 10,696 ps. Four cycles take 42,784 ps, a score of about 3.73 million µm²·ns, which is par by definition. On the routed ASAP7 course it scores about 8,886 µm²·ns at a 1,606 ps period. The score is area × cycles × period, so a challenger can win on any of the three factors.</p>
+<p>At the scoring point (N = 4, W = 8, AccW = 32) the design has 16 multipliers and 16 accumulators, 802 flip-flops and about 87,170 µm² on sky130. The critical path is one multiply-add into an accumulator, 60 cells long, for a period of 10,696 ps. Four cycles take 42,784 ps, a score of about 3.73 million µm²·ns, which is par by definition. On the routed ASAP7 course it scores about 8,886 µm²·ns at a 1,606 ps period. The score is $\text{area} \times \text{cycles} \times \text{period},$ so a challenger can win on any of the three factors.</p>
 
 <h2>The proof</h2>
 

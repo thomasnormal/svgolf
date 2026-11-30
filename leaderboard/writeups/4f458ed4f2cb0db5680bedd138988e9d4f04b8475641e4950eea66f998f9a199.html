@@ -1,12 +1,19 @@
 <h1>3D cube of partial sums, the file without its latency line</h1>
 
-<p>A registered 3D cube of partial sums: N layers of N x N accumulators, layer d for the d-th term of every dot product.</p>
+<p>A registered 3D cube of partial sums: $N$ layers of $N \times N$ accumulators, layer $d$ for the $d$-th term of every dot product.</p>
 
 <h2>The idea</h2>
 
-<p>Start captures A and B into two operand registers, loads every cell (d, i, j) of the cube with the product A[i][d]*B[d][j] straight from the inputs (both sign-extended, wrapping at AccW), and clears C and a 32-bit step counter k; in each busy cycle every layer d &gt;= 1 takes the cell of layer d-1 below it plus its own product, from the captured operands, so after N - 1 cycles the last layer holds the whole dot products.</p>
+<p>Start captures A and B into two operand registers, loads every cell $(d, i, j)$ of the cube with the product $A[i][d] \cdot B[d][j]$ straight from the inputs (both sign-extended, wrapping at AccW), and clears C and a 32-bit step counter k; in each busy cycle every layer $d \ge 1$ takes the cell of layer $d - 1$ below it plus its own product, from the captured operands, so after $N - 1$ cycles the last layer holds the whole dot products.</p>
 
-<p>In the N-th busy cycle C takes the last layer, and the controller drops busy and raises done (latency N). It has N*N*N multipliers and N*N*N accumulators where the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par) has N*N of each.</p>
+<p>In the $N$-th busy cycle C takes the last layer, and the controller drops busy and raises done (latency $N$). It has $N^3$ multipliers and $N^3$ accumulators where the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par) has $N^2$ of each.</p>
+
+<p>Figure 1 follows one entry through the layers.</p>
+
+<figure data-figure="matmul-cube-chain" data-alt="One entry of the 3D cube at N = 4, edge by edge from the start edge: layer d holds product d after the start edge, then the partial sums move one layer deeper per edge; layer 3 holds all four terms after edge 3, and C takes it on edge 4, when done rises.">
+<figcaption>The terms each layer of one entry holds after each edge; the sums move one layer deeper per edge, so the last layer is complete after $N - 1$ edges.</figcaption>
+</figure>
+
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 

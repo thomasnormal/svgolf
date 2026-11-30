@@ -1,16 +1,16 @@
 <h1>Output memory bank, processing-in-memory style</h1>
 
-<p>An output memory bank in the processing-in-memory style (the player's description): C is a continuous copy of an N*N-word accumulator register, each word with its own multiply-accumulate.</p>
+<p>An output memory bank in the processing-in-memory style (the player's description): C is a continuous copy of an $N^2$-word accumulator register, each word with its own multiply-accumulate.</p>
 
 <h2>The idea</h2>
 
-<p>Reset clears the words, the two operand banks and the controller; start clears the words and a 32-bit step counter k and captures A and B into the operand banks; in each busy cycle every word (i, j) adds A[i][k]*B[k][j], read at fixed places of the shifted banks (both sign-extended, wrapping at AccW), the A bank shifts by one entry and the B bank by one row, and busy and done are registered from k (done after the N-th step: latency N).</p>
+<p>Reset clears the words, the two operand banks and the controller; start clears the words and a 32-bit step counter k and captures A and B into the operand banks; in each busy cycle every word $(i, j)$ adds $A[i][k] \cdot B[k][j],$ read at fixed places of the shifted banks (both sign-extended, wrapping at AccW), the A bank shifts by one entry and the B bank by one row, and busy and done are registered from k (done after the $N$-th step: latency $N$).</p>
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 
 <h2>What it was built on</h2>
 
-<p>Its datapath is that of the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par): N*N multiply-accumulate cells fed by two shift registers; it differs in keeping the sums in a register of its own that drives C, in clearing it and the operand banks on reset, and in setting busy and done from k in every busy cycle.</p>
+<p>Its datapath is that of the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par): $N^2$ multiply-accumulate cells fed by two shift registers; it differs in keeping the sums in a register of its own that drives C, in clearing it and the operand banks on reset, and in setting busy and done from k in every busy cycle.</p>
 
 <h2>Why it scores as it does</h2>
 

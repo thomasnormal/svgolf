@@ -4,9 +4,15 @@
 
 <h2>The idea</h2>
 
-<p>Start clears C and a 32-bit step counter k, captures A into a shift register and B, one row ahead, into a feeder register, and loads the two operand registers of every core (i, j) with A[i][0] and B[0][j]; in the first busy cycle every core adds the product of its two operand registers, in each later one the product of A[i][k], read from the shifted A register, and its B register, B[k][j] (both sign-extended, wrapping at AccW); in every busy cycle the operand registers take their next values from the A register and the feeder, A shifts by one entry and the feeder by one row.</p>
+<p>Start clears C and a 32-bit step counter k, captures A into a shift register and B, one row ahead, into a feeder register, and loads the two operand registers of every core $(i, j)$ with $A[i][0]$ and $B[0][j];$ in the first busy cycle every core adds the product of its two operand registers, in each later one the product of $A[i][k],$ read from the shifted A register, and its B register, $B[k][j]$ (both sign-extended, wrapping at AccW); in every busy cycle the operand registers take their next values from the A register and the feeder, A shifts by one entry and the feeder by one row.</p>
 
-<p>After N steps the controller drops busy and raises done (latency N). Reset clears the operand, shift and feeder registers, C and the controller.</p>
+<p>After $N$ steps the controller drops busy and raises done (latency $N$). Reset clears the operand, shift and feeder registers, C and the controller.</p>
+
+<p>Figure 1 shows the registers after the first busy edge.</p>
+
+<figure data-figure="matmul-operands-pair" data-alt="The registers after edge 1 at N = 4: every core's a_cur still holds A[i][0] and its b_cur B[1][j]; a_sh holds A shifted by one entry, b_next B from row 2 on; in step 1 each core multiplies the head of its row of a_sh by its b_cur.">
+<figcaption>The registers word by word after the first busy edge; the accent marks the two words each core multiplies in step $k = 1.$ The A operand register <code>a_cur</code> is read only in step $k = 0.$</figcaption>
+</figure>
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 

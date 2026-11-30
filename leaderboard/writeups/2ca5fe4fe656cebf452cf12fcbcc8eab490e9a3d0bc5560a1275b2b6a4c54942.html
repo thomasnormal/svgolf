@@ -4,13 +4,13 @@
 
 <h2>The idea</h2>
 
-<p>A 2 x 2 Strassen tile with a shift-register fallback, chosen by N at elaboration.</p>
+<p>A $2 \times 2$ Strassen tile with a shift-register fallback, chosen by $N$ at elaboration.</p>
 
-<p>At every other N, the scoring point N = 4 included, the design is the fallback: an N x N array of multiply-accumulate cells fed by two shift registers that start loads with A and B, shifted by one word of A and one row of B per busy cycle, the structure of the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par), so its score there is close to par's.</p>
+<p>At every other $N,$ the scoring point N = 4 included, the design is the fallback: an $N \times N$ array of multiply-accumulate cells fed by two shift registers that start loads with A and B, shifted by one word of A and one row of B per busy cycle, the structure of the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par), so its score there is close to par's.</p>
 
 <p>At N = 2, start stores the seven Strassen products of the operands (sums and differences of entries of A and of B, sign-extended, wrapping at AccW), and in each of the two busy cycles C takes Strassen's four recombinations of them.</p>
 
-<p>A 32-bit step counter k ends the busy phase after N steps and raises done (latency N). The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
+<p>A 32-bit step counter k ends the busy phase after $N$ steps and raises done (latency $N$). The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 
 <h2>Why it scores as it does</h2>
 

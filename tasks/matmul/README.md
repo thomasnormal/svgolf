@@ -3,8 +3,8 @@
 Multiply two `N × N` matrices of signed `W`-bit entries, with every sum wrapping at `AccW` bits. This is
 svGolf's TRANSACTION task, one of its three clocked tasks (with the arbiter and the sorter). The design has a
 clock, a reset and a handshake: it reads `A` and `B` when `start` is pulsed, and after each start raises
-`done` once `C` holds the product. The proof covers every `1 ≤ N ≤ 256`, `1 ≤ W ≤ 127` and
-`1 ≤ AccW ≤ 64`, and it also proves the cycle count: the score is the area times that
+`done` once `C` holds the product. The proof covers every $1 \le N \le 256,$ $1 \le W \le 127$ and
+$1 \le \mathit{AccW} \le 64,$ and it also proves the cycle count: the score is the area times that
 count times the clock period. So the task is the schedule: how many multipliers, how many cycles, and how
 short a cycle.
 
@@ -87,13 +87,13 @@ statement at one point into facts about ONE clock cycle:
   power-up value, the first reset edge included (a design whose `done` timing within the latency depends on an
   unreset register can still be correct: the post-synthesis check holds each power-up's run to the claims);
   the operand and accumulator registers may stay unreset when `start` loads them, as in the reference;
-* nest generate loops: the loader gives each generate loop a fixed budget of `(N + W + AccW + 2)² + 64`
-  iterations at a point (the sum of the parameter values plus 2, squared, plus 64), and a nested loop gets the
-  whole budget again. A loop over `N` or `N²` iterations always fits, and so does one loop per index, nested as
-  in the reference. One flat loop over the bits of a port (`N·N·W` or `N·N·AccW` lanes) or over `(i, j, k)`
-  triples (`N³`) exceeds the budget at points in the range (at `(30, 10, 1)`: 9000 lanes against 1913), and
-  there the loader gives up: the design reads as an empty one, so the statement is unprovable, however correct
-  the circuit is;
+* nest generate loops: the loader gives each generate loop a fixed budget of $(N + W + \mathit{AccW} + 2)^2 + 64$
+  iterations at a point (the sum of the parameter values plus 2, squared, plus 64), and a nested loop gets the whole
+  budget again. A loop over $N$ or $N^2$ iterations always fits, and so does one loop per index, nested as in the
+  reference. One flat loop over the bits of a port ($N \cdot N \cdot W$ or $N \cdot N \cdot \mathit{AccW}$ lanes) or
+  over $(i, j, k)$ triples ($N^3$) exceeds the budget at points in the range (at `(30, 10, 1)`: 9000 lanes against
+  1913), and there the loader gives up: the design reads as an empty one, so the statement is unprovable, however
+  correct the circuit is;
 * for `XSafe`, operands of one width (sign-extend explicitly, as the reference does) and run-time indices
   whose every value is in range; shifting the operand registers keeps every select static;
 * no `$signed(...)` widened into a wider sum: ls-sv refuses its width conversion
@@ -274,15 +274,17 @@ ranked statement, `TxTask.StatementV2`, in its row for this task's guarantee, an
   refused at the `score` stage.
 * **No x-creating construct** (rule 3, `XSafe`): the `clocked_rules` stage refuses such a construct before
   the proof (`check/clocked_rules.py`); the statement's conjunct is the authority.
-* **Parameter range** (C10): `1 ≤ N ≤ 256`, `1 ≤ W ≤ 127`, `1 ≤ AccW ≤ 64` (decided 2026-11-19: up to the
-  largest realistic matrix-multiply circuits; from 2026-11-16 to then `1 ≤ N < 2^5`, `1 ≤ W < 2^10`,
-  `1 ≤ AccW < 2^12`, which this range neither contains nor is contained in; before that, from C10, `N·N·W < 2^31`
-  and `N·N·AccW < 2^31`, and from 2026-11-14 also `W, AccW < 2^20`). In that range every width and index a board
-  design computes from the parameters stays below `2^31`, where an `int` wraps: the port widths `N·N·W` and
-  `N·N·AccW` at most 8,323,072 and 4,194,304, and the board's largest declarations, a multiplier cube's
-  `N·N·(2N-1)·AccW` bits (at most 2,143,289,344) and a core mesh's `N·N·N·W` bits (at most 2,130,706,432), less
-  than 1 % below `2^31`. The design's own `int` expressions are checked to agree with a 32-bit elaboration
-  (`PDesign.int32Agrees`) at the probe and scoring points.
+* **Parameter range** (C10): $1 \le N \le 256,$ $1 \le W \le 127,$ $1 \le \mathit{AccW} \le 64$ (decided 2026-11-19:
+  up to the largest realistic matrix-multiply circuits; from 2026-11-16 to then $1 \le N < 2^5,$ $1 \le W < 2^{10},$
+  $1 \le \mathit{AccW} < 2^{12},$ which this range neither contains nor is contained in; before that, from C10,
+  $N \cdot N \cdot W < 2^{31}$ and $N \cdot N \cdot \mathit{AccW} < 2^{31},$ and from 2026-11-14 also
+  $W, \mathit{AccW} < 2^{20}$). In that range every width and index a board design computes from the parameters
+  stays below $2^{31},$ where an `int` wraps: the port widths $N \cdot N \cdot W$ and
+  $N \cdot N \cdot \mathit{AccW}$ at most 8,323,072 and 4,194,304, and the board's largest declarations, a
+  multiplier cube's $N \cdot N \cdot (2N-1) \cdot \mathit{AccW}$ bits (at most 2,143,289,344) and a core mesh's
+  $N \cdot N \cdot N \cdot W$ bits (at most 2,130,706,432), less than 1 % below $2^{31}.$ The design's own `int`
+  expressions are checked to agree with a 32-bit elaboration (`PDesign.int32Agrees`) at the probe and scoring
+  points.
 * **Probe points**: the extractor cross-checks the design at `(N, W, AccW)` = `(1, 1, 1)`, `(2, 3, 5)`,
   `(3, 4, 8)` and the scoring point `(4, 8, 32)`. Mind `N = 1`, and `W = 1`, where an entry is 0 or -1.
 * Axioms: `propext`, `Classical.choice`, `Quot.sound` only (`allow_bv_decide: false`). No `native_decide`,

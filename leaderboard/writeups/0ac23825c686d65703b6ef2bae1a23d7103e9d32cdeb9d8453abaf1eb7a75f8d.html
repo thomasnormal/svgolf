@@ -4,9 +4,15 @@
 
 <h2>The idea</h2>
 
-<p>Two bus registers of N words each, a row bus and a column bus, carry one outer-product slice per cycle: start loads column 0 of A and row 0 of B onto them straight from the inputs and puts the rest of A and B into two shift registers (A &gt;&gt; W, B &gt;&gt; N*W); in each busy cycle the buses take the next column of A and the next row of B from those registers.</p>
+<p>Two bus registers of N words each, a row bus and a column bus, carry one outer-product slice per cycle: start loads column 0 of A and row 0 of B onto them straight from the inputs and puts the rest of A and B into two shift registers (<code>A &gt;&gt; W</code>, <code>B &gt;&gt; N*W</code>); in each busy cycle the buses take the next column of A and the next row of B from those registers.</p>
 
-<p>An N x N array of stationary output cells reads the buses: in each of the N busy cycles cell (i, j) adds row-bus word i times column-bus word j (both sign-extended, wrapping at AccW) to its accumulator, which start clears. A 32-bit step counter ends the busy phase after N steps and raises done (latency N).</p>
+<p>An $N \times N$ array of stationary output cells reads the buses: in each of the $N$ busy cycles cell $(i, j)$ adds row-bus word $i$ times column-bus word $j$ (both sign-extended, wrapping at AccW) to its accumulator, which start clears. A 32-bit step counter ends the busy phase after $N$ steps and raises done (latency $N$).</p>
+
+<p>Figure 1 shows the registers after the first busy edge.</p>
+
+<figure data-figure="matmul-operands-bus" data-alt="The registers after edge 1 at N = 4: the row bus a_bus holds column 1 of A and the column bus b_bus row 1 of B, while the shift registers a_next and b_next already hold the next column and row at their heads; cell (i, j) multiplies row-bus word i by column-bus word j.">
+<figcaption>The registers word by word after the first busy edge; the accent marks the bus words the cells multiply in step $k = 1.$ The shift registers run one step ahead of the buses.</figcaption>
+</figure>
 
 <p>It differs from <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the shift-register reference</a> in that the cells read registered row and column buses, loaded from the inputs at start, not the heads of the shift registers. The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 

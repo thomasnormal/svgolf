@@ -4,7 +4,7 @@
 
 <h2>The idea</h2>
 
-<p>In each busy cycle, unit (i, j) adds A[i][k..k+3]·B[k..k+3][j] to its accumulator: four sign-extended products and the old value, summed in one expression. The step counter advances by four. <code>a_sh</code> shifts by four entries and <code>b_sh</code> by four rows. The captured operands are zero-padded so that the four windows stay static and in range for every N: <code>a_sh</code> has three spare entries and <code>b_sh</code> three spare rows. Steps past N therefore read zeros and add nothing. <code>done</code> rises after ceil(N/4) cycles, and the latency function is <code>(N + 3) / 4</code>. Both shifts are written as two shifts of half the amount, so that no shift amount can wrap at 32 bits anywhere in the parameter range.</p>
+<p>In each busy cycle, unit $(i, j)$ adds $\sum_{s=0}^{3} A[i][k+s] \cdot B[k+s][j]$ to its accumulator: four sign-extended products and the old value, summed in one expression. The step counter advances by four. <code>a_sh</code> shifts by four entries and <code>b_sh</code> by four rows. The captured operands are zero-padded so that the four windows stay static and in range for every N: <code>a_sh</code> has three spare entries and <code>b_sh</code> three spare rows. Steps past N therefore read zeros and add nothing. <code>done</code> rises after $\lceil N/4 \rceil$ cycles, and the latency function is <code>(N + 3) / 4</code>. Both shifts are written as two shifts of half the amount, so that no shift amount can wrap at 32 bits anywhere in the parameter range.</p>
 
 <p>Figure 1 shows the schedule at the scoring point.</p>
 
@@ -23,10 +23,10 @@
 <ul>
 <li><code>setWidth_add4_mul_signExtend</code>: four sign-extended multiply-accumulates at the wide width, truncated to AccW bits, equal the wrapped integer sum. <code>psum_add4</code> unrolls the partial sum by four steps.</li>
 <li><code>padA</code>, <code>padB</code>, <code>winA_le</code>, <code>winB_le</code>: these define the padded operand registers and show that all eight windows lie inside them.</li>
-<li><code>entry_B_zero</code>, <code>psum_ge</code>, <code>accC_ge</code>: a term whose row index is at least N reads B outside its width, hence zero, so overshooting N leaves the product unchanged.</li>
+<li><code>entry_B_zero</code>, <code>psum_ge</code>, <code>accC_ge</code>: a term whose row index is at least $N$ reads B outside its width, hence zero, so overshooting $N$ leaves the product unchanged.</li>
 <li><code>ge_four_iff</code>, <code>toNat_mul3_lt</code>: the 32-bit counter test and the 32-bit shift amounts agree with their meaning in the integers.</li>
 </ul>
 
-<p>The Busy phase counts busy cycles j, at step t = 4j, with j + m + 1 = (N + 3)/4.</p>
+<p>The Busy phase counts busy cycles $j,$ at step $t = 4j,$ with $j + m + 1 = \lfloor (N + 3)/4 \rfloor.$</p>
 
 <p>Writeup by the maintainers, from the design and proof files.</p>

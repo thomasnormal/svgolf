@@ -1,19 +1,25 @@
 <h1>Processing in memory, plain signed multiply</h1>
 
-<p><code>bank_mac_mul.sv</code> models processing in memory: N memory banks, each with one multiply-accumulate unit at its edge, driven by one sequencer that issues one DRAM-style command per cycle to every bank. It is the same machine as <a href="589fb44b71a8999f89fc9386ffe4bd98219ed4739f0b005912ce1a088386f82f.html"><code>bank_mac.sv</code></a>, except that each unit uses a plain signed product instead of an unsigned product with a correction.</p>
+<p><code>bank_mac_mul.sv</code> models processing in memory: $N$ memory banks, each with one multiply-accumulate unit at its edge, driven by one sequencer that issues one DRAM-style command per cycle to every bank. It is the same machine as <a href="589fb44b71a8999f89fc9386ffe4bd98219ed4739f0b005912ce1a088386f82f.html"><code>bank_mac.sv</code></a>, except that each unit uses a plain signed product instead of an unsigned product with a correction.</p>
 
 <h2>The idea</h2>
 
-<p>At the start edge, row r of A is written into array row 0 of bank r, sign-extended to AccW bits. The sequencer then runs a fixed program:</p>
+<p>At the start edge, row $r$ of A is written into array row 0 of bank $r,$ sign-extended to AccW bits. The sequencer then runs a fixed program:</p>
 
 <ol>
 <li><code>ACT0</code> opens that row into the row buffer.</li>
-<li>For each column j of B, <code>FILL</code> broadcasts the column into every unit's register file and clears the accumulator. N <code>RD</code> commands follow, each adding the product of column 0 of the row buffer and entry 0 of the register file, while both rotate.</li>
+<li>For each column $j$ of B, <code>FILL</code> broadcasts the column into every unit's register file and clears the accumulator. $N$ <code>RD</code> commands follow, each adding the product of column 0 of the row buffer and entry 0 of the register file, while both rotate.</li>
 <li><code>LAST</code>, <code>ACT1</code>, <code>WR</code> and <code>PRE</code> write the results back through the row buffer into array row 1.</li>
 <li><code>READ</code> copies that row to C and raises <code>done</code>.</li>
 </ol>
 
-<p>There are N multipliers, and the latency is N² + N + 6, which is 26 at N = 4. The multiply is the AccW-bit A entry times the B entry sign-extended to AccW bits, <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the reference</a>'s form.</p>
+<p>Figure 1 shows the program at the scoring point, <a href="589fb44b71a8999f89fc9386ffe4bd98219ed4739f0b005912ce1a088386f82f.html">the sibling</a>'s command for command.</p>
+
+<figure data-figure="matmul-pim-program" data-alt="The sequencer's program at N = 4, one command per cycle to all four banks: ACT0; for each of the four columns of B, FILL and four RD commands; then LAST, ACT1, WR, PRE and READ, 26 cycles in all.">
+<figcaption>The program at the scoring point, one command per cycle, every bank at once: the $N^2$ RD commands are the only cycles that multiply.</figcaption>
+</figure>
+
+<p>There are $N$ multipliers, and the latency is $N^2 + N + 6,$ which is 26 at N = 4. The multiply is the AccW-bit A entry times the B entry sign-extended to AccW bits, <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the reference</a>'s form.</p>
 
 <h2>Why it scores as it does</h2>
 

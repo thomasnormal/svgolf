@@ -4,9 +4,15 @@
 
 <h2>The idea</h2>
 
-<p>Start captures the whole of A and B once, into two operand banks, and clears a 32-bit step counter k; the banks do not move afterwards. The counter is the timetable's address: for each cell (i, j) two generated continuous assignments pick the cell's operands of step k straight out of the banks, A[i][k] (the A bank shifted right by (i*N + k)*W) and B[k][j] (the B bank shifted right by (k*N + j)*W), each into the cell's own W-bit window.</p>
+<p>Start captures the whole of A and B once, into two operand banks, and clears a 32-bit step counter k; the banks do not move afterwards. The counter is the timetable's address: for each cell $(i, j)$ two generated continuous assignments pick the cell's operands of step $k$ straight out of the banks, $A[i][k]$ (the A bank shifted right by <code>(i*N + k)*W</code>) and $B[k][j]$ (the B bank shifted right by <code>(k*N + j)*W</code>), each into the cell's own $W$-bit window.</p>
 
-<p>An N x N array of output cells, each with its own accumulator, clears on reset or start, and in each of the N busy cycles adds the product of its two picks (both sign-extended, wrapping at AccW). After N steps the controller drops busy and raises done (latency N).</p>
+<p>An $N \times N$ array of output cells, each with its own accumulator, clears on reset or start, and in each of the $N$ busy cycles adds the product of its two picks (both sign-extended, wrapping at AccW). After $N$ steps the controller drops busy and raises done (latency $N$).</p>
+
+<p>Figure 1 shows the banks after the first busy edge.</p>
+
+<figure data-figure="matmul-operands-fixed" data-alt="The banks after edge 1 at N = 4: a_mem and b_mem hold A and B unmoved; in step 1 cell (i, j) picks A[i][1] from a_mem and B[1][j] from b_mem, column 1 of A and row 1 of B.">
+<figcaption>The banks word by word after the first busy edge; they never move, and the accent marks what the cells pick in step $k = 1{:}$ column 1 of A and row 1 of B.</figcaption>
+</figure>
 
 <p>It differs from <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the shift-register reference</a> in that no operand moves between edges: every cell reads the fixed banks through its own k-indexed selection.</p>
 

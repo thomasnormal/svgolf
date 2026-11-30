@@ -4,11 +4,17 @@
 
 <h2>The idea</h2>
 
-<p>Generated continuous assignments lay out, at elaboration, a private window of N words for every output cell (i, j) in two N*N*N*W-bit timetables: word t of the cell's window is A[i][t] in the A timetable and B[t][j] in the B timetable.</p>
+<p>Generated continuous assignments lay out, at elaboration, a private window of $N$ words for every output cell $(i, j)$ in two $N^3 W$-bit timetables: word $t$ of the cell's window is $A[i][t]$ in the A timetable and $B[t][j]$ in the B timetable.</p>
 
-<p>Start copies both timetables into two stream registers and clears a 32-bit step counter k; in each of the N busy cycles the controller shifts both whole streams right by one word, and every cell of an N x N array, each with its own accumulator (cleared on reset or start), adds the product of the first words of its two windows (both sign-extended, wrapping at AccW). After N steps the controller drops busy and raises done (latency N). Nothing selects an operand at run time.</p>
+<p>Start copies both timetables into two stream registers and clears a 32-bit step counter k; in each of the $N$ busy cycles the controller shifts both whole streams right by one word, and every cell of an $N \times N$ array, each with its own accumulator (cleared on reset or start), adds the product of the first words of its two windows (both sign-extended, wrapping at AccW). After $N$ steps the controller drops busy and raises done (latency $N$). Nothing selects an operand at run time.</p>
 
-<p>It differs from <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the shift-register reference</a> in that every cell has its own copy of its row of A and its column of B, N*N*N words per operand where the reference shifts N*N.</p>
+<p>Figure 1 shows the streams after the first busy edge.</p>
+
+<figure data-figure="matmul-operands-timetable" data-alt="The stream registers after edge 1 at N = 4: each of the 16 cells' windows holds its row of A and its column of B, four words each, shifted by one word, so word 0 is A[i][1] and B[1][j]; the last word holds the next window's first word.">
+<figcaption>Every cell's two windows word by word after the first busy edge; the accent marks the words it multiplies in step $k = 1.$ The whole stream shifts at once, so a window's last word takes the next window's first.</figcaption>
+</figure>
+
+<p>It differs from <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the shift-register reference</a> in that every cell has its own copy of its row of A and its column of B, $N^3$ words per operand where the reference shifts $N^2.$</p>
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 

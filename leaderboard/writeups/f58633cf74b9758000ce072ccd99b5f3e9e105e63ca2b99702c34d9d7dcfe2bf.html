@@ -6,6 +6,13 @@
 
 <p>Each generated core owns a current B weight and a C accumulator. A rows and a shared next-weight feeder advance one matrix term per busy cycle, so the core performs its MAC beside its local weight.</p>
 
+<p>Figure 1 shows the registers after the first busy edge.</p>
+
+<figure data-figure="matmul-operands-weight" data-alt="The operand registers after edge 1 at N = 4: the head of row i of a_sh is A[i][1]; b_next holds B from row 2 on, one row ahead; every cell's w_cur holds B[1][j]; each cell multiplies its a_sh head by its w_cur.">
+<figcaption>The registers word by word after the first busy edge; the accent marks the two words each core multiplies in step $k = 1{:}$ the head of its row of <code>a_sh</code> and its own weight <code>w_cur</code>, which <code>b_next</code>, one row ahead, refills each step.</figcaption>
+</figure>
+
+
 <p>This is a small model of a spatial wafer of independent cores and differs from <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the global operand shift reference</a> by making the weight state per core. The design is parametric in N, W and AccW.</p>
 
 <h2>Why it scores as it does</h2>

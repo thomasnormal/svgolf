@@ -4,11 +4,17 @@
 
 <h2>The idea</h2>
 
-<p>For every cell (i, j) of an N x N array, generated continuous assignments gather column j of B into a window of N words; start copies row i of A and that window into the cell's own two N-word stream registers and clears a 32-bit step counter k; in each of the N busy cycles both streams of every cell shift right by one word, and the cell's accumulator (cleared on reset or start) adds the product of the first words of its two streams (both sign-extended, wrapping at AccW).</p>
+<p>For every cell $(i, j)$ of an $N \times N$ array, generated continuous assignments gather column $j$ of B into a window of $N$ words; start copies row $i$ of A and that window into the cell's own two $N$-word stream registers and clears a 32-bit step counter k; in each of the $N$ busy cycles both streams of every cell shift right by one word, and the cell's accumulator (cleared on reset or start) adds the product of the first words of its two streams (both sign-extended, wrapping at AccW).</p>
 
-<p>After N steps the controller drops busy and raises done (latency N). No cell passes an operand to another; the design's comment calls it a Gemmini-style tiled mesh.</p>
+<p>After $N$ steps the controller drops busy and raises done (latency $N$). No cell passes an operand to another; the design's comment calls it a Gemmini-style tiled mesh.</p>
 
-<p>It differs from the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par) in that every cell has its own copy of its row of A and its column of B, N*N*N words per operand where <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> shifts N*N.</p>
+<p>Figure 1 shows the streams after the first busy edge.</p>
+
+<figure data-figure="matmul-operands-streams" data-alt="The stream registers after edge 1 at N = 4: each of the 16 cells holds its row of A and its column of B, four words each, shifted by one word, so word 0 is A[i][1] and B[1][j]; the last word holds the next cell's first word.">
+<figcaption>Every cell's two streams word by word after the first busy edge; the accent marks the words it multiplies in step $k = 1.$ The shift is one shift of the whole vector, so a stream's last word takes the next cell's first.</figcaption>
+</figure>
+
+<p>It differs from the reference design <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> (par) in that every cell has its own copy of its row of A and its column of B, $N^3$ words per operand where <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html"><code>matmul_g1</code></a> shifts $N^2.$</p>
 
 <p>The design is parametric in N, W and AccW. The design is the player's file, byte for byte.</p>
 
