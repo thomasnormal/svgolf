@@ -1,0 +1,300 @@
+{
+ "cell_area_e4um2": {
+  "and2_1": 62560,
+  "mux2_1": 112608,
+  "nand2_1": 37536,
+  "nor2_1": 37536,
+  "or2_1": 62560,
+  "xnor2_1": 87584,
+  "xor2_1": 87584
+ },
+ "display": {
+  "area_e4um2_sky130": 1276224,
+  "cell_hist_sky130": {
+   "and2_1": 1,
+   "mux2_1": 1,
+   "nand2_1": 12,
+   "or2_1": 2,
+   "xor2_1": 6
+  },
+  "cells_sky130": 22,
+  "critical": {
+   "cells": 8,
+   "edge": "r",
+   "output": "s[3]"
+  },
+  "delay_ps_sky130": 963,
+  "drawn": "full",
+  "drawn_cells": 22,
+  "params": {
+   "N": 4
+  },
+  "path": [
+   {
+    "arrival_ps": 111.2,
+    "cell": null,
+    "edge": "f",
+    "inst": null,
+    "net": "b[0]",
+    "slew_ps": 20.3
+   },
+   {
+    "arrival_ps": 328.6,
+    "cell": "or2_1",
+    "edge": "f",
+    "inst": "_52_",
+    "net": "_35_",
+    "slew_ps": 53.6
+   },
+   {
+    "arrival_ps": 403.5,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_53_",
+    "net": "_36_",
+    "slew_ps": 58.1
+   },
+   {
+    "arrival_ps": 474.4,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_54_",
+    "net": "_37_",
+    "slew_ps": 58.0
+   },
+   {
+    "arrival_ps": 531.1,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_60_",
+    "net": "_42_",
+    "slew_ps": 43.2
+   },
+   {
+    "arrival_ps": 597.5,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_62_",
+    "net": "_43_",
+    "slew_ps": 55.0
+   },
+   {
+    "arrival_ps": 652.9,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_65_",
+    "net": "_46_",
+    "slew_ps": 43.2
+   },
+   {
+    "arrival_ps": 719.3,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_68_",
+    "net": "_48_",
+    "slew_ps": 55.0
+   },
+   {
+    "arrival_ps": 962.9,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_72_",
+    "net": "_33_",
+    "slew_ps": 247.2
+   }
+  ],
+  "repaired_sha256": "6ee30c5c8485fd4b3d7f82d610c742bb84566319b900711911e314dd1e6dc28c",
+  "svg_bytes": 16512,
+  "svg_sha256": "adf61b78da7c8a63c4b54fd9686724f15bceabdc5862c57cd97d163462922101"
+ },
+ "schema": "svgolf-schematic/1",
+ "scored": {
+  "area_e4um2_sky130": 6318560,
+  "cell_hist_sky130": {
+   "and2_1": 23,
+   "mux2_1": 1,
+   "nand2_1": 54,
+   "nor2_1": 1,
+   "or2_1": 11,
+   "xnor2_1": 2,
+   "xor2_1": 21
+  },
+  "cells_sky130": 113,
+  "critical": {
+   "cells": 15,
+   "edge": "r",
+   "output": "s[15]"
+  },
+  "delay_ps_sky130": 1627,
+  "legality": {
+   "cells_outside_tables": 0,
+   "over_max_capacitance": 0,
+   "over_max_transition": 0,
+   "table_reads_outside": 0,
+   "worst_load_ratio": 0.144,
+   "worst_transition_ratio": 0.178
+  },
+  "liberty_sha256": "ef34f999d582044cad9c1f4d5422504ae99702ad42baa432d75215476e5d23d5",
+  "netlist_sha256": "b25d3d39ae5519fe60ae8dbf4264cc732e57050e25b2d48d32ac3f57130c8e66",
+  "params": {
+   "N": 16
+  },
+  "path": [
+   {
+    "arrival_ps": 114.4,
+    "cell": null,
+    "edge": "f",
+    "inst": null,
+    "net": "b[1]",
+    "slew_ps": 22.5
+   },
+   {
+    "arrival_ps": 302.4,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_224_",
+    "net": "_183_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 374.2,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_225_",
+    "net": "_184_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 461.4,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_227_",
+    "net": "_185_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 511.0,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_230_",
+    "net": "_188_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 598.2,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_232_",
+    "net": "_189_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 647.7,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_235_",
+    "net": "_192_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 749.7,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_237_",
+    "net": "_193_",
+    "slew_ps": 100.8
+   },
+   {
+    "arrival_ps": 814.5,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_272_",
+    "net": "_127_",
+    "slew_ps": 46.9
+   },
+   {
+    "arrival_ps": 1030.6,
+    "cell": "or2_1",
+    "edge": "f",
+    "inst": "_312_",
+    "net": "_163_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 1117.8,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_313_",
+    "net": "_164_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 1167.4,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_316_",
+    "net": "_167_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 1254.6,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_318_",
+    "net": "_168_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 1304.2,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_321_",
+    "net": "_171_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 1391.4,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_324_",
+    "net": "_173_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 1626.6,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_328_",
+    "net": "_119_",
+    "slew_ps": 247.2
+   }
+  ],
+  "ppa_pins_sha256": "d66a6086a37a97f5985266057051979fb6a8a3c557d3ef9c42acc1b5e41502d8",
+  "ppa_version": "sky130_a0_v3",
+  "repair": {
+   "buffers": 0,
+   "cells_before": 113,
+   "method": "buffer_trees_v1",
+   "netlist_sha256": "612ef72cd989b7ca8187e88513a5a6e0119c672d71fa8c6330787f98ad80167a",
+   "nets_buffered": 0,
+   "rounds": 1,
+   "tie_cells": 0
+  },
+  "setup": {
+   "input_drive": "sky130_fd_sc_hd__buf_8",
+   "pi_slew_ps": 50,
+   "po_load_ff": 10,
+   "tables": "no extrapolation",
+   "wires": "none"
+  },
+  "unit_depth": 18
+ },
+ "sv_sha256": "6db2f9f1f23fc8af0a41d1823986bce9e78548a3b4605dbaf293a29064940a7f",
+ "task": "add",
+ "tools": {
+  "elkjs": "0.3.0",
+  "netlistsvg": "1.0.2",
+  "skin_sha256": "de50376718060bd4c77b5c0006949db9e633966e0ff18c5d5866276f5379fb99",
+  "yosys": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+ }
+}

@@ -433,8 +433,8 @@ class PdkTest(unittest.TestCase):
                 # the sky130 view keeps the sky130 numbers
                 self.assertNotIn(flat(f"{combined.fmt(combined.um2ns(exact, R))} µm²·ns {stem}"),
                                  text_of(section(self.view(f"tasks/{t}/index.html", "sky130"), "numbers")))
-        # add: the two courses name different records. On sky130 it is ember-stoat's eb29d6416518 (since 2026-11-30;
-        # casper-hansen's ee7c8f05d406 from 2026-11-25, select-six's before); on the routed course, since its two outside records were routed (2026-11-27),
+        # add: the two courses name different records. On sky130 it is ember-stoat's eb45cd8183a4 (since 2026-11-30, its
+        # eb29d6416518 earlier that day; casper-hansen's ee7c8f05d406 from 2026-11-25, select-six's before); on the routed course, since its two outside records were routed (2026-11-27),
         # casper-hansen's 185c226912f6, 9.287 um^2 x 0.327 ns, 23% under par add_n (fernladder's Sklansky adder, 2% under
         # par, led it until then; select-six is 1.6% over it)
         h7 = text_of(section(self.view("tasks/add/index.html", R), "numbers"))
@@ -446,7 +446,7 @@ class PdkTest(unittest.TestCase):
         self.assertNotIn("fernladder", h7)
         self.assertEqual(h7.count("add_n"), 1)            # par only
         self.assertIn("ember-stoat", h1)
-        self.assertIn("Under par 8%", h1)
+        self.assertIn("Under par 14%", h1)
 
     def test_the_routed_explorer_and_score_chart_draw_the_routed_numbers(self):
         for t in self.listed:
@@ -623,8 +623,9 @@ class PdkTest(unittest.TestCase):
         ol = lst.split('<ol class="board">', 1)[1].split("</ol>", 1)[0]
         rows = re.findall(r'<li(?: class="(lead|par)")?>(.*?)</li>', ol, re.S)
         # since 2026-11-27 (the two outside add records routed) five records rank under par, casper-hansen's first; six
-        # since 2026-11-30 (ember-stoat's eb29d6416518, routed in its round, second)
-        self.assertEqual([k for k, _ in rows], ["lead", "", "", "", "", "", "par", "", "", ""])
+        # since 2026-11-30 (ember-stoat's eb29d6416518, routed in its round, second), seven later that day (its
+        # eb45cd8183a4, second, eb29d6416518 third)
+        self.assertEqual([k for k, _ in rows], ["lead", "", "", "", "", "", "", "par", "", "", ""])
         self.assertIn("casper-hansen", text_of(rows[0][1]))
         self.assertIn("select-six", text_of(rows[-1][1]))
         lst = section(self.view("tasks/_example/index.html", R), "leaderboard")

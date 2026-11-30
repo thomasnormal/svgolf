@@ -88,6 +88,27 @@
    "time_ps": 563
   },
   {
+   "area_e5um2": 937494,
+   "area_mge": 148655,
+   "buffers": 0,
+   "canonical_sha256": "5aa3ad59649aa6b6d8660d97d2e2f32d39d0ea7c4bfe48badce2cc62c2fb912d",
+   "cells": 114,
+   "cycles": null,
+   "delay_ps": 347,
+   "depth": 18,
+   "flops": null,
+   "netlist_sha256": "b25d3d39ae5519fe60ae8dbf4264cc732e57050e25b2d48d32ac3f57130c8e66",
+   "of": [
+    "record:eb45cd8183a47ef2a0ce7f30832f070bb23cbf4d5dd2971e1daa4c8d159c7053"
+   ],
+   "repaired_sha256": "c6cfb0c403a2073ad61033bb2221376ecb5a0c39443bbc959a65ab9fd8fe82e0",
+   "rtlil_sha256": "8d297fe95715eef03ab7721faa9aed770ecf1291b410c7039e9ff2eb59ec49e0",
+   "sv_sha256": "6db2f9f1f23fc8af0a41d1823986bce9e78548a3b4605dbaf293a29064940a7f",
+   "table_reads_floored": 416,
+   "tie_cells": 0,
+   "time_ps": 347
+  },
+  {
    "area_e5um2": 743580,
    "area_mge": 117994,
    "buffers": 0,

@@ -4494,8 +4494,8 @@ class CommittedAsap7PnrTest(unittest.TestCase):
         # 2026-11-27, later: one run per netlist (decided that day): the arbiter record shares par rr_mask's run, the
         # cube record 4f458ed4f2cb the run of a06f2ff0e1f5 (the netlist's first request, routed and imported): all bound
         # 2026-11-30: ember-stoat's add eb29d6416518 and mul 9dbe4c4918e1, routed in the round that made them
-        # (CONTRIBUTING.md, section 11)
-        self.assertEqual(totals, {"bound": 78})
+        # (CONTRIBUTING.md, section 11); later that day its add eb45cd8183a4, the same way
+        self.assertEqual(totals, {"bound": 79})
 
 
 def git(cwd, *args):
