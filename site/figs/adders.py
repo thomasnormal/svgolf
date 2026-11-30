@@ -1,6 +1,6 @@
 """The add task's figures: the carry network of each adder on the board, drawn in one language (a prefix graph:
 bit positions across, levels down, a dot per combining node), the carry-select adder's blocks, the three-part adders'
-carry chain cut into parts.
+carry chain cut into parts, and, for the task page, par's ripple-carry adder as full-adder cells with its ports.
 
 Every model below restates its design's generate conditions and index formulas (quoted beside it); the drawing is
 made from the model only, and tests/site/test_figures.py compares the model with the netlist Yosys elaborates
@@ -429,6 +429,67 @@ def _hybrid(n, head_div, k, tap=None):
     return make
 
 
+# ---- par's ripple-carry adder as full-adder cells, with its ports (the task page's figure)
+
+def ripple_cells(n):
+    """add_n.sv (par; add_n_byhand.sv is the same file): `c[0] = cin`; for i < N, `s[i] = a[i] ^ b[i] ^ c[i]` and
+    `c[i+1] = (a[i] & b[i]) | (c[i] & (a[i] ^ b[i]))`; `cout = c[N]`. Returns reads[(signal, index)] as `hybrid`."""
+    rd = {("c", 0): [("=", ("cin", 0))], ("cout", 0): [("=", ("c", n))]}
+    for i in range(n):
+        rd[("s", i)] = [("a", i), ("b", i), ("c", i)]
+        rd[("c", i + 1)] = [("a", i), ("b", i), ("c", i)]
+    return rd
+
+
+def ripple_cells_figure(n):
+    """One full-adder cell per bit, the top bit on the left: a[i] and b[i] in from above, s[i] out below, the carry
+    from cin (right) through every cell to cout (left); the accent is the longest path, from bit 0's operands
+    through the carry chain to the top bit's sum and the carry out."""
+    rd = ripple_cells(n)
+    cw, bw, bh = 66, 40, 34
+    left, right = 44, 40
+    w = left + n * cw + right
+    y_in, y_c, y_out = 24, 74, 126
+    h = y_out + 66
+    d = Drawing(w, h)
+    x = lambda i: left + (n - 1 - i) * cw + cw / 2       # noqa: E731
+    for i in range(n):
+        assert {sig for sig, _ in rd[("s", i)]} == {sig for sig, _ in rd[("c", i + 1)]} == {"a", "b", "c"}
+        for k, port in enumerate(("a", "b")):
+            xp = x(i) - 9 + 18 * k
+            d.text(xp, y_in - 6, f"{port}{i}", "t-mono", "middle")
+            d.arrow(xp, y_in, xp, y_c - bh / 2, "e-hot" if i == 0 else "e", head=4)
+        d.rect(x(i) - bw / 2, y_c - bh / 2, bw, bh, "b-hot")
+        d.text(x(i), y_c + 4, "FA", "t-head", "middle")
+        top = i == n - 1
+        d.arrow(x(i), y_c + bh / 2, x(i), y_out - 6, "e-hot" if top else "e", head=4)
+        d.text(x(i), y_out + 8, f"s{i}", "t-mono", "middle")
+    # the carries, right to left: cin into bit 0, c[i] between the cells, cout out of the top
+    xr = w - right
+    d.text(xr + 4, y_c + 4, "cin", "t-mono")
+    d.arrow(xr, y_c, x(0) + bw / 2, y_c, "e-hot", head=5)
+    for i in range(1, n):
+        d.arrow(x(i - 1) - bw / 2, y_c, x(i) + bw / 2, y_c, "e-hot", head=5)
+        d.text((x(i - 1) + x(i)) / 2, y_c - 8, f"c{i}", "t-mono", "middle")
+    d.arrow(x(n - 1) - bw / 2, y_c, left - 6, y_c, "e-hot", head=5)
+    d.text(left - 8, y_c - 8, "cout", "t-mono", "middle")
+    d.text(4, h - 24, "FA: a full adder, sum a ^ b ^ c, carry the majority.", "t-note")
+    d.text(4, h - 8, f"Accent: the longest path, bit 0's inputs to s{n - 1} and cout.", "t-note")
+    desc = (f"Par's ripple-carry adder at N = {n}: one full-adder cell per bit, the top bit on the left. Cell i reads "
+            "a[i], b[i] and the carry c[i] into it and makes the sum bit s[i] and the carry c[i+1] into the next "
+            f"cell; c[0] is the carry in cin and the last carry, c[{n}], is the carry out cout. The accent marks the "
+            f"longest path through the cells: from bit 0's inputs a[0], b[0] and cin through every carry to "
+            f"s[{n - 1}] and cout.")
+    return d, desc
+
+
+def _cells(n):
+    def make():
+        d, desc = ripple_cells_figure(n)
+        return d, desc, 300
+    return make
+
+
 # ---- the registrations: each names the design file it is drawn from (files.sv.sha256 of the record)
 
 DRAWN = 8
@@ -455,3 +516,5 @@ register("add-carry-select", task="add", designs=[CARRY_SELECT], drawn_at=SCORED
 register("add-hybrid", task="add", designs=[HYBRID_8], drawn_at=SCORED, scored_at=SCORED, make=_hybrid(16, 5, 8))
 register("add-hybrid-tap", task="add", designs=[HYBRID_9_TAP], drawn_at=SCORED, scored_at=SCORED,
          make=_hybrid(16, 4, 9, 5))
+# the task page's figure (content/tasks/add.json `figure`): par's design
+register("add-ripple-cells", task="add", designs=[RIPPLE_BYHAND], drawn_at="N = 4", scored_at=SCORED, make=_cells(4))

@@ -1,5 +1,5 @@
 {
- "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again.",
+ "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again. `figures` (optional): the figures under the task's statement, each {`name`, `alt`, `caption`}: a figure the site draws from a design of this task on the board (site/figs, as in a writeup), its text alternative, and its caption (Markdown inline); the caption's last line, the size drawn and the design file, is generated (site/build.py `task_figures_html`).",
  "title": "N-bit multiplier",
  "subtitle": "The full 2N-bit product of two unsigned N-bit numbers, with logic gates only.",
  "references": {
@@ -11,5 +11,12 @@
  },
  "new_design_reviewed": {
   "opening": "23d22c0fc245"
- }
+ },
+ "figures": [
+  {
+   "name": "mul-array",
+   "alt": "Par's array multiplier at N = 8, drawn by weight: seven rows of eight full adders under the first partial-product row, a longest chain of 20 adders marked.",
+   "caption": "Par's design, by weight (the top bit on the left): the partial products `a[j] & b[i]`, one row per bit of `b`, summed into the product `p` by rows of full adders, the carry rippling along each row. The delay is taken on the longest path through the cells; the accent marks a longest chain of adders as written."
+  }
+ ]
 }

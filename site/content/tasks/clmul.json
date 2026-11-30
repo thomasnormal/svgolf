@@ -1,5 +1,5 @@
 {
- "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again.",
+ "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again. `figures` (optional): the figures under the task's statement, each {`name`, `alt`, `caption`}: a figure the site draws from a design of this task on the board (site/figs, as in a writeup), its text alternative, and its caption (Markdown inline); the caption's last line, the size drawn and the design file, is generated (site/build.py `task_figures_html`).",
  "title": "Carry-less multiplier",
  "subtitle": "Multiply two polynomials over GF(2): ANDs and XORs, no carries.",
  "references": {
@@ -8,5 +8,12 @@
  "baselines": {},
  "new_design_reviewed": {
   "opening": "c3d6daf19ae6"
- }
+ },
+ "figures": [
+  {
+   "name": "clmul-array",
+   "alt": "Par's carry-less array at N = 8, drawn by weight: each row XORs its partial products onto the row above; output bit 7's chain of seven XORs is marked.",
+   "caption": "Par's design, by weight (the top bit on the left): row `i` XORs its partial products `a[i] & b[j]` onto the row above at the same weight, and no carry moves between weights. The delay is taken on the longest path through the cells; the accent is output bit 7's chain of XORs as written, which synthesis rebalances."
+  }
+ ]
 }

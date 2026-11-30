@@ -311,6 +311,11 @@ class ModelTest(unittest.TestCase):
             self.assertEqual(lo + 6 * q + t, 2 * n)
             self.assertEqual(sorted(i for sig, i in rd if sig == "p"), list(range(2 * n)))
 
+    def test_the_ripple_cells(self):
+        rd = adders.ripple_cells(4)
+        self.assertEqual(rd[("cout", 0)], [("=", ("c", 4))])
+        self.assertEqual(sorted(i for sig, i in rd if sig == "s"), [0, 1, 2, 3])
+
     def test_the_one_row_heap_and_the_tape(self):
         for n in (2, 3, 7, 8, 16):
             leaves, inner, pairing = multipliers.heap_rows(n)
@@ -683,6 +688,10 @@ class YosysTest(unittest.TestCase):
         n = 16
         nl = self.elab(multipliers.FINAL_HYBRID, "mul_n", N=n)
         self.check_reads(nl, multipliers.final_hybrid(n)[3], {"S": 2 * n, "C": 2 * n, "bg": 7, "cm": 6})
+
+    def test_the_ripple_cells(self):
+        nl = self.elab(adders.RIPPLE_BYHAND, "add_n", N=4)
+        self.check_reads(nl, adders.ripple_cells(4), {})
 
     def test_the_one_row_heap(self):
         n, w = 16, 32

@@ -1,5 +1,5 @@
 {
- "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again.",
+ "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again. `figures` (optional): the figures under the task's statement, each {`name`, `alt`, `caption`}: a figure the site draws from a design of this task on the board (site/figs, as in a writeup), its text alternative, and its caption (Markdown inline); the caption's last line, the size drawn and the design file, is generated (site/build.py `task_figures_html`).",
  "title": "N-bit adder",
  "subtitle": "Add two N-bit numbers and a carry in, with logic gates only.",
  "references": {
@@ -12,5 +12,12 @@
  },
  "new_design_reviewed": {
   "opening": "afc8a0b3ee6a"
- }
+ },
+ "figures": [
+  {
+   "name": "add-ripple-cells",
+   "alt": "Par's ripple-carry adder at N = 4: four full-adder cells in a row, the carry from cin through every cell to cout.",
+   "caption": "What is built, drawn as par builds it: `a`, `b` and `cin` in, `s` and `cout` out, one full adder per bit. The delay is taken on the longest path through the cells (the accent), on which every carry waits for the one below it."
+  }
+ ]
 }
