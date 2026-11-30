@@ -319,6 +319,25 @@ your own inline SVG figures (HTML since 2026-11-16). A record goes in with it; i
 or improving one never changes the record or its hash), and `verify --offline` checks it, refusing anything outside
 the lists with the line it is on (README.md, "Writeups", has the lists and how to preview a writeup).
 
+**Formulas in a writeup** (decided 2026-11-30): write them as TeX between dollar signs in the text, and the site
+typesets them with KaTeX when it is built (nothing runs in the reader's browser):
+
+* `$...$` (or `\(...\)`) in the line, `$$...$$` (or `\[...\]`) displayed, centred in a box of its own; a formula
+  stays inside one text node (no tags inside it), and is never read in `<code>`, `<pre>`, a drawing, an attribute
+  or the title line;
+* a single `$` opens a formula only before a character that is not a space, and closes it after one, so `$5 and $10`
+  and `$clog2(N)` stay text; a literal dollar sign is `\$`;
+* ordinary mathematics only: KaTeX's commands, at most 1,000 characters a formula and 200 formulas a writeup; no
+  links, pictures or HTML (`\href`, `\url`, `\includegraphics`, `\htmlClass`, ...) and no colour (`\color`,
+  `\textcolor`, `\colorbox`): the page's theme colours the text;
+* a formula that does not parse, or breaks one of these rules, makes `verify --offline` (and `submit`, and the pull
+  request's check) refuse the writeup, naming its line, the formula and KaTeX's message. The check needs `node` on
+  your `PATH`, as the site build does.
+
+For example `<p>The tree has $H = \lfloor (N + 1)/2 \rfloor$ leaves, and the adder</p>` and
+`<p>$$\sum_{j=0}^{N-1} a_j \, b \, 2^j$$</p>`. A score number with a unit is checked in a formula as in the text
+("The rules for a record"): write the record's measurements in the text, as measured.
+
 **A record derived from another** (decided 2026-11-17; checked since 2026-11-25, "The rules for a record"): when
 your design starts from a record already on the board or from a reference design, a change to its design rather
 than a new one, say so in your writeup. Name that record by its hash and link its page

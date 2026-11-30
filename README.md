@@ -2546,6 +2546,13 @@ page at `tasks/<task>/records/<record_hash>.html#writeup`. A record without a wr
 as its title and, in its Writeup tab, one line: "No writeup yet". The writeups of the first records were written
 by the maintainers from each record's design and proof files, and say so at their end.
 
+**Formulas** (decided 2026-11-30): TeX between dollar signs in a writeup's text, `$...$` in the line and `$$...$$`
+displayed (or `\(...\)` and `\[...\]`), is typeset by the site with KaTeX when it is built, never in `code`, `pre`,
+a drawing, an attribute or the title line; a literal dollar sign is `\$`. Ordinary mathematics only: no links,
+pictures, HTML or colour. `verify --offline` refuses a writeup whose formula does not parse, naming the line, the
+formula and KaTeX's message; it needs `node`, as the site build does (CONTRIBUTING.md, "Formulas in a writeup",
+has the rules and an example). The task pages are written the same way.
+
 #### Figures in a writeup
 
 A writeup can show two kinds of figure, numbered together ("Figure 1."), each a `figure` with a `figcaption` of at

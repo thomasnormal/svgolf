@@ -50,6 +50,7 @@ FORMULAS = {
     "svgolf/site/content/tasks/matmul.md": 5,
     "svgolf/site/content/tasks/mul.md": 3,
     "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 10,
+    "leaderboard/writeups/TEMPLATE.html": 2,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and
@@ -264,6 +265,12 @@ class RenderTest(unittest.TestCase):
             render_writeup("<p>one</p>\n<p>two $\\frac{a$</p>")
         self.assertEqual(e.exception.line, 4)
         self.assertIn("the formula $\\frac{a$: KaTeX parse error", e.exception.message)
+
+    def test_the_template_shows_a_formula(self):
+        with open(os.path.join(SVGOLF, "leaderboard", "writeups", "TEMPLATE.html"), encoding="utf-8") as fh:
+            _, body = writeup.render(fh.read(), source="TEMPLATE.html")
+        self.assertEqual(body.count('<span class="katex">'), 2)
+        self.assertIn("displayed, and $ is a dollar sign", body)
 
     def test_a_writeup_with_a_bad_formula_fails_its_check(self):
         lb = _leaderboard()
