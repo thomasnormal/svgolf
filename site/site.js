@@ -9,7 +9,8 @@
 // (style.css): what is brought into view in a pane keeps clear of it (`--tabs-bar`), a tab chosen in it while it is
 // stuck shows its pane from the top, and on a phone, where it is one line that scrolls sideways, the chosen tab is kept
 // in its view. The display-
-// instance note's button (build.py `hnote`) opens and closes its note. No libraries, nothing fetched.
+// instance note's button (build.py `hnote`) opens and closes its note. A formula copied is copied as its TeX. No
+// libraries, nothing fetched.
 (function () {
   "use strict";
 
@@ -339,6 +340,43 @@
   window.addEventListener("afterprint", function () {
     printing.forEach(function (d) { d.open = false; });
     printing = [];
+  });
+
+  // a formula (site/texmath.py: KaTeX's HTML, typeset when the site was built) is copied as its TeX, $...$ or
+  // $$...$$, which its MathML annotation holds; a selection that starts or ends inside one takes it whole. Without this
+  // script the browser copies what it shows.
+  function formulaOf(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    var k = el && el.closest ? el.closest(".katex") : null;
+    return k && k.parentElement && k.parentElement.classList.contains("katex-display") ? k.parentElement : k;
+  }
+  document.addEventListener("copy", function (e) {
+    var sel = window.getSelection();
+    if (!e.clipboardData || !sel || !sel.rangeCount || sel.isCollapsed) {
+      return;
+    }
+    var range = sel.getRangeAt(0).cloneRange();
+    var a = formulaOf(range.startContainer), b = formulaOf(range.endContainer);
+    if (a) { range.setStartBefore(a); }
+    if (b) { range.setEndAfter(b); }
+    var box = document.createElement("div");
+    box.appendChild(range.cloneContents());
+    var found = box.querySelectorAll(".katex");
+    if (!found.length) {
+      return;
+    }
+    Array.prototype.forEach.call(found, function (k) {
+      var tex = k.querySelector('annotation[encoding="application/x-tex"]');
+      if (!tex) {
+        return;
+      }
+      var display = k.parentElement && k.parentElement.classList.contains("katex-display");
+      var mark = display ? "$$" : "$";
+      (display ? k.parentElement : k).replaceWith(document.createTextNode(mark + tex.textContent + mark));
+    });
+    e.clipboardData.setData("text/plain", box.textContent);
+    e.clipboardData.setData("text/html", box.innerHTML);
+    e.preventDefault();
   });
 
   function init() {

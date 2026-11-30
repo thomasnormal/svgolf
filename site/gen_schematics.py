@@ -22,7 +22,7 @@ two files under site/schematics/<task>/, named by the first 16 hex digits of the
                path is drawn, each net that enters or leaves it as a port named after the net, and the path's own
                nets marked.
 
-The site build (site/build.py) only READS these files: it stays offline, needs no Yosys and no Node, and checks
+The site build (site/build.py) only READS these files: it stays offline, needs no Yosys and no netlistsvg, and checks
 that each file's scored numbers are the ones the page shows (a record's `ppa` block, or the golden of a reference
 without a record); a missing or stale file is a warning (fatal under --strict), never a wrong number.
 

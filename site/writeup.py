@@ -27,7 +27,11 @@ checked tree, never from the author's text:
   site's way (`repo_link`), or, while the site has no public repository address, is shown as the site shows such
   paths elsewhere: `<span class="unlinked" title="tasks/mul/reference/mul_tree_h.sv">` (md.py's form);
 * code: <pre><code class="language-X"> is highlighted by the site (`highlight`, the build's), plain without a class;
-* a table sits in the site's scroll box (div.table-wrap).
+* a table sits in the site's scroll box (div.table-wrap);
+* formulas (decided 2026-11-30): TeX in the text between `$...$` or `\\(...\\)` (in the line) and `$$...$$` or
+  `\\[...\\]` (displayed), by site/texmath.py's rule, in any text but a <code>, a <pre>, a drawing and the title line;
+  `\\$` is a dollar sign. KaTeX typesets each at build time (texmath.render); one that does not parse, or breaks
+  texmath's rules, is an HtmlError naming its line, so `verify --offline` refuses the writeup.
 
 FIGURES are numbered together, "Figure n.", each with the id `writeup-figure-n`:
 
@@ -50,7 +54,10 @@ FIGURES are numbered together, "Figure n.", each with the id `writeup-figure-n`:
   with them. No generated line: the writer's caption says who drew it.
 
 Last, `audit` reads the HTML this module wrote and refuses it unless every element, attribute, link and id is one
-this module writes: a second check, independent of the first, of what reaches the page.
+this module writes: a second check, independent of the first, of what reaches the page. A formula is not in what it
+reads: while the page is written, a formula's place holds a placeholder (NUL, its number, U+0001: characters no
+writeup can hold, safehtml refuses them), and KaTeX's output, which texmath.audit has checked on its own, replaces the
+placeholders after `audit` (texmath.py, SAFETY, says why only that output is trusted).
 
 Standard library only, as md.py and safehtml.py.
 """
@@ -62,6 +69,7 @@ import re
 import figs
 import md
 import safehtml
+import texmath
 
 TITLE_MAX = 60                        # the title's length cap, in characters (leaderboard.py WRITEUP_TITLE_MAX)
 ID_PREFIX = "writeup-"
@@ -142,12 +150,13 @@ def _plain(el):
 
 
 class _Writer:
-    def __init__(self, source, highlight, design_sha256, rules_href, resolve_link=None):
+    def __init__(self, source, highlight, design_sha256, rules_href, resolve_link=None, math=None):
         self.source, self.highlight = source, highlight or (lambda code, lang: _text(code))
         self.design, self.rules_href = design_sha256, rules_href
         self.resolve_link = resolve_link
         self.slugger = _Slugger()
         self.ids, self.numbers = {}, {}
+        self.math, self.budget, self.formulas = math, texmath.Budget(), []
 
     def fail(self, line, message):
         raise HtmlError(self.source, line, message)
@@ -177,10 +186,28 @@ class _Writer:
                     # top, md.py's form)
                     if el.tag != "#root" or 0 < k < len(kids) - 1:
                         out.append("\n")
-                else:
+                elif self.math is None or el.tag == "code":
                     out.append(_text(c.data))
+                else:
+                    out.append(self.prose(c))
             else:
                 out.append(self.element(c))
+        return "".join(out)
+
+    def prose(self, node):
+        """A text node with its formulas (texmath.split): the text escaped, each formula a placeholder that `render`
+        replaces with the formula's HTML after the audit."""
+        out = []
+        for at, part in texmath.split(node.data):
+            if isinstance(part, str):
+                out.append(_text(part))
+                continue
+            line = node.line + node.data.count("\n", 0, at)
+            try:
+                self.formulas.append(self.budget.render(part.tex, part.display, self.math))
+            except texmath.MathError as e:
+                self.fail(line, f"the formula {part.shown()}: {e}")
+            out.append(f"\x00{len(self.formulas) - 1}\x01")
         return "".join(out)
 
     def element(self, el):
@@ -304,20 +331,25 @@ class _Writer:
         return f"<{name}{a}>{inner}</{name}>" if inner else f"<{name}{a}/>"
 
 
-def render(text, *, source, highlight=None, design_sha256=None, rules_href=None, resolve_link=None):
+def render(text, *, source, highlight=None, design_sha256=None, rules_href=None, resolve_link=None,
+           math=texmath.render):
     """(title, the body as HTML) of a writeup's text (`source`: its path, for the errors). The title is plain text (the
     caller escapes it); the body is written by the rules above. `design_sha256`: the sha256 of the record's design
     file, which every generated figure must be drawn from; `rules_href`: where "how" in a generated figure's caption
     links (both from the site build); `resolve_link`: the site build's resolver of relative links (a `Link`, or
-    ValueError for a link it refuses). Raises HtmlError (a ValueError) for HTML outside the allowlists, ValueError for
-    a text with no title line."""
+    ValueError for a link it refuses); `math`: what typesets a formula (texmath.render; None leaves `$` text). Raises
+    HtmlError (a ValueError) for HTML outside the allowlists or a formula that does not render, ValueError for a text
+    with no title line, texmath.ToolError when its formulas cannot be typeset here at all (no node)."""
     title, body, first = split(text)
     tree = safehtml.parse(body, source=source, first_line=first)
-    w = _Writer(source, highlight, design_sha256, rules_href, resolve_link)
+    w = _Writer(source, highlight, design_sha256, rules_href, resolve_link, math)
     w.plan(tree)
     out = w.children(tree)
     audit(out, source=source)
-    return title, out
+    return title, _PLACEHOLDER.sub(lambda m: w.formulas[int(m.group(1))], out)
+
+
+_PLACEHOLDER = re.compile("\x00([0-9]+)\x01")
 
 
 # --- the second check: the page's HTML read back -------------------------------------------------------------------

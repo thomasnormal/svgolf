@@ -9,7 +9,11 @@ standard-library-only rule, and these documents use a small, known subset:
   language), indented code, GFM tables (with alignment), bullet and ordered
   lists (nested by indentation, tight or loose), thematic breaks;
 * inlines: code spans (any backtick run), `**strong**`, `*em*`, `_em_`,
-  `[text](target)` links, backslash escapes.
+  `[text](target)` links, backslash escapes;
+* with `math` (decided 2026-11-30): formulas, `$...$` and `\\(...\\)` in the line,
+  `$$...$$` and `\\[...\\]` displayed, and a display formula on lines of its own (a
+  line `$$`, the formula, a line `$$`), by site/texmath.py's rule; never in code. A
+  formula that does not render raises MarkdownError, as an unsupported construct does.
 
 Three rules differ from CommonMark / GFM on purpose:
 
@@ -31,6 +35,8 @@ blocks go through `highlight(code, lang)`. (The record writeups are HTML since
 
 import html
 import re
+
+import texmath
 
 __all__ = ["MarkdownError", "Rendered", "Slugger", "render", "render_inline", "split_blocks", "split_sections"]
 
@@ -166,8 +172,10 @@ def split_blocks(text):
 
 
 class _Renderer:
-    def __init__(self, source, resolve_link, highlight, slugger, heading_shift):
+    def __init__(self, source, resolve_link, highlight, slugger, heading_shift, math=None):
         self.source = source
+        self.math = math                  # texmath.render, or a function like it; None: `$` is an ordinary character
+        self.budget = texmath.Budget()
         self.resolve_link = resolve_link or (lambda target: target)
         self.highlight = highlight or (lambda code, lang: _esc(code))
         self.slugger = slugger or Slugger()
@@ -192,6 +200,8 @@ class _Renderer:
                     self.fail(no, why)
             if _FENCE.match(line):
                 i = self.fenced(lines, i, out)
+            elif self.math and line.strip() == "$$":
+                i = self.math_block(lines, i, out)
             elif _HEADING.match(line):
                 self.heading(no, line, out)
                 i += 1
@@ -216,7 +226,7 @@ class _Renderer:
             if not m.group(2)[0].isdigit() or m.group(2)[:-1] == "1":
                 return True
         return bool(_FENCE.match(line) or _HEADING.match(line) or _HR.match(line)
-                    or self.table_starts(lines, i))
+                    or self.table_starts(lines, i) or (self.math and line.strip() == "$$"))
 
     def heading(self, no, line, out):
         m = _HEADING.match(line)
@@ -250,6 +260,27 @@ class _Renderer:
         lang_attr = f' data-lang="{_attr(lang)}"' if lang else ""
         out.append(f'<pre class="code"{lang_attr}><code>{self.highlight(code, lang)}</code></pre>')
         return j + 1
+
+    def math_block(self, lines, i, out):
+        """A display formula on lines of its own: a line `$$`, the formula, a line `$$`."""
+        no, body, j = lines[i][0], [], i + 1
+        while j < len(lines) and lines[j][1].strip() != "$$":
+            body.append(lines[j][1])
+            j += 1
+        if j == len(lines):
+            self.fail(no, "a line `$$` opens a formula that no line `$$` closes")
+        f = texmath.Formula(0, 0, "\n".join(body), True)
+        if not texmath.content_ok(f.tex):
+            self.fail(no, "the formula between the lines `$$` is empty, or holds a backtick or a blank line")
+        out.append(self.formula(f, no + 1))
+        return j + 1
+
+    def formula(self, f, line):
+        """A formula's HTML (texmath's, trusted as a whole: a finished fragment), or MarkdownError naming it."""
+        try:
+            return self.budget.render(f.tex, f.display, self.math)
+        except texmath.MathError as e:
+            self.fail(line, f"the formula {f.shown()}: {e}")
 
     def indented_code(self, lines, i, out):
         body, j = [], i
@@ -287,8 +318,8 @@ class _Renderer:
 
     def cells(self, line):
         """The cells of a table row. A `|` splits cells unless it is escaped
-        (`\\|`) or inside a code span: `` `|a| / |b|` `` is one cell here,
-        where GFM would split it (and lose the cells past the header's)."""
+        (`\\|`) or inside a code span (or a formula): `` `|a| / |b|` `` is one
+        cell here, where GFM would split it (and lose the cells past the header's)."""
         s = line.strip()
         if s.startswith("|"):
             s = s[1:]
@@ -304,6 +335,9 @@ class _Renderer:
                 end = i + run if j < 0 else j + run
                 cur.append(s[i:end])
                 i = end
+            elif self.math and c in "$\\" and (f := texmath.scan(s, i)) is not None:
+                cur.append(s[i:f.end])
+                i = f.end
             elif c == "|":
                 cells.append("".join(cur).strip())
                 cur, i = [], i + 1
@@ -414,6 +448,13 @@ class _Renderer:
                     code = code[1:-1]
                 out.append(keep(f"<code>{_esc(code)}</code>"))
                 i = j + run
+            elif self.math and c in "$\\" and (f := texmath.scan(text, i)) is not None:
+                out.append(keep(self.formula(f, no + text.count("\n", 0, i))))
+                i = f.end
+            elif self.math and c == "$":
+                k = texmath.skip(text, i)          # a `$` that opens no formula (`$$`: two of them)
+                out.append(text[i:i + k])
+                i += k
             elif c == "\\" and i + 1 < n and text[i + 1] in _PUNCT:
                 out.append(keep(_esc(text[i + 1])))
                 i += 2
@@ -490,10 +531,12 @@ class _Renderer:
 
 
 def render(text, *, source="<markdown>", first_line=1, resolve_link=None, highlight=None,
-           slugger=None, heading_shift=0):
+           slugger=None, heading_shift=0, math=None):
     """Render a Markdown document (or a fragment of one starting at line
-    `first_line` of `source`) to a Rendered."""
-    r = _Renderer(source, resolve_link, highlight, slugger, heading_shift)
+    `first_line` of `source`) to a Rendered. `math`: what renders a formula
+    (texmath.render, or a function of (tex, display) like it); without it `$`
+    is an ordinary character."""
+    r = _Renderer(source, resolve_link, highlight, slugger, heading_shift, math)
     lines = list(enumerate(text.split("\n"), first_line))
     return Rendered(r.blocks(lines), r.headings)
 

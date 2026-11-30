@@ -4,7 +4,8 @@
    the components the page builders in page.py emit (header, page head with big stats, cards,
    small-caps labels, buttons, badges, code blocks, tables, the two-column task layout, the
    leaderboard list, property cards, task cards), then the charts. System fonts only, no external
-   files; every page reads without JavaScript (site.js adds copy buttons and the property tabs) and works at
+   files (but KaTeX's math fonts, from the site itself, on a page with a formula); every page reads
+   without JavaScript (site.js adds copy buttons and the property tabs) and works at
    360 px without horizontal scrolling (wide tables and code scroll inside their own box).
 
    The look: a pixel golf course. A sky over the header, grass under the footer, the logo the SV
@@ -318,6 +319,16 @@ code {
   border-radius: 0;
   overflow-wrap: anywhere;
 }
+
+/* formulas (decided 2026-11-30; site/texmath.py): KaTeX's HTML, typeset when the site is built; katex/katex.css, which
+   only a page with a formula links (before this sheet, so these rules win), lays it out in KaTeX's fonts. Here: about
+   the size of the text around it (KaTeX's own 1.21em sets its Computer Modern beside a smaller face than ours), the
+   page's ink in both themes (KaTeX draws its rules and stretchy glyphs in currentColor), and a displayed formula
+   centred in a box of its own that scrolls sideways on a narrow screen instead of widening the page (a formula in
+   the line breaks after a relation or an operator, as KaTeX lets it). */
+.katex { font-size: 1.1em; color: inherit; }
+.katex-display { overflow-x: auto; overflow-y: hidden; margin: var(--sp-3) 0; padding: 0.2em 0; }
+:is(h1, h2, h3, h4) .katex { font-size: 1em; }
 
 /* --------------------------------------------------- header, page, footer */
 

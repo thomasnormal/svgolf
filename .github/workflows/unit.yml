@@ -31,6 +31,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4      # the site's formulas: KaTeX under node (site/texmath.py)
+        with:
+          node-version: "24"
       - name: A pull request that only adds records sets them aside (the job summary says what was moved)
         if: github.event_name == 'pull_request'
         run: python3 leaderboard/pr_check.py --set-aside "$RUNNER_TEMP/added" --summary "$GITHUB_STEP_SUMMARY"

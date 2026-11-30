@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # the formulas are typeset by the vendored KaTeX under node when the site is built (site/texmath.py); a major
+      # version pinned as Python's is, rather than whatever the runner image carries this month
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
       - name: Build the site
         env:
           SITE_DENYLIST: ${{ secrets.SITE_DENYLIST }}

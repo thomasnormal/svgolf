@@ -3512,8 +3512,10 @@ def site_denylist(svgolf=None):
 
 def writeup_renderer(svgolf=None):
     """The site's renderer of a writeup (site/writeup.py `render`, loaded by path: its HTML through site/safehtml.py's
-    allowlists), as a function of the text that raises ValueError ("line N: what was refused") for a body the site
-    refuses; None without the site's files."""
+    allowlists, its formulas typeset by KaTeX under node: site/texmath.py), as a function of the text that raises
+    ValueError ("line N: what was refused") for a body the site refuses, a formula that does not parse among them, and
+    for a writeup with a formula where node is missing (its formulas cannot be checked: never passed unchecked); None
+    without the site's files."""
     site_dir = os.path.join(svgolf or SVGOLF, "site")
     path = os.path.join(site_dir, "writeup.py")
     if not os.path.isfile(path):
@@ -3531,7 +3533,20 @@ def writeup_renderer(svgolf=None):
             mod.render(text, source="writeup")
         except mod.safehtml.HtmlError as e:
             raise ValueError(f"line {e.line}: {e.message}") from None
+        except mod.texmath.ToolError as e:
+            raise ValueError(f"its formulas cannot be checked here: {e}") from None
     return render
+
+
+def _texmath(svgolf=None):
+    """site/texmath.py (the formulas' syntax, loaded by path), or None without the site's files."""
+    path = os.path.join(svgolf or SVGOLF, "site", "texmath.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location("svgolf_texmath", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def check_writeups(wdir, records, *, task=None, deny=(), render=None):
@@ -3991,9 +4006,18 @@ def tree_measurements(data_dirs=(DEFAULT_DATA,), svgolf=SVGOLF):
     return vals
 
 
+_TEXMATH = []
+
+
 def _writeup_lines(text):
-    """A writeup's text as plain lines (tags out, character references decoded), line numbers kept."""
-    return "\n".join(html.unescape(re.sub(r"<[^>]*>", " ", ln)) for ln in text.split("\n"))
+    """A writeup's text as plain lines (tags out, character references decoded), line numbers kept; a formula on a
+    line as the plain text it shows (site/texmath.py `plain_text`: `$631.856\\,\\mu\\mathrm{m}^2$` reads
+    `631.856 µm²`), so a score number is checked in a formula as in the text."""
+    if not _TEXMATH:
+        _TEXMATH.append(_texmath())
+    tm = _TEXMATH[0]
+    lines = (html.unescape(re.sub(r"<[^>]*>", " ", ln)) for ln in text.split("\n"))
+    return "\n".join(tm.plain_text(ln) if tm and ("$" in ln or "\\(" in ln or "\\[" in ln) else ln for ln in lines)
 
 
 def writeup_number_problems(text, measurements):

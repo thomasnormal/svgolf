@@ -384,7 +384,7 @@ def pdk_nojs(text_html, cls="pdk-nojs"):
 
 def layout(*, title, body_html, root, active=None, description="", revision=None, site_name="svGolf",
            tagline="", library=None, foot_repo=(), scripts=(), banner_html="", header_pdk=True, url=None,
-           base_href=None, skip_link=True, robots=None, image=None):
+           base_href=None, skip_link=True, robots=None, image=None, stylesheets=()):
     """A complete page. `root` is the relative path from the page to the site
     root ("" for a top-level page, "../../" for tasks/<t>/index.html). `scripts`: the site's own
     script files the page loads after site.js (a task page: charts.js). The header carries the library
@@ -403,10 +403,13 @@ def layout(*, title, body_html, root, active=None, description="", revision=None
     2026-11-17, before no image): the link preview's picture, {"url" (absolute), "width", "height", "alt", "type"},
     og:image with its size, type and text, and the large twitter:card. `base_href` (the 404 page, which the host serves at any depth): every relative address resolves from
     the site's root; `skip_link` false leaves out the skip link (an in-page `#main` would resolve to the root under a
-    base); `robots`: the robots meta tag's value."""
+    base); `robots`: the robots meta tag's value. `stylesheets`: the site's own stylesheets the page loads before
+    style.css (a page with a formula: KaTeX's, build.py MATH_CSS), so that style.css's rules win at equal
+    specificity."""
     current = ' aria-current="page"'
     logo = pixelart.logo()          # the mark: the hero's chip, small (aria-hidden)
     extra = "".join(f'\n<script src="{root}{esc(s)}" defer></script>' for s in scripts)
+    sheets = "".join(f'<link rel="stylesheet" href="{root}{esc(s)}">\n' for s in stylesheets)
     nav = "".join(f'<a href="{root}{href}"{current if href == active else ""}>{esc(label)}</a>'
                   for href, label in NAV)
     rev = f"<li>revision {code(revision)}</li>" if revision else ""
@@ -449,7 +452,7 @@ def layout(*, title, body_html, root, active=None, description="", revision=None
 <meta name="description" content="{esc(description)}">{meta}
 <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{root}favicon-32.png" type="image/png" sizes="32x32">
-<link rel="stylesheet" href="{root}style.css">
+{sheets}<link rel="stylesheet" href="{root}style.css">
 <script src="{root}pdk.js"></script>
 <script src="{root}site.js" defer></script>{extra}
 </head>
