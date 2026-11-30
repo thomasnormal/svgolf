@@ -194,7 +194,7 @@ proof.
   Yosys builds a defined value there, and with a 2-state destination IEEE
   itself defines the value (0) and Yosys builds another
   (`tests/clmul/attacks/div_zero_x.sv`: the right product everywhere in
-  ls-sv, p[0] flipped in the netlist on one input pair in 2^32, which the
+  ls-sv, p[0] flipped in the netlist on one input pair in $2^{32}$, which the
   post-synthesis vectors miss); `score/banlist.py` adds them to every task's
   list (`ALWAYS_BANNED`) and says why in its message. A task that
   bans `+` or `-` also bans run-time ordering comparisons `< <= > >=`
@@ -268,7 +268,7 @@ proof.
   the player picks where (measured: the complementary items `2'b0z` and
   `2'b1z` on `{a[0], cin}` match no input in ls-sv and EVERY input in
   Yosys, so the default arm ls-sv runs is dead logic in the netlist, and the
-  scored arms can differ from it on one input pair in 2^32). Every SOURCE
+  scored arms can differ from it on one input pair in $2^{32}$). Every SOURCE
   of an x or z the checker knows is therefore refused statically, at the
   parameter points it probes (the scoring point and the task's probe and
   backstop points; what that leaves open is in "Checker v0 limits", "The x
@@ -362,9 +362,9 @@ proof.
     999999999), which the check uses there (decided 2026-11-08; `check.py` and
     the tests call this rule F8; without a proof,
     `check.py --unproved --latency n --latency-at POINT:m`);
-  * the time is `n` x the register-to-register period of the clocked flow
+  * the time is $n \times$ the register-to-register period of the clocked flow
     (`score/svgolf_seq.ys`, `score/ppa.py --seq`), the area includes the
-    flip-flops, and the ranked number is area x (cycles x period) ("Scoring");
+    flip-flops, and the ranked number is $\text{area} \times (\text{cycles} \times \text{period})$ ("Scoring");
     one submission declares one latency;
   * one clock on its rising edge and a synchronous reset `rst`; no asynchronous
     process (the source gate refuses an asynchronous reset, a `negedge` clock,
@@ -498,10 +498,10 @@ proof.
   operands, an undriven net and an out-of-range read, whose differences
   cover most of the inputs (x/z localparams and a constant `1 / 0` it
   rejects only because ls-sv does not support them and it fails closed);
-  it rejects a z item confined to 2^-28 of the inputs only
+  it rejects a z item confined to $2^{-28}$ of the inputs only
   through the harvested comparison constant (its 0/1 bits; its x/z bits
   stay free); it PASSES `add`'s `zpair_add_rare.sv` and `_example`'s
-  `oob_rare.sv`, whose difference is one input pair in 2^32 selected by a
+  `oob_rare.sv`, whose difference is one input pair in $2^{32}$ selected by a
   reduction-AND rather than a comparison constant. Before the x/z-literal
   rule, the `1'bz` and `1'bx` case items passed every other stage with
   ls-sv computing the right function (only a proof, which nobody wrote,
@@ -1733,11 +1733,11 @@ tasks one after the other, with the project build warm and current and the OS fi
 
 **The ranked score is sky130 A0'** (decided 2026-11-03): the scored netlist of the pinned flow below, each gate one sky130
 cell, repaired by buffering only and weighed with the pinned `sky130_fd_sc_hd` liberty (`score/ppa.py`). Its two
-numbers are the cell area in um^2 (`area_um2_sky130`, exact as `area_e4um2_sky130` in 1e-4 um^2) and the time in ps:
-the critical-path delay (`delay_ps_sky130`) of a combinational design, `cycles` x the register-to-register period of a
+numbers are the cell area in $\mu\mathrm{m}^2$ (`area_um2_sky130`, exact as `area_e4um2_sky130` in $10^{-4}\,\mu\mathrm{m}^2$) and the time in ps:
+the critical-path delay (`delay_ps_sky130`) of a combinational design, `cycles` $\times$ the register-to-register period of a
 clocked one (`check.py`'s clocked `time_ps`; a reactive task makes one decision per cycle, so `cycles` = 1 and its time
-is the period). **The one ranked number is their product, area x time** in um2*ns
-(decided 2026-11-05; `leaderboard/combined.py` defines it, exactly, in 1e-4 um^2 x ps), lower is better: par, the record
+is the period). **The one ranked number is their product,** $\text{area} \times \text{time}$ in $\mu\mathrm{m}^2 \cdot \mathrm{ns}$
+(decided 2026-11-05; `leaderboard/combined.py` defines it, exactly, in $10^{-4}\,\mu\mathrm{m}^2 \times \mathrm{ps}$), lower is better: par, the record
 and "under par" use it, and the site's leaderboard orders by it. The Pareto frontier of the two ("Leaderboard"), area
 in NAND2 gate equivalents (`area_mge`), depth (`ltp -noff`) and flow A1' are EXTRA columns for exploring: shown beside
 the score, ranked by nothing. "Reproduce a score" (the end of this section, and
@@ -2089,9 +2089,9 @@ variables, the job's shape, the sha256 of the scripts that write each job's `con
 result made under other pins is stale and shows no number.
 
 **The score.** Area: the cells of the routed netlist by the ASAP7 liberty (the buffers and clock tree the flow adds
-included; tap and fill cells and the die not), exact in 1e-5 um^2. Time: the clock period minus the worst setup slack,
+included; tap and fill cells and the die not), exact in $10^{-5}\,\mu\mathrm{m}^2$. Time: the clock period minus the worst setup slack,
 with the wires extracted from the layout, at the typical corner, rounded half-even to whole ps; on a clocked task, times
-the cycles. **Score = area x time** in um^2 x ns, lower is better; ties, par, the record and under par work as on sky130.
+the cycles. **Score = area x time** in $\mu\mathrm{m}^2 \cdot \mathrm{ns}$, lower is better; ties, par, the record and under par work as on sky130.
 Par is the routed score of the task's par design (`leaderboard/par.json`); while that design is not routed, the routed
 course has no par for the task.
 

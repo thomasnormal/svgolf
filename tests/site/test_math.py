@@ -51,7 +51,9 @@ FORMULAS = {
     "svgolf/site/content/tasks/mul.md": 3,
     "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 10,
     "leaderboard/writeups/TEMPLATE.html": 2,
-    # 2026-11-30, the writeups and task pages of fdivp, sorter, arbiter, aes_sbox and _example
+    # 2026-11-30, the writeups and task pages of fdivp, sorter, arbiter, aes_sbox and _example, and the rules page's
+    # score formulas (README.md's Rules and Scoring sections)
+    "svgolf/README.md": 14,
     "svgolf/site/content/tasks/_example.md": 1,
     "svgolf/site/content/tasks/aes_sbox.md": 3,
     "svgolf/site/content/tasks/arbiter.md": 4,
