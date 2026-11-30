@@ -12,6 +12,10 @@
 <li>The estimate <code>(ma * r) &gt;&gt; (F - 2)</code> is at most 2 below the true quotient, so a remainder modulo <code>2^(P+2)</code>, compared with <code>mb</code> and twice <code>mb</code>, corrects it exactly; the sticky bit is clear when that remainder is 0, <code>mb</code> or twice <code>mb</code>.</li>
 </ol>
 
+<figure data-figure="fdivp-datapath-newton" data-alt="The Newton divider at binary16, top to bottom: par&#x27;s unpack, normalizers, exponent, denormalizer, rounding and output around a core of a linear reciprocal estimate, two Newton steps of two products each, and the corrected quotient estimate.">
+<figcaption>Where the core sits: everything but the accented block is <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par's</a> datapath. At binary16 the core is the reciprocal estimate, two Newton steps and the correction.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>On sky130 it is about 33,824 µm² at 40.5 ns, 1,369,115 µm²·ns, about 3.8 x par. The 5679 cells are dominated by the multiplier arrays (2410 <code>nand2</code>, 1238 <code>xor2</code>, 1159 <code>and2</code>). It is shallower in gates than par (unit depth 252 against 292) but not faster: the multipliers of each Newton step are about as deep as the restoring chain they replace. Its run on the routed ASAP7 course is pending: its netlist changed when every record was measured again on the rating build (2026-11-24).</p>

@@ -1,5 +1,5 @@
 {
- "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again.",
+ "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again. `figures` (optional): the figures under the task's statement, each {`name`, `alt`, `caption`}: a figure the site draws from a design of this task on the board (site/figs, as in a writeup), its text alternative, and its caption (Markdown inline); the caption's last line, the size drawn and the design file, is generated (site/build.py `task_figures_html`).",
  "title": "IEEE 754 division, every format",
  "subtitle": "One divider for every exponent width and precision, rounded to nearest even.",
  "references": {
@@ -8,5 +8,12 @@
  "baselines": {},
  "new_design_reviewed": {
   "opening": "e45e2e987faf"
- }
+ },
+ "figures": [
+  {
+   "name": "fdivp-datapath",
+   "alt": "Par's divider at binary16 as a datapath: unpack, two normalizers of 10 one-bit stages, 13 restoring division steps, quotient normalization, the 17-bit exponent beside them, a denormalizing shifter, rounding by an increment, and the output by cases.",
+   "caption": "Par's design, `fdivp.sv`, part by part at binary16: the stage counts follow from `P` (`P - 1` normalizer stages per operand, `P + 2` restoring steps). The quotient core (accent) is the part the SRT and Newton records replace."
+  }
+ ]
 }

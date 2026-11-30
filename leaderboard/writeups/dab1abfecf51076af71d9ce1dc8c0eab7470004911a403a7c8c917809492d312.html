@@ -10,6 +10,10 @@
 
 <p>The design is parametric in N.</p>
 
+<figure data-figure="arbiter-nogrant" data-alt="The no-grant-register arbiter at N = 4 over eight edges: the requests, the mask before each edge and the grant after it; after the idle edge 3 the grant on edge 4 goes to client 0 where par&#x27;s goes to client 2.">
+<figcaption>The one difference, simulated on this design and on <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html">par's</a>: the entry with no request clears the mask, so the next grant starts again from client 0.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>As the record measured it, on sky130 (flow A0'): 412.8960 µm² × 1 cycle × 1,648 ps = 680.45 µm²·ns, 0.313 × par. In the ASAP7 view (the cells only): 6.50268 µm² × 1 cycle × 282 ps = 1.8338 µm²·ns, 0.325 × par.</p>

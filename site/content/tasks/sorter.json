@@ -1,5 +1,5 @@
 {
- "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_lead` (optional, Markdown): the opening of How to submit's last part, \"Proving a new design\", a fact of the route that the README's opening gives first (the page shows none of the README's opening: site/build.py `new_design_parts`); `new_design_checks` (optional, Markdown): replaces the README card's text on what its two commands do (shown under them, the first two of How to submit), where that text restates the task's facts (it must name the same options). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again.",
+ "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `new_design_lead` (optional, Markdown): the opening of How to submit's last part, \"Proving a new design\", a fact of the route that the README's opening gives first (the page shows none of the README's opening: site/build.py `new_design_parts`); `new_design_checks` (optional, Markdown): replaces the README card's text on what its two commands do (shown under them, the first two of How to submit), where that text restates the task's facts (it must name the same options). `new_design_reviewed`: the fingerprints (site/build.py `reviewed_hash`) of the README card's parts the page replaces with its own text, its opening and, with `new_design_checks`, its text on the commands, as last checked against the page; a README edit there warns (fatal under --strict) until the page is checked again. `figures` (optional): the figures under the task's statement, each {`name`, `alt`, `caption`}: a figure the site draws from a design of this task on the board (site/figs, as in a writeup), its text alternative, and its caption (Markdown inline); the caption's last line, the size drawn and the design file, is generated (site/build.py `task_figures_html`).",
  "title": "Streaming sorter, clocked",
  "subtitle": "N unsigned W-bit values in, one per cycle; the same values out in ascending order, one per cycle.",
  "banlist_note": "No task-specific ban: comparisons are the task, and nothing else builds a sorter for free. The score prices the schedule (cells, comparators, cycles). Run-time `/ % **` are banned here as in every task: a zero divisor or a negative exponent makes an unknown value from known operands.",
@@ -12,5 +12,12 @@
  "new_design_reviewed": {
   "opening": "8e469fb9bf61",
   "checks": "ceefe08a92ed"
- }
+ },
+ "figures": [
+  {
+   "name": "sorter-handshake",
+   "alt": "One transaction at N = 4, W = 4 with par's design: start at entry 0, the values 5, 2, 9, 2 on entries 1 to 4, and out_valid with 2, 2, 5, 9 after the edges of cycles 5 to 8.",
+   "caption": "One transaction of the handshake, simulated on par's design: `start` at cycle 0, the `N` values on the next `N` entries, then the sorted values while `out_valid` = 1. The last one shows 2N cycles after the start, par's latency, one cycle above the bound 2N - 1."
+  }
+ ]
 }

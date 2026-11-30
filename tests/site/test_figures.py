@@ -13,7 +13,10 @@ tests compare every model with the design itself:
     (matmul: random matrices at the scoring point), and every value the figure shows, edge by edge, must be the
     simulation's;
   * fdivp: Yosys `eval` of the SRT design's own threshold and comparison nets for every divisor column and estimate,
-    and the arithmetic cells of both cores' elaborated netlists.
+    and the arithmetic cells of both cores' elaborated netlists; the datapaths (2026-11-30): each part's stage count
+    and width counted in the netlists of par's, D2's and the Newton design;
+  * aes_sbox (2026-11-30): the layers of both Boyar-Peralta netlists, every gate placed by the ANDs in its fan-in and
+    fan-out cones, and the signals between the layers counted; the tutorial: which input bits each output bit reads.
 Those tests skip without yosys, iverilog and vvp (as test_schematics.py does without its tools); the rest needs no
 tool: the figure block, determinism, the registry against the records, and a property of each model.
 """
@@ -43,7 +46,7 @@ import html                                        # noqa: E402
 import md                                          # noqa: E402
 import safehtml                                    # noqa: E402
 import writeup                                     # noqa: E402
-from figs import adders, clmul, clocked, divider, matmul, multipliers   # noqa: E402
+from figs import adders, clmul, clocked, divider, example, matmul, multipliers, sbox   # noqa: E402
 
 
 def records():
@@ -408,6 +411,40 @@ class ModelTest(unittest.TestCase):
             self.assertEqual(ts, sorted(ts, reverse=True))
             self.assertEqual(len(set(ts)), 4)
         self.assertEqual(divider.cores(11), {"restoring": (13, 12), "srt": (7, 8, 17)})
+
+    def test_the_datapaths_and_the_layers(self):
+        # binary16: P - 1 = 10 normalizer stages, P + 2 = 13 restoring steps or NI = 2 Newton steps, P + 1 = 12
+        # denormalizer stages in D2; the Newton count by its rule, the least NI >= 1 with 2^(NI + 2) >= P + 2
+        self.assertEqual(divider.datapath("par", 5, 11), {"norm": 10, "core": ("restoring", 13), "qq": 13, "qm": 12,
+                                                           "ew": 17, "den": ("shift", 1)})
+        self.assertEqual(divider.datapath("d2", 5, 11)["den"], ("chain", 12))
+        for p in range(2, 130):
+            ni = divider.datapath("newton", 5, p)["core"][1]
+            self.assertEqual(ni, next(k for k in range(1, 99) if 2 ** (k + 2) >= p + 2), p)
+        # the S-box layers add up to the circuits' published gate counts (the designs' headers)
+        for name, (total, ands, xors, xnors) in (("bp113", (113, 32, 77, 4)), ("bp_d16", (125, 34, 87, 4))):
+            m = sbox.LAYERS[name]
+            ls = [m[k] for k in ("top", "mid", "and", "bot")]
+            self.assertEqual(sum(sbox.gates(x) for x in ls), total)
+            self.assertEqual([sum(x.get(k, 0) for x in ls) for k in ("and", "xor", "xnor")], [ands, xors, xnors])
+            self.assertEqual(m["and"]["and"], 2 * m["mid_and"])              # each middle signal read twice
+            self.assertEqual(m["top_and"] + len(m["x_direct"]), m["and"]["and"])
+
+    def test_the_new_clocked_models(self):
+        rows = clocked.onecmp_run(clocked.SORTER_N, clocked.SORTER_INPUTS, clocked.ONECMP_EDGES)
+        self.assertEqual([s["od"] for s in rows if s["ov"]], sorted(clocked.SORTER_INPUTS))
+        for s in rows:                          # a cell with a token holds a known value, in ascending order upward
+            held = [v for v, t in zip(s["cells"], s["tok"]) if t]
+            self.assertNotIn(None, held)
+            self.assertEqual(held, sorted(held))
+        for s in clocked.nogrant_run(clocked.ARB_N, clocked.ARB_NG_REQS):
+            self.assertEqual(s["gnt"] & ~s["req"], 0)
+            self.assertLessEqual(bin(s["gnt"]).count("1"), 1)
+            self.assertEqual(bool(s["gnt"]), bool(s["req"]))
+        ins, outs = clocked.handshake_run(clocked.SORTER_N, clocked.SORTER_INPUTS)
+        self.assertEqual([c for c in sorted(ins) if ins[c][2]], list(range(1, clocked.SORTER_N + 1)))
+        self.assertEqual(example.band(3), [(0, [("a", 0), ("b", 0)]), (1, [("a", 1), ("b", 1)]),
+                                           (2, [("a", 2), ("b", 2)])])
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -919,6 +956,205 @@ class IcarusTest(unittest.TestCase):
                 self.assertEqual(int(top), dot(into_c[t]), t)
         c = int(lines[done])
         self.assertEqual([(c >> (k * acc)) & mask for k in range(n * n)], [dot(m) for m in range(n * n)])
+
+    # the task pages' timing diagrams and the two ember-stoat worked runs (2026-11-30): one reset entry (rst = 1, the
+    # other inputs 0) from power-up, then the figure's entries; the state after each edge printed
+
+    def one_reset_tb(self, module, params, decls, entries, show):
+        """A testbench: `decls` the signals, one reset entry, then `entries` (a list of assignments, one string per
+        entry), `show` the $display after each edge (the reset's first)."""
+        stim = "".join(f"    {e}\n    @(posedge clk); #1;\n    {show}\n    @(negedge clk);\n" for e in entries)
+        return (f"module tb; logic clk = 0; {decls}\n  {module} #({params}) dut(.*);\n  always #5 clk = ~clk;\n"
+                f"  initial begin\n    @(posedge clk); #1;\n    {show}\n    @(negedge clk); rst = 0;\n"
+                + stim + "    $finish;\n  end\nendmodule\n")
+
+    def test_the_sorter_handshake(self):
+        n, w = clocked.SORTER_N, clocked.SORTER_W
+        ins, outs = clocked.handshake_run(n, clocked.SORTER_INPUTS)
+        entries = [f"start = {ins[c][1]}; in_valid = {ins[c][2]}; in_data = {ins[c][3] or 0};"
+                   for c in range(0, clocked.HS_LAST)]
+        tb = self.one_reset_tb("sorter", f".N({n}), .W({w})",
+                               f"logic rst = 1, start = 0, in_valid = 0; logic [{w - 1}:0] in_data = 0;\n"
+                               f"  logic out_valid; logic [{w - 1}:0] out_data;", entries,
+                               '$display("%b %b", out_valid, out_data);')
+        lines = simulate(design_path(clocked.SORTER_INS), tb, self.tmp.name).split("\n")
+        self.assertEqual(ins[clocked.HS_FIRST][:3], (1, 0, 0))
+        for c, line in zip(range(clocked.HS_FIRST, clocked.HS_LAST), lines):
+            ov, od = line.split()
+            want_ov, want_od = outs[c]
+            self.assertEqual(ov, str(want_ov), c)
+            if want_ov:
+                self.assertEqual(int(od, 2), want_od, c)
+        last = max(c for c, (v, _) in outs.items() if v)
+        self.assertEqual(last, 2 * n)                     # par's latency, from the edge that samples start
+        self.assertEqual([v for c, (ov, v) in sorted(outs.items()) if ov], sorted(clocked.SORTER_INPUTS))
+
+    def test_the_arbiter_timing(self):
+        n = clocked.ARB_N
+        req, gnt = clocked.arbiter_timing_rows(n, clocked.ARB_T_REQS)
+        tb = self.one_reset_tb("arbiter", f".N({n})", f"logic rst = 1; logic [{n - 1}:0] req = 0, gnt;",
+                               [f"req = {r};" for r in clocked.ARB_T_REQS], '$display("%b", gnt);')
+        lines = simulate(design_path(clocked.RR_MASK), tb, self.tmp.name).split("\n")
+        for c, line in zip(range(-1, len(clocked.ARB_T_REQS)), lines):
+            self.assertEqual(int(line, 2), gnt[c], c)
+
+    def test_the_onecmp_table(self):
+        n, w = clocked.SORTER_N, clocked.SORTER_W
+        rows = clocked.onecmp_run(n, clocked.SORTER_INPUTS, clocked.ONECMP_EDGES)
+        ins = list(clocked.SORTER_INPUTS)
+        entries = [f"in_valid = {1 if e < len(ins) else 0}; in_data = {ins[e] if e < len(ins) else 0};"
+                   for e in range(clocked.ONECMP_EDGES)]
+        tb = self.one_reset_tb("sorter", f".N({n}), .W({w})",
+                               f"logic rst = 1, start = 0, in_valid = 0; logic [{w - 1}:0] in_data = 0;\n"
+                               f"  logic out_valid; logic [{w - 1}:0] out_data;", entries,
+                               '$display("%b %b %b %b", dut.data, dut.tok, out_valid, out_data);')
+        lines = simulate(design_path(clocked.SORTER_ONECMP), tb, self.tmp.name).split("\n")
+        self.assertEqual(len(rows), clocked.ONECMP_EDGES + 1)
+        for e, (s, line) in enumerate(zip(rows, lines)):
+            data, tok, ov, od = line.split()
+            cells = [data[len(data) - (k + 1) * w: len(data) - k * w] for k in range(n)]
+            self.assertEqual([None if set(c) - {"0", "1"} else int(c, 2) for c in cells], s["cells"], e)
+            self.assertEqual([int(tok[n - 1 - k]) for k in range(n)], s["tok"], e)
+            self.assertEqual(int(ov), s["ov"], e)
+            if s["ov"]:
+                self.assertEqual(int(od, 2), s["od"], e)
+        outs = [(e, s["od"]) for e, s in enumerate(rows) if s["ov"]]
+        self.assertEqual([v for _, v in outs], sorted(ins))
+        self.assertEqual([e for e, _ in outs], list(range(n, 2 * n)))          # latency 2N - 1 after start (entry 0)
+
+    def test_the_nogrant_table(self):
+        n = clocked.ARB_N
+        rows = clocked.nogrant_run(n, clocked.ARB_NG_REQS)
+        entries = [f"req = {r};" for r in clocked.ARB_NG_REQS]
+        tb = self.one_reset_tb("arbiter", f".N({n})", f"logic rst = 1; logic [{n - 1}:0] req = 0, gnt;", entries,
+                               '$display("%b %b %b", gnt, dut.mask, dut.valid);')
+        lines = simulate(design_path(clocked.ARB_NOGRANT), tb, self.tmp.name).split("\n")
+        self.assertEqual(lines[0], "0" * n + " " + "0" * n + " 0")
+        for s, line in zip(rows, lines[1:]):
+            g, mask, valid = line.split()
+            self.assertEqual((int(g, 2), int(mask, 2), int(valid)), (s["gnt"], s["mask_after"], s["valid_after"]))
+        tb = self.one_reset_tb("arbiter", f".N({n})", f"logic rst = 1; logic [{n - 1}:0] req = 0, gnt;", entries,
+                               '$display("%b", gnt);')
+        par = simulate(design_path(clocked.RR_MASK), tb, self.tmp.name).split("\n")
+        self.assertEqual([int(x, 2) for x in par[1:len(rows) + 1]], [s["par"] for s in rows])
+        self.assertTrue(any(s["par"] != s["gnt"] for s in rows))           # the figure shows a difference
+
+
+@unittest.skipIf(missing("yosys"), missing("yosys"))
+class YosysTest2(unittest.TestCase):
+    """The figures of 2026-11-30 against the netlists Yosys elaborates: the divider datapaths, the S-box layers, the
+    tutorial's gates."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def elab(self, sha, top, **params):
+        return Netlist(design_path(sha), top, params, self.tmp.name)
+
+    def test_the_datapaths(self):
+        w, p = 5, 11
+        for variant, sha in (("par", divider.RESTORING), ("d2", divider.D2), ("newton", divider.NEWTON)):
+            with self.subTest(variant=variant):
+                m = divider.datapath(variant, w, p)
+                nl = self.elab(sha, "fdiv", W=w, P=p)
+
+                def driving(type_, name):
+                    """The cells of `type_` whose output bits are bits of the named signal `name`."""
+                    bits = set(nl.names[name])
+                    return [c for c in nl.cells if c["type"] == type_ and set(c["connections"]["Y"]) & bits]
+                self.assertEqual(len(driving("$mux", "na_r")), m["norm"])
+                self.assertEqual(len(driving("$mux", "nb_r")), m["norm"])
+                kind, steps = m["core"]
+                if kind == "restoring":
+                    self.assertEqual(len(driving("$sub", "dd")), steps)
+                else:
+                    self.assertEqual(len(driving("$mul", "dr")), steps)
+                    self.assertEqual(len(driving("$mul", "ru")), steps)
+                self.assertEqual(len(nl.names["qq"]), m["qq"])
+                self.assertEqual(len(nl.names["qm"]), m["qm"])
+                self.assertEqual(len(nl.names["eoff" if variant == "d2" else "E"]), m["ew"])
+                dk, dn = m["den"]
+                if dk == "chain":
+                    self.assertEqual(len(driving("$lt", "act")), dn)
+                    self.assertEqual(driving("$shr", "qs"), [])
+                else:
+                    self.assertEqual(len(driving("$shr", "qs")), 1)
+                    self.assertNotIn("act", nl.names)
+
+    def test_the_sbox_layers(self):
+        for name, sha in (("bp113", sbox.BP113), ("bp_d16", sbox.BP_D16)):
+            with self.subTest(circuit=name):
+                nl = self.elab(sha, "aes_sbox")
+                xs = {nl.net("x", i): f"x[{i}]" for i in range(8)}
+                gates = {}                       # net -> (kind, the gate nets and input bits it reads)
+                for gname, bits in nl.names.items():
+                    if gname.startswith("$") or gname == "x":
+                        continue
+                    for b in bits:
+                        if not isinstance(b, int) or b not in nl.driver:
+                            continue
+                        cells, seen, todo, consts = set(), set(), [b], False
+                        while todo:              # the cells of this one assign, up to the named nets it reads
+                            x = todo.pop()
+                            c, _ = nl.driver[x]
+                            cells.add(c["type"])
+                            for y in nl.inputs(x):
+                                if not isinstance(y, int):
+                                    consts = consts or y == "1"
+                                elif y not in nl.named and y not in seen and y in nl.driver:
+                                    seen.add(y)
+                                    todo.append(y)
+                        kind = "and" if "$and" in cells else ("xnor" if consts or "$xnor" in cells or "$not" in cells
+                                                              else "xor")
+                        gates[b] = (kind, nl.reads(b))
+                m = sbox.LAYERS[name]
+                users = {}
+                for g, (_, reads) in gates.items():
+                    for r in reads:
+                        users.setdefault(r, set()).add(g)
+                memo_up, memo_down = {}, {}
+
+                def and_up(g):
+                    if g not in memo_up:
+                        memo_up[g] = g in gates and (gates[g][0] == "and" or any(and_up(r) for r in gates[g][1]))
+                    return memo_up[g]
+
+                def and_down(g):
+                    if g not in memo_down:
+                        memo_down[g] = any(gates[u][0] == "and" or and_down(u) for u in users.get(g, ()))
+                    return memo_down[g]
+                layer = {}
+                for g, (kind, _) in gates.items():
+                    layer[g] = ("top" if not and_up(g) else "and" if kind == "and" and not and_down(g) else
+                                "bot" if kind != "and" and not and_down(g) else "mid")
+                for lay in ("top", "mid", "and", "bot"):
+                    counts = {}
+                    for g, L in layer.items():
+                        if L == lay:
+                            counts[gates[g][0]] = counts.get(gates[g][0], 0) + 1
+                    self.assertEqual(counts, m[lay], lay)
+                self.assertEqual(sum(sbox.gates(m[k]) for k in ("top", "mid", "and", "bot")), len(gates))
+
+                def crossing(src, dst):
+                    return {r for g, L in layer.items() if L == dst for r in gates[g][1] if layer.get(r) == src}
+                self.assertEqual(len(crossing("top", "mid")), m["top_mid"])
+                self.assertEqual(len(crossing("top", "and")), m["top_and"])
+                self.assertEqual(len(crossing("mid", "and")), m["mid_and"])
+                self.assertEqual(crossing("and", "bot"), {g for g, L in layer.items() if L == "and"})
+                direct = {xs[r] for g, L in layer.items() if L != "top" for r in gates[g][1] if r in xs}
+                self.assertEqual(sorted(direct), sorted(m["x_direct"]))
+                for g, L in layer.items():       # each AND of the last layer: one middle signal, one first-layer one
+                    if L == "and":
+                        kinds = sorted("x" if r in xs else layer[r] for r in gates[g][1])
+                        self.assertIn(kinds, (["mid", "top"], ["mid", "x"]), g)
+                self.assertTrue(all(layer[nl.net("y", i)] == "bot" for i in range(8)))
+
+    def test_the_tutorial_gates(self):
+        n = example.DRAWN
+        nl = self.elab(example.BAND, "band", N=n)
+        for i, reads in example.band(n):
+            self.assertEqual(nl.reads(nl.net("y", i)), nets(nl, reads), i)
 
 
 if __name__ == "__main__":

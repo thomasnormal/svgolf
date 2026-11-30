@@ -15,6 +15,10 @@
 <li>round by adding the increment to the packed <code>{exponent, fraction}</code> word, so the carry moves a subnormal up to the least normal, and the largest finite value to infinity, for free.</li>
 </ol>
 
+<figure data-figure="fdivp-datapath" data-alt="Par&#x27;s divider at binary16, top to bottom: unpack and classify, two normalizers of 10 one-bit stages, 13 restoring division steps, quotient normalization beside the 17-bit exponent, the denormalizing shifter, rounding by an increment, and the output by cases.">
+<figcaption>The six steps above as a datapath: ten normalizer stages per operand and thirteen restoring steps in series (accent), the exponent beside them.</figcaption>
+</figure>
+
 <p>A detail from the header: <code>adj</code> must be its own one-bit signal, because inline in the wider sum its complement would be taken after the extension.</p>
 
 <h2>Why it scores as it does</h2>

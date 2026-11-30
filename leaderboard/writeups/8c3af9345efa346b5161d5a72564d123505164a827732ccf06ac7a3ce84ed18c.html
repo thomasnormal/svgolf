@@ -8,6 +8,10 @@
 
 <p>Against the 113-gate circuit by the same authors, this one spends 12 more gates to cut the published depth from 27 to 16 levels. On this course that trade pays.</p>
 
+<figure data-figure="aes-sbox-bp16-layers" data-alt="The depth-16 circuit by layers: 27 XOR over the input bits, a middle of 16 AND and 29 XOR, 18 AND, then 31 XOR and 4 XNOR into the outputs.">
+<figcaption>The four stages, counted from the netlist: the first layer's 27 XORs, the middle, the layer of 18 ANDs (its other operands come from the first layer or the input, accent) and the 35 gates into the outputs.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>On sky130 it measures about 952 µm² at 3.67 ns, 3494.4 µm²·ns, about 0.44 x par (the 256-entry table). After synthesis it is 131 cells, mostly <code>xnor2</code> (56), <code>and2</code> (20) and <code>nand2</code> (19), with a critical path of 18 cells to <code>y[1]</code>. The 113-gate circuit is about 7% smaller (892 µm²) but takes 4.30 ns, so the smaller, deeper circuit loses on the product. On the routed ASAP7 course it is 14.2 µm² at 642 ps, 9.15 µm²·ns.</p>

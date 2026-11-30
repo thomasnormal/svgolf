@@ -1,5 +1,5 @@
 {
- "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `walk_through` (the tutorial): the reference pair the walk-through copies, a proof of par's design (site/build.py `walk_reference`).",
+ "_comment": "Public texts of the task page and the scorecard (site/build.py). `title` and `subtitle` replace task.json's title; `references` (each proof of par's design, leaderboard/par.json) and `baselines` (each baseline with a banned operator) describe each design in one sentence (the internal notes of task.json and tests/expected.json are never shown). `walk_through` (the tutorial): the reference pair the walk-through copies, a proof of par's design (site/build.py `walk_reference`). `figures` (optional): the figures under the task's statement, each {`name`, `alt`, `caption`}: a figure the site draws from a design of this task on the board (site/figs, as in a writeup), its text alternative, and its caption (Markdown inline); the caption's last line, the size drawn and the design file, is generated (site/build.py `task_figures_html`).",
  "title": "Bitwise AND",
  "subtitle": "A toy task that runs the whole pipeline: y = a & b on N bits.",
  "references": {
@@ -7,5 +7,12 @@
   "band_tactics": "The same design, byte for byte, proved with the `sv_comb` tactics (`sv_structure`, `sv_interface`, `sv_equations`) in a quarter of the code lines: the proof the walk-through starts from."
  },
  "walk_through": "band_tactics",
- "baselines": {}
+ "baselines": {},
+ "figures": [
+  {
+   "name": "example-band",
+   "alt": "Par's design at N = 4: four two-input AND gates side by side, y[i] from a[i] and b[i].",
+   "caption": "What the task asks for, as par builds it: one AND gate per bit. No gate reads another gate's output, so the area is `N` gates and every path is one gate deep."
+  }
+ ]
 }

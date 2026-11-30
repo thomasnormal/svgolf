@@ -6,6 +6,10 @@
 
 <p>There is no trick to find. The function is bitwise, so each output bit is one gate of its own two input bits and no bit depends on another. The task exists to exercise the whole pipeline (statement, proof, checker, banlist, scoring) on a design whose optimum is obvious, and the task README states that this design is optimal.</p>
 
+<figure data-figure="example-band" data-alt="The design at N = 4: four two-input AND gates side by side, y[i] from a[i] and b[i].">
+<figcaption>The whole circuit: one gate per bit, no wire between the bits, so the critical path is one gate at every width.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>At the scoring point <code>N = 16</code> the netlist is 16 <code>and2_1</code> cells: 100.1 µm² of sky130 area, and a critical path one cell deep, 280 ps to <code>y[0]</code>. Area times time is 28.03 µm²·ns, which is par. In the extra columns it is 21.3 NAND2 gate equivalents at depth 1. On the routed ASAP7 course it measures 1.40 µm² and 25 ps.</p>

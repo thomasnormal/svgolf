@@ -14,6 +14,10 @@
 
 <p>The result is about 90 plain assigns and five generate families (<code>norm</code>, <code>div</code>, <code>den</code>, <code>efg</code>, <code>nanz</code>).</p>
 
+<figure data-figure="fdivp-datapath-d2" data-alt="D2&#x27;s divider at binary16, top to bottom: unpack and classify, two normalizers of 10 one-bit stages, 13 restoring division steps, quotient normalization beside the 17-bit offset exponent, a denormalizer of 12 one-bit stages, rounding by an increment, and a priority multiplexer over four words.">
+<figcaption>D2's datapath: <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par's</a> parts, but the denormalizer is a chain of twelve one-bit stages (blue squares) where par has one shifter, and the output a priority multiplexer.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>On sky130 it is about 10,360 µm² at 39.4 ns, 408,047 µm²·ns, about 1.12 x <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>. The 1616 cells (par: 1520) include 426 <code>nand2</code> and 197 <code>mux2</code>. The serial restoring chain sets the delay in both designs (unit depth 302 here, 292 for par, and a critical path of 297 cells to <code>q[13]</code>), so the different spelling costs about 7% in area and 5% in delay. Its run on the routed ASAP7 course is pending: its netlist changed when every record was measured again on the rating build (2026-11-24).</p>
