@@ -8,6 +8,12 @@
 
 <p>With the block's inside shorter, the partition moves: $H = \lfloor N/4 \rfloor$, $Q = \lfloor (N - H)/9 \rfloor$ and $R = (N - H) \bmod 9$, against $\lfloor N/5 \rfloor$, 8-bit blocks and $(N - H) \bmod 8$ in <a href="eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812.html">eb29d6416518</a>. At $N = 16$ the head grows from 3 bits to 4 and the tail shrinks from 5 to 3. The unit depth falls from 22 to 18.</p>
 
+<p>Figure 1 draws it at $N = 16$: the tap is the blue multiplexer in the block's bottom row.</p>
+
+<figure data-figure="add-hybrid-tap" data-alt="The three-part adder at N = 16: a 4-bit carry-select head, one 9-bit carry-lookahead block tapped at its bit 5 and a 3-bit ripple tail.">
+<figcaption>The parts of <a href="eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812.html">eb29d6416518</a>'s figure with a 4-bit head, a 9-bit block and a 3-bit tail; the tap makes the carry into the block's bit 5 (bit 9) from its two chains after five bits and the block carry, and the inner ripple restarts there.</figcaption>
+</figure>
+
 <h2>What it was built on</h2>
 
 <p>The player's own record <a href="eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812.html">eb29d6416518</a>: the head, the block generate and propagate, the block carry <code>cb[j+1] = bg[j][9] | (bp[j][9] &amp; cb[j])</code> and the tail are its own, with the widths changed; the tap at bit 5, the multiplexer form of the prefix generate and the new partition are what is new. Of the design's 73 lines, 40 are in runs of three or more lines of that record's design. The head is, as in that record, the carry-select idea of <a href="9a19e39e9f2313abfa41b315673099bfad7eb62ec3ac6d5ecb6a7e7080898aed.html">select-six</a> (record 9a19e39e9f23), used once, at the bottom.</p>

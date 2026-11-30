@@ -8,6 +8,12 @@
 
 <p>The count is <code>localparam integer H = (N + 1) / 2</code>. The <code>sv_comb</code> tactics read it as one more constant of $N$ and inline it as <code>(N + 1) / 2</code>, which <code>omega</code> handles. <code>b</code> is zero-extended to $2H + 1$ bits, so the last leaf of an odd $N$ gets a zero row. Each compressor is two rows of full adders in the textbook form: three-input XOR sums and AND/OR majority carries.</p>
 
+<p>Figure 1 draws the heap at the scoring size.</p>
+
+<figure data-figure="mul-heap-42" data-alt="The heap of 4:2 compressors at N = 16: eight leaves of two partial-product rows each, seven 4:2 nodes in three levels, then the ripple final adder.">
+<figcaption>Each 4:2 node turns its children's two pairs of rows into one pair, so three levels bring the sixteen rows of the eight leaves down to two, which the ripple adder adds.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>At <code>N = 16</code> there are 8 leaves and 7 compressors in three levels. On sky130 it is about 8,563 µm² in 1,450 cells at 5,992 ps: about 51,311 µm²·ns, 0.57 × par. That is only a little better than the one-row-per-leaf heap (8,603 µm², 6,129 ps): that design's pairing nodes were already free after synthesis, so the localparam buys a simpler design and proof more than area. The critical path is 56 cells to <code>p[30]</code>, unit depth 62. On ASAP7: about 128.0 µm² at 1,224 ps, 156.6 µm²·ns. The same dataflow with re-chosen gate forms is a separate, faster record.</p>

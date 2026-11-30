@@ -293,6 +293,45 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(len(adders.sklansky(8)[1]), 13)
         self.assertEqual(adders.carry_select(16), ([(0, 0, 5), (1, 6, 11)], (12, 15)))
 
+    def test_the_parts_of_the_three_part_adders(self):
+        """The partitions the figures draw: the head, the blocks and the tail cover the bits once, every sum bit has
+        one assign, and the drawn parts are the model's; the mul record's final adder covers the 2N columns."""
+        self.assertEqual(adders.hybrid(16, 5, 8)[:3], (3, 1, 5))
+        self.assertEqual(adders.hybrid(16, 4, 9, 5)[:3], (4, 1, 3))
+        for n in range(1, 41):
+            for args in ((5, 8, None), (4, 9, 5)):
+                h, q, r, rd = adders.hybrid(n, *args)
+                self.assertEqual(h + args[1] * q + r, n)
+                self.assertEqual(sorted(i for sig, i in rd if sig == "s"), list(range(n)))
+                parts = adders.hybrid_parts(n, *args)
+                self.assertEqual([i for p in parts for i in range(p["lo"], p["hi"] + 1)], list(range(n)))
+        self.assertEqual(multipliers.final_hybrid(16)[:3], (15, 2, 5))
+        for n in range(1, 41):
+            lo, q, t, rd = multipliers.final_hybrid(n)
+            self.assertEqual(lo + 6 * q + t, 2 * n)
+            self.assertEqual(sorted(i for sig, i in rd if sig == "p"), list(range(2 * n)))
+
+    def test_the_one_row_heap_and_the_tape(self):
+        for n in (2, 3, 7, 8, 16):
+            leaves, inner, pairing = multipliers.heap_rows(n)
+            self.assertEqual(sorted(leaves.values()), list(range(n)))
+            self.assertEqual(sorted(c for pair in inner.values() for c in pair), list(range(1, 2 * n - 1)))
+            for k in pairing:                              # a pairing node's children are both leaves
+                self.assertTrue(set(inner[k]) <= set(leaves))
+            for k in set(inner) - pairing:                 # a compressor has an internal child
+                self.assertTrue(inner[k][0] in inner)
+        self.assertEqual(sorted(multipliers.heap_rows(16)[2]), list(range(7, 15)))
+        for n in range(2, 21):
+            adders_ = multipliers.tape(n)
+            ins = sorted(r for i, _ in adders_.values() for r in i)
+            outs = sorted(r for _, o in adders_.values() for r in o)
+            self.assertEqual(ins, list(range(3 * n - 3)))            # every row but the last two read once
+            self.assertEqual(outs, list(range(n + 1, 3 * n - 1)))    # and written once, after the leaves
+            for g, (i, o) in adders_.items():
+                self.assertTrue(max(i) < min(o))                     # an adder reads only rows written before
+        self.assertEqual(multipliers.tape_levels(8)[2], [9, 6, 4, 3, 2])
+        self.assertEqual(multipliers.tape_levels(16)[2][-1], 2)
+
     def test_the_heap_takes_every_row_once_and_is_a_binary_tree(self):
         for n in (2, 3, 7, 8, 16):
             h, leaves, inner = multipliers.heap(n)
@@ -593,8 +632,13 @@ class YosysTest(unittest.TestCase):
         self.assertEqual(nl.net("cout"), nl.net("c", n))
 
     def test_the_heap(self):
+        for sha in figs.get("mul-heap-42").designs:        # the record's design and mul_tree_h.sv: one dataflow
+            with self.subTest(design=os.path.basename(design_path(sha))[:12]):
+                self.check_heap(sha)
+
+    def check_heap(self, sha):
         n = 16
-        nl = self.elab(multipliers.HEAP_42, "mul_n", N=n)
+        nl = self.elab(sha, "mul_n", N=n)
         h, leaves, inner = multipliers.heap(n)
         w = 2 * n
         S = lambda k, c: ("S", k * w + c)           # noqa: E731
@@ -615,6 +659,68 @@ class YosysTest(unittest.TestCase):
                     self.assertEqual(nl.reads(nl.net(*arr(k, c))), nets(nl, want), (k, c, r))
         for c in range(w):
             self.assertEqual(nl.reads(nl.net("p", c)), nets(nl, [S(0, c), C(0, c), ("R", c)]))
+
+    def check_reads(self, nl, rd, width):
+        """Every signal bit of a model `rd` (figs.adders.hybrid's form) reads exactly the named bits the model says,
+        or is the same net as the one a pass-through names; `width`: the row width of each 2-D signal."""
+        def at(sig, i):
+            return (sig, i[0] * width[sig] + i[1]) if isinstance(i, tuple) else (sig, i)
+        for (sig, i), srcs in sorted(rd.items(), key=repr):
+            with self.subTest(signal=sig, index=i):
+                me = nl.net(*at(sig, i))
+                if srcs and srcs[0][0] == "=":
+                    self.assertEqual(me, nl.net(*at(*srcs[0][1])))
+                else:
+                    self.assertEqual(nl.reads(me), nets(nl, [at(*x) for x in srcs]))
+
+    def test_the_three_part_adders(self):
+        for sha, (head_div, k, tap) in ((adders.HYBRID_8, (5, 8, None)), (adders.HYBRID_9_TAP, (4, 9, 5))):
+            with self.subTest(design=os.path.basename(design_path(sha))[:12]):
+                nl = self.elab(sha, "add_n", N=16)
+                self.check_reads(nl, adders.hybrid(16, head_div, k, tap)[3], {"bg": k + 1, "bp": k + 1, "cm": k})
+
+    def test_the_final_hybrid_adder(self):
+        n = 16
+        nl = self.elab(multipliers.FINAL_HYBRID, "mul_n", N=n)
+        self.check_reads(nl, multipliers.final_hybrid(n)[3], {"S": 2 * n, "C": 2 * n, "bg": 7, "cm": 6})
+
+    def test_the_one_row_heap(self):
+        n, w = 16, 32
+        nl = self.elab(multipliers.HEAP_ROWS, "mul_n", N=n)
+        leaves, inner, pairing = multipliers.heap_rows(n)
+        th = nl.names["th"]
+        S = lambda k, c: ("S", k * w + c)           # noqa: E731
+        C = lambda k, c: ("C", k * w + c)           # noqa: E731
+        for k, (a, b) in inner.items():             # the constant select: 1 for a pairing node, 0 for a compressor
+            self.assertEqual(th[2 * k + 1], "1" if k in pairing else "0", k)
+            for c in range(w):
+                self.assertEqual(nl.reads(nl.net("X", k * w + c)), nets(nl, [S(a, c), C(a, c), S(b, c)]), (k, c))
+        for node, j in leaves.items():              # leaf N-1+j: row j, a << j gated by b[j]; its carry row zero
+            for c in range(w):
+                want = [("b", j)] + ([("a", c - j)] if 0 <= c - j < n else [])
+                self.assertEqual(nl.reads(nl.net(*S(node, c))), nets(nl, want), (node, c))
+                self.assertFalse(isinstance(nl.net(*C(node, c)), int))
+        for c in range(w):
+            self.assertEqual(nl.reads(nl.net("p", c)), nets(nl, [S(0, c), C(0, c), ("R", c)]))
+
+    def test_the_wallace_tape(self):
+        n = 8
+        w = 2 * n
+        nl = self.elab(multipliers.TAPE, "mul_n", N=n)
+        T = lambda r, c: ("T", r * w + c)           # noqa: E731
+        for g, (ins, (rs, rc)) in multipliers.tape(n).items():
+            for c in range(w):
+                self.assertEqual(nl.reads(nl.net(*T(rs, c))), nets(nl, [T(r, c) for r in ins]), (g, c))
+                if c + 1 < w:
+                    self.assertEqual(nl.reads(nl.net(*T(rc, c + 1))), nets(nl, [T(r, c) for r in ins]), (g, c))
+            self.assertFalse(isinstance(nl.net(*T(rc, 0)), int))
+        for j in range(n):
+            for c in range(w):
+                want = [("b", j)] + ([("a", c - j)] if 0 <= c - j < n else [])
+                self.assertEqual(nl.reads(nl.net(*T(j, c))), nets(nl, want), (j, c))
+        self.assertFalse(any(isinstance(nl.net(*T(n, c)), int) for c in range(w)))
+        for c in range(w):
+            self.assertEqual(nl.reads(nl.net("p", c)), nets(nl, [T(3 * n - 3, c), T(3 * n - 2, c), ("K", c)]))
 
     def test_the_dadda_stages(self):
         n = 8

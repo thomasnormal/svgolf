@@ -8,6 +8,12 @@
 
 <p>The trade: the lookahead block costs cells, but it takes the eight middle bits off the carry chain. The unit depth falls from 33 (<a href="9a19e39e9f2313abfa41b315673099bfad7eb62ec3ac6d5ecb6a7e7080898aed.html">select-six</a> and the best record) to 22.</p>
 
+<p>Figure 1 draws the three parts at $N = 16$.</p>
+
+<figure data-figure="add-hybrid" data-alt="The three-part adder at N = 16: a 3-bit carry-select head, one 8-bit carry-lookahead block and a 5-bit ripple tail, the block carries on one line.">
+<figcaption>The head's two chains do not wait for the carry in, which then passes one multiplexer; the lookahead block passes the carry over its eight bits in one skip cell; the tail ripples to <code>cout</code>.</figcaption>
+</figure>
+
 <h2>What it was built on</h2>
 
 <p>The carry-select idea of <a href="9a19e39e9f2313abfa41b315673099bfad7eb62ec3ac6d5ecb6a7e7080898aed.html">select-six</a> (record 9a19e39e9f23, six-bit carry-select blocks whose block carries ripple through one multiplexer each), here for one head block; the lookahead middle, the tail and the partition are new. The two files share only the module header, the per-bit generate and propagate lines and the tail loop's header, so no diff is shown.</p>

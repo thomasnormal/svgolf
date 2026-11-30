@@ -1,5 +1,6 @@
 """The add task's figures: the carry network of each adder on the board, drawn in one language (a prefix graph:
-bit positions across, levels down, a dot per combining node), and the carry-select adder's blocks.
+bit positions across, levels down, a dot per combining node), the carry-select adder's blocks, the three-part adders'
+carry chain cut into parts.
 
 Every model below restates its design's generate conditions and index formulas (quoted beside it); the drawing is
 made from the model only, and tests/site/test_figures.py compares the model with the netlist Yosys elaborates
@@ -209,6 +210,225 @@ def _cs(n):
     return make
 
 
+# ---- the three-part adders (solution.sv of records eb29d6416518 and eb45cd8183a4): a carry-select head, carry-
+# lookahead blocks, a ripple tail; and the drawing of a carry chain cut into such parts (also the mul record
+# 9dbe4c4918e1's final adder, figs/multipliers.py)
+
+def hybrid(n, head_div, k, tap=None):
+    """solution.sv of both records: `H = N / head_div` (5 in eb29d6416518, 4 in eb45cd8183a4), `Q = (N - H) / K`
+    and `R = (N - H) % K`, the block size K (8, then 9). The head, bits 0 .. H-1: the chains `c0[t+1] = g[t] | (p[t]
+    & c0[t])` from `c0[0] = 0` and `c1` the same from 1, `ch[t] = cin ? c1[t] : c0[t]`, `s[t] = p[t] ^ ch[t]`, and
+    `cb[0] = cin ? c1[H] : c0[H]`. Block j < Q, its bits from `b = H + K*j`: the generate chain `bg[j][t+1]` from
+    `g[b+t]`, `p[b+t]` and `bg[j][t]` (eb29d6416518 `g | (p & bg)`, eb45cd8183a4 `p ? bg : g`), the propagate chain
+    `bp[j][t+1] = bp[j][t] & p[b+t]`, the block carry `cb[j+1] = bg[j][K] | (bp[j][K] & cb[j])`, `cm[j][0] = cb[j]`
+    and `cm[j][t+1] = g[b+t] | (p[b+t] & cm[j][t])` for t < K-1, but for the tap (eb45cd8183a4: 5) `cm[j][tap] =
+    bp[j][tap] ? cb[j] : bg[j][tap]`; `s[b+t] = p[b+t] ^ cm[j][t]`. The tail, from `b = H + K*Q`: `ct[0] = cb[Q]`,
+    `ct[t+1] = g[b+t] | (p[b+t] & ct[t])`, `s[b+t] = p[b+t] ^ ct[t]`, `cout = ct[R]`.
+    Returns (H, Q, R, reads): reads[(signal, index)] the (signal, index) its assign reads, a 2-D index as (j, t);
+    a pass-through assign reads one ("=", (signal, index)); a constant is never named."""
+    h = n // head_div
+    q, r = (n - h) // k, (n - h) % k
+    rd = {}
+    for t in range(h):
+        for c in ("c0", "c1"):
+            rd[(c, t + 1)] = [("g", t), ("p", t)] + ([(c, t)] if t else [])
+        rd[("ch", t)] = [("cin", 0), ("c1", t), ("c0", t)] if t else [("cin", 0)]
+        rd[("s", t)] = [("p", t), ("ch", t)]
+    rd[("cb", 0)] = [("cin", 0), ("c1", h), ("c0", h)] if h else [("cin", 0)]
+    for j in range(q):
+        b = h + k * j
+        for t in range(k):
+            rd[("bg", (j, t + 1))] = [("g", b + t), ("p", b + t)] + ([("bg", (j, t))] if t else [])
+            rd[("bp", (j, t + 1))] = [("p", b + t)] + ([("bp", (j, t))] if t else [])
+            rd[("s", b + t)] = [("p", b + t), ("cm", (j, t))]
+        rd[("cb", j + 1)] = [("bg", (j, k)), ("bp", (j, k)), ("cb", j)]
+        rd[("cm", (j, 0))] = [("=", ("cb", j))]
+        for t in range(k - 1):
+            rd[("cm", (j, t + 1))] = ([("bp", (j, tap)), ("cb", j), ("bg", (j, tap))] if t + 1 == tap else
+                                      [("g", b + t), ("p", b + t), ("cm", (j, t))])
+    b = h + k * q
+    rd[("ct", 0)] = [("=", ("cb", q))]
+    for t in range(r):
+        rd[("ct", t + 1)] = [("g", b + t), ("p", b + t), ("ct", t)]
+        rd[("s", b + t)] = [("p", b + t), ("ct", t)]
+    rd[("cout", 0)] = [("=", ("ct", r))]
+    return h, q, r, rd
+
+
+def hybrid_parts(n, head_div, k, tap=None):
+    """The drawing's parts of `hybrid`: the head (carry select), the Q blocks (lookahead), the tail (ripple)."""
+    h, q, r, _ = hybrid(n, head_div, k, tap)
+    parts = [{"kind": "select", "lo": 0, "hi": h - 1}] if h else []
+    parts += [{"kind": "block", "lo": h + k * j, "hi": h + k * j + k - 1, "j": j, "tap": tap, "prop": "chain",
+               "skip": "and-or"} for j in range(q)]
+    if r:
+        parts.append({"kind": "ripple", "lo": h + k * q, "hi": n - 1, "late": True})
+    return parts
+
+
+def segments_figure(n, parts, *, cin, cout, out, notes):
+    """A carry chain cut into parts, the low bits on the right (as an adder is drawn), one column per bit. In each
+    part's box: row A, the carry chain from 1 of a carry-select part, a lookahead block's generate chain; row B, the
+    chain from 0, the block's propagate chain (or the AND of its bits, one gate); row C, the carry into each bit: the
+    select part's multiplexers, picked by the carry in, a block's inner ripple from its block carry (a tap
+    multiplexer where it has one: it reads both chains after `tap` bits), a ripple part's cells. Under the boxes the
+    line of the block carries (the accent), through one multiplexer or skip cell a part, to the tail. `cin`: the
+    carry into bit 0, a port name or "0"; `cout`: the carry out's name, or None (dropped); `out`: the sum's name."""
+    cw, cs = (30, 13) if n <= 16 else (17, 11)
+    gap, pad, left, right = 30, 12, 44, 34         # pad: room inside a part's box on the right, for what enters it
+    w = left + n * cw + (gap + pad) * len(parts) - gap + right
+    y_a, y_b, y_c, y_d = 60, 84, 110, 140
+    top, bot = 38, 124
+    h_px = y_d + 58 + 16 * len(notes)
+    d = Drawing(w, h_px)
+    x, xr = {}, w - right
+    for k, part in enumerate(parts):
+        if k:
+            xr -= gap
+        part["x1"] = xr
+        xr -= pad
+        for i in range(part["lo"], part["hi"] + 1):
+            x[i] = xr - cw / 2
+            xr -= cw
+        part["x0"] = xr
+    gx = lambda part: part["x0"] - gap / 2                     # noqa: E731  (the gap left of a part: its carry out)
+
+    def chain(lo, hi, y, cls="b", acls="e", start=None, xe=None):
+        """Cells of bits lo..hi on row y, the carry entering from the right (at xe, else its part's right edge, a
+        constant `start` written there); returns the x of its left end."""
+        if xe is None:
+            xe = x[lo] + cw / 2 + pad - 2
+            if start is not None:
+                d.text(xe, y + 4, start, "t-mono", "end")
+                xe -= 9
+        for i in range(lo, hi + 1):
+            d.arrow(xe, y, x[i] + cs / 2, y, acls, head=4)
+            d.rect(x[i] - cs / 2, y - cs / 2, cs, cs, cls)
+            xe = x[i] - cs / 2
+        return xe
+
+    def down(xa, xb, sx):
+        """Row A's and row B's left ends (xa, xb) down to the cell on the carry line at sx."""
+        d.path([("M", xa, y_a), ("H", sx - 4), ("V", y_d - 9)], "w")
+        d.path([("M", xb, y_b), ("H", sx + 4), ("V", y_d - 9)], "w")
+
+    d.text(4, y_d + 4, "carry", "t-note")
+    line = []                                             # the block-carry line's stops, right to left
+    src = None
+    if cin != "0":
+        d.text(w - right + 4, y_d + 4, cin, "t-mono")
+        src = w - right
+    for part in parts:
+        lo, hi, kind = part["lo"], part["hi"], part["kind"]
+        x0, x1 = part["x0"], part["x1"]
+        d.rect(x0 + 2, top, x1 - x0 - 4, bot - top, "b-soft")
+        cx = (x0 + x1) / 2
+        d.text(cx, 14, {"select": "select", "block": "lookahead", "ripple": "ripple"}[kind], "t-head", "middle")
+        d.text(cx, 30, f"bits {lo}–{hi}" if hi > lo else f"bit {lo}", "t-note", "middle")
+        d.text(cx, y_d + 40, f"{out}{lo}–{out}{hi}" if hi > lo else f"{out}{lo}", "t-note", "middle")
+        if kind == "select":
+            ea = chain(lo, hi, y_a, start="1")
+            eb = chain(lo, hi, y_b, start="0")
+            for i in range(lo, hi + 1):                   # the carry into bit i from both chains, to its mux
+                xt = x[i] + cs / 2 + 3
+                d.line(xt, y_a, xt, y_c - cs / 2, "w-faint")
+                d.circle(xt, y_a, 1.8, "n")
+                d.circle(xt, y_b, 1.8, "n")
+                d.rect(x[i] - cs / 2, y_c - cs / 2, cs, cs, "b-blue")
+            xs = x1 - 5                                       # the selects: the carry in, under the muxes
+            d.path([("M", xs, y_d), ("V", y_c + cs / 2 + 4), ("H", x[hi] - cs / 2)], "e")
+            down(ea, eb, gx(part))
+            line.append(("mux", gx(part)))
+        elif kind == "block":
+            ea = chain(lo, hi, y_a, start="0")
+            if part["prop"] == "chain":
+                eb = chain(lo, hi, y_b, start="1")
+            else:                                          # the AND of the block's propagates, one gate
+                d.rect(x[hi] - cs / 2, y_b - cs / 2, x[lo] - x[hi] + cs, cs, "b")
+                d.text(cx, y_b + 4, f"AND of {hi - lo + 1}", "t-note", "middle")
+                eb = x[hi] - cs / 2
+            tap = part.get("tap")
+            xe = x1 - 5
+            d.line(xe, y_d, xe, y_c, "e-hot")                 # the block carry in, up to the inner ripple
+            for t in range(hi - lo):                           # the cell of column lo+t makes the carry into lo+t+1
+                i = lo + t
+                if tap is not None and t + 1 == tap:           # the tap: the chains after `tap` bits, and the block
+                    d.line(xe, y_c, x[i] + cs / 2 + 2, y_c, "e")   # carry; the ripple's carry into bit i ends here
+                    d.circle(x[i] + cs / 2 + 2, y_c, 2.2, "n")
+                    xt = x[i] - cs / 2 - 3
+                    d.circle(xt, y_a, 1.8, "n")
+                    d.circle(xt, y_b, 1.8, "n")
+                    d.path([("M", xt, y_a), ("V", y_c - cs / 2 - 5), ("H", x[i]), ("V", y_c - cs / 2)], "w")
+                    d.line(x[i], y_c + cs / 2, x[i], y_d, "e")
+                    d.rect(x[i] - cs / 2, y_c - cs / 2, cs, cs, "b-blue")
+                else:
+                    d.arrow(xe, y_c, x[i] + cs / 2, y_c, "e", head=4)
+                    d.rect(x[i] - cs / 2, y_c - cs / 2, cs, cs, "b")
+                xe = x[i] - cs / 2
+            d.line(xe, y_c, x[hi] + cs / 2 + 2, y_c, "e")
+            d.circle(x[hi] + cs / 2 + 2, y_c, 2.2, "n")        # the carry into the block's top bit
+            down(ea, eb, gx(part))
+            line.append(("skip", gx(part)))
+        elif part.get("late"):                             # the tail: from the block-carry line
+            xe = x1 - 5
+            d.line(xe, y_d, xe, y_c, "e-hot")
+            ce = chain(lo, hi, y_c, "b-hot", "e-hot", xe=xe)
+            if cout:
+                d.arrow(ce, y_c, ce - 12, y_c, "e-hot", head=5)
+                d.text(ce - 14, y_c + 4, cout, "t-mono", "end")
+            line.append(("end", xe))
+        else:                                              # a low ripple part: its carry out starts the line
+            ce = chain(lo, hi, y_c, start=cin)
+            d.path([("M", ce, y_c), ("H", gx(part)), ("V", y_d)], "e-hot")
+            line.append(("start", gx(part)))
+    # the block-carry line: from its source through each part's multiplexer or skip cell; each names the carry it
+    # makes, cb[j]
+    k = 0
+    for what, px in line:
+        if what == "start":
+            d.text(px, y_d + 22, "cb[0]", "t-mono", "middle")
+            src, k = px, 1
+            continue
+        stop = px + 10 if what in ("mux", "skip") else px
+        if src is not None:
+            d.line(src, y_d, stop, y_d, "e-hot")
+        if what in ("mux", "skip"):
+            d.rect(px - 10, y_d - 9, 20, 18, "b-hot")
+            name = 0 if what == "mux" else k
+            d.text(px, y_d + 22, f"cb[{name}]", "t-mono", "middle")
+            k = name + 1
+            src = px - 10
+    for i, s in enumerate(notes):
+        d.text(4, h_px - 8 - 16 * (len(notes) - 1 - i), s, "t-note")
+    return d
+
+
+def hybrid_figure(n, head_div, k, tap=None):
+    h, q, r, _ = hybrid(n, head_div, k, tap)
+    parts = hybrid_parts(n, head_div, k, tap)
+    tap_note = ("; the tap multiplexer (blue) restarts the block's inner ripple at its bit "
+                f"{tap} from the two chains" if tap else "")
+    d = segments_figure(n, parts, cin="cin", cout="cout", out="s", notes=[
+        "Rows: the head's chains from carry 1 and from 0, a block's generate and propagate chains; the carry into",
+        "each bit. Box: a gate cell; blue: a multiplexer. Accent: the block carries cb[j], then the tail."])
+    desc = (f"The adder at N = {n}, the low bits on the right: a carry-select head of H = {h} bits, {q} carry-lookahead "
+            f"block{'s' if q != 1 else ''} of {k} bits and a ripple tail of R = {r} bits. In the head two chains of "
+            "carry cells start from carry 0 and carry 1, and a multiplexer per bit picks the carry into it by the "
+            "carry in; a multiplexer on the block-carry line picks the head's carry out the same way. Each block "
+            f"computes its generate and propagate chains over its {k} bits without waiting for a carry; one skip "
+            "cell, generate OR (propagate AND block carry), passes the carry over the whole block, while the "
+            f"block's inner ripple makes the carry into each of its bits from the block carry{tap_note}. The tail "
+            "ripples from the last block carry to the carry out.")
+    return d, desc
+
+
+def _hybrid(n, head_div, k, tap=None):
+    def make():
+        d, desc = hybrid_figure(n, head_div, k, tap)
+        return d, desc, 440
+    return make
+
+
 # ---- the registrations: each names the design file it is drawn from (files.sv.sha256 of the record)
 
 DRAWN = 8
@@ -219,6 +439,8 @@ RIPPLE_PROC = "e7a066631b417e4a58179a26e8c1596b823a9e3ab7ffb1f416307b7a1789346e"
 RIPPLE_PROC_M = "dfd98e1517ef5a0dd364dfcf108bf474615061c851ecca801ffc5f753a098ddb"   # add_proc_m.sv, 19562fe5
 RIPPLE_MUX = "824073f06b1ce4600e10ec7cbe8606ad3defda46d2d59a56ea153b37643f9d54"      # add_mux.sv, e30d319a
 CARRY_SELECT = "52e1d40feb1823cf5a143674deb33d6d77ea611f898ee83b81fa3725abbebee9"    # solution.sv, 9e0b4286
+HYBRID_8 = "1a5ca6ffc05a5ea633be4c0ed77694502107f349bb9ad78a8010fc4d44a3ffd8"        # solution.sv, eb29d641
+HYBRID_9_TAP = "6db2f9f1f23fc8af0a41d1823986bce9e78548a3b4605dbaf293a29064940a7f"    # solution.sv, eb45cd81
 
 PG = "generate g | (p & g_low) and propagate p & p_low"
 CARRY_CELL = "the carry cell of bit l, which makes the carry out of bit l from the carry into it and the bit's two operands"
@@ -230,3 +452,6 @@ register("add-ripple", task="add", designs=[RIPPLE_BYHAND, RIPPLE_PROC, RIPPLE_P
          drawn_at=f"N = {DRAWN}", scored_at=SCORED, make=_prefix(ripple, DRAWN, "ripple-carry", cell=CARRY_CELL))
 register("add-carry-select", task="add", designs=[CARRY_SELECT], drawn_at=SCORED, scored_at=SCORED,
          make=_cs(16))
+register("add-hybrid", task="add", designs=[HYBRID_8], drawn_at=SCORED, scored_at=SCORED, make=_hybrid(16, 5, 8))
+register("add-hybrid-tap", task="add", designs=[HYBRID_9_TAP], drawn_at=SCORED, scored_at=SCORED,
+         make=_hybrid(16, 4, 9, 5))

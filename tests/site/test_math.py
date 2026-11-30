@@ -49,7 +49,7 @@ FORMULAS = {
     "svgolf/site/content/tasks/fdivp.md": 1,
     "svgolf/site/content/tasks/matmul.md": 5,
     "svgolf/site/content/tasks/mul.md": 3,
-    "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 13,
+    "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 14,
     "leaderboard/writeups/TEMPLATE.html": 2,
     # 2026-11-30, the writeups and task pages of fdivp, sorter, arbiter, aes_sbox and _example, and the rules page's
     # score formulas (README.md's Rules and Scoring sections)
@@ -82,7 +82,7 @@ FORMULAS = {
     "leaderboard/writeups/2eceecded8d96ed8556d0e6c9184ebc14a4cea445d1db7a54e2006e987190645.html": 15,
     "leaderboard/writeups/59decb754e903016bc778acbecae3c5f8fc9bc64c24b4eb3bde64030970d6f8d.html": 12,
     "leaderboard/writeups/841b91a33872f0b5d20365a9af4dfa3e6f2e3471577afc45b10d19d25746bf22.html": 32,
-    "leaderboard/writeups/855fdbeec80dee5a23c4873e008fedd421a8b31a484f3c0d4de21f546f253a30.html": 28,
+    "leaderboard/writeups/855fdbeec80dee5a23c4873e008fedd421a8b31a484f3c0d4de21f546f253a30.html": 29,
     "leaderboard/writeups/8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html": 16,
     "leaderboard/writeups/87cdbb67ca281accf0c38fde89eaa4712ba9c54e01be76cb6f4d022eb5605706.html": 22,
     "leaderboard/writeups/8dc195468698c506c7e191dc865f1b1dee165c1970a0197031ff382d9a301bb8.html": 2,
@@ -93,8 +93,8 @@ FORMULAS = {
     "leaderboard/writeups/b3eb2e73efbd802902309579458233ecdb51c59175982ac43370bd34713ec268.html": 11,
     "leaderboard/writeups/bafe3dba02872e983010173f531e8f32e0782e431347897304e9d18cff0ec3d3.html": 12,
     "leaderboard/writeups/c28965fd22189c599741a0899510eca59502d1168e55cd5c86abce32de76cec6.html": 24,
-    "leaderboard/writeups/eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812.html": 8,
-    "leaderboard/writeups/eb45cd8183a47ef2a0ce7f30832f070bb23cbf4d5dd2971e1daa4c8d159c7053.html": 13,
+    "leaderboard/writeups/eb29d6416518b0a74cc12e667e0cb8c213271bdb0a9e67036549064ae2173812.html": 9,
+    "leaderboard/writeups/eb45cd8183a47ef2a0ce7f30832f070bb23cbf4d5dd2971e1daa4c8d159c7053.html": 14,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and

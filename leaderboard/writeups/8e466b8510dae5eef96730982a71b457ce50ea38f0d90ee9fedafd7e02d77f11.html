@@ -6,6 +6,12 @@
 
 <p>The heap numbering replaces a stage counter. Every index is affine in $N$ and the genvars, with no localparam, no division and no conditional generate, so the <code>sv_comb</code> tactics read the design as written. A leaf is one shifted row, <code>ae[c + 2N - 1 - j] &amp; b[j]</code>, a gather read of a zero-padded copy <code>ae</code> of <code>a</code>, with a zero carry row. A node whose children are both leaves only pairs them into a carry-save pair; every other node is a 4:2 compressor, two stacked rows of full adders. Which is which is selected per node by constant vectors <code>th</code> and <code>nth</code> read at index $2k + 1$, a constant select that synthesis removes. All sums are taken modulo $2^{2N}$, so the dropped top carries need no argument.</p>
 
+<p>Figure 1 draws the heap at <code>N = 16</code>.</p>
+
+<figure data-figure="mul-heap-rows" data-alt="The one-row-leaf heap at N = 16: sixteen leaves of one partial-product row each, eight pairing nodes, seven 4:2 compressors in three levels, then the ripple final adder.">
+<figcaption>The sixteen rows are the leaves; the eight nodes above them only pair two rows into a carry-save pair (blue), and the seven 4:2 compressors, in three levels, bring the pairs down to the root's two rows.</figcaption>
+</figure>
+
 <h2>Why it scores as it does</h2>
 
 <p>At <code>N = 16</code> the seven compressors form three levels. On sky130 the design is about 8,603 µm² in 1,456 cells at 6,129 ps, about 52,729 µm²·ns, 0.58 × par. The critical path is 58 cells to <code>p[30]</code> (unit depth 63), and the ripple adder at the root sets most of that depth. Constant-zero inputs, from the triangle of shifted rows and the leaves' zero carry rows, let synthesis shrink many full adders to half adders or wires. On ASAP7: about 128.6 µm² at 1,257 ps, 161.6 µm²·ns.</p>

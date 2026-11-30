@@ -14,6 +14,12 @@
 
 <p>At $N = 16$: 15 ripple bits, two 6-bit blocks (bits 15 to 26) and a 5-bit tail. The carry chain that set <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s delay is cut where the tree's outputs arrive last.</p>
 
+<p>Figure 1 draws the final adder at $N = 16$; the tree is drawn in <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">late-carry</a>'s writeup.</p>
+
+<figure data-figure="mul-final-hybrid" data-alt="The hybrid final adder at N = 16: 15 ripple columns, two 6-column lookahead blocks and a 5-column ripple tail, the block carries passing one multiplexer per block.">
+<figcaption>The 32 columns of the root's two rows: the low 15 ripple from carry 0; each 6-column block passes the carry on with one multiplexer (the accent) while its inner ripple feeds its sums; the top 5 ripple again.</figcaption>
+</figure>
+
 <h2>What it was built on</h2>
 
 <p>Record <a href="10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html">10dcb2412c66</a> (late-carry): the leaves and the 4:2 nodes are its lines; the final adder is new. The diff of the two design files (the header comments differ too):</p>
