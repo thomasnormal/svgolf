@@ -4,7 +4,7 @@
 
 <h2>What it was built on</h2>
 
-<p>The design is the reference design <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html"><code>rr_mask</code></a> (par's, record <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html">d354b82fb1ab</a>) with one line changed: in the pick, the two ANDs have their operands swapped, (~mreq + 1'b1) &amp; mreq for mreq &amp; (~mreq + 1'b1) and likewise for req; every other byte, its comments included, is par's. The design is parametric in N. The design is the player's file, byte for byte.</p>
+<p>The design is the reference design <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html"><code>rr_mask</code></a> (par's, record <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html">d354b82fb1ab</a>) with one line changed: in the pick, the two ANDs have their operands swapped, <code>(~mreq + 1'b1) &amp; mreq</code> for <code>mreq &amp; (~mreq + 1'b1)</code> and likewise for <code>req</code>; every other byte, its comments included, is par's. The design is parametric in $N$. The design is the player's file, byte for byte. <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html">Par's page</a> has a worked run of the policy, edge by edge, in its Figure 1.</p>
 
 <h2>Why it scores as it does</h2>
 

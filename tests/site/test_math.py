@@ -51,6 +51,21 @@ FORMULAS = {
     "svgolf/site/content/tasks/mul.md": 3,
     "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 10,
     "leaderboard/writeups/TEMPLATE.html": 2,
+    # 2026-11-30, the writeups of fdivp, sorter, arbiter, aes_sbox and _example
+    "leaderboard/writeups/0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html": 4,
+    "leaderboard/writeups/11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html": 1,
+    "leaderboard/writeups/1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html": 5,
+    "leaderboard/writeups/3828e5cfd493b1940bb6a4eb621bb4ea9603cc7149dedc151e1c44f172256e90.html": 8,
+    "leaderboard/writeups/767c523bfebf00c44632506d6b2bb9c298b3b6a46fc4dfa2b69bfb3b78271efb.html": 1,
+    "leaderboard/writeups/89c9638eca4c8adcf62cd7a59c2daaf2b28afc4b4199e9c2bbb48548e29dff6a.html": 1,
+    "leaderboard/writeups/999504da3683685b925d32c9b48d076ec1d70c6abe67ac47ca8b98e4eb747e0f.html": 1,
+    "leaderboard/writeups/9a7a66c483fe8c8f0b9c9188606f5af37ffd73f2b3ecc1ab82d31ef962083e59.html": 1,
+    "leaderboard/writeups/a96bea0f6b28d6a5f9761b842a1a177abe47b40364c84749ff33553deac63ab2.html": 11,
+    "leaderboard/writeups/dab1abfecf51076af71d9ce1dc8c0eab7470004911a403a7c8c917809492d312.html": 4,
+    "leaderboard/writeups/dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html": 15,
+    "leaderboard/writeups/e23da644c53ee5364df817d833e204682d34b9b69928d4d4184daeebcf1543f6.html": 8,
+    "leaderboard/writeups/eaef556c295d7c214890217904914e0324c60cee4f7c4f4bd5ca1e652ac3db2a.html": 9,
+    "leaderboard/writeups/f4c841c77f04f5fb637426ef479a8f1acc60aacd702356e51dcab9cbabe27932.html": 2,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and

@@ -1,14 +1,14 @@
 <h1>Restoring divider in about 90 plain assigns</h1>
 
-<p>This record is the restoring IEEE 754 divider of par, written so that every construct sits inside the fragment the <code>sv_comb</code> tactics read (<code>fdivp_d2.sv</code>, the design called D2 in the task notes). It is proved for every format <code>W &gt;= 2</code>, <code>P &gt;= 2</code>, and scored at binary16.</p>
+<p>This record is the restoring IEEE 754 divider of par, written so that every construct sits inside the fragment the <code>sv_comb</code> tactics read (<code>fdivp_d2.sv</code>, the design called D2 in the task notes). It is proved for every format $W \ge 2$, $P \ge 2$, and scored at binary16.</p>
 
 <h2>The idea</h2>
 
-<p>D2 computes the same function by the same algorithm as par: <code>P - 1</code> one-bit normalizer stages per operand, <code>P + 2</code> restoring division steps, rounding to nearest even by an increment into the packed <code>{exponent, fraction}</code> word. What changes is the spelling. There is no <code>$clog2</code>, no <code>2**e</code>, no replication and no sized localparam; every count is affine in <code>P</code>. Three choices follow from that:</p>
+<p>D2 computes the same function by the same algorithm as par: $P - 1$ one-bit normalizer stages per operand, $P + 2$ restoring division steps, rounding to nearest even by an increment into the packed <code>{exponent, fraction}</code> word. What changes is the spelling. There is no <code>$clog2</code>, no <code>2**e</code>, no replication and no sized localparam; every count is affine in $P$. Three choices follow from that:</p>
 
 <ul>
-<li>the exponent is kept with an offset of <code>2^(W+P)</code> instead of in two's complement, and its threshold constants are built bit by bit as vectors;</li>
-<li>denormalization is a linear chain of <code>P + 1</code> one-bit right shifts that collects the sticky bit as it goes, instead of a run-time shifter;</li>
+<li>the exponent is kept with an offset of $2^{W+P}$ instead of in two's complement, and its threshold constants are built bit by bit as vectors;</li>
+<li>denormalization is a linear chain of $P + 1$ one-bit right shifts that collects the sticky bit as it goes, instead of a run-time shifter;</li>
 <li>the output is a priority multiplexer over four precomputed words (NaN, infinity, zero, finite).</li>
 </ul>
 
@@ -24,7 +24,7 @@
 
 <h2>The proof</h2>
 
-<p>The proof (4231 code lines) copies verbatim from <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s proof everything that does not depend on the netlist: the facts about the trusted IEEE 754 spec, the rounding certificate <code>certF_bridge</code>, the <code>Nat</code> model <code>OutN</code> of the datapath with <code>OutN_fdivBits</code>, and a few shared glue lemmas. The new part is this netlist's glue. Section <code>D2Glue</code> has one lemma per shape of printed equation, a model <code>denIter</code> of the denormalizer with its invariant, and <code>exp_off</code> (the offset exponent is the true one plus <code>2^(W+P)</code>); <code>chain2</code> takes the 90 equations to the value <code>OutN</code> of <code>q</code>. The submission is <code>sv_structure</code> with a hand-written <code>rippleRank</code>, then <code>sv_interface</code>, <code>sv_equations</code> and <code>chain2</code>.</p>
+<p>The proof (4231 code lines) copies verbatim from <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s proof everything that does not depend on the netlist: the facts about the trusted IEEE 754 spec, the rounding certificate <code>certF_bridge</code>, the <code>Nat</code> model <code>OutN</code> of the datapath with <code>OutN_fdivBits</code>, and a few shared glue lemmas. The new part is this netlist's glue. Section <code>D2Glue</code> has one lemma per shape of printed equation, a model <code>denIter</code> of the denormalizer with its invariant, and <code>exp_off</code> (the offset exponent is the true one plus $2^{W+P}$); <code>chain2</code> takes the 90 equations to the value <code>OutN</code> of <code>q</code>. The submission is <code>sv_structure</code> with a hand-written <code>rippleRank</code>, then <code>sv_interface</code>, <code>sv_equations</code> and <code>chain2</code>.</p>
 
 <h2>What did not work</h2>
 

@@ -1,17 +1,17 @@
 <h1>Radix-4 SRT divider with carry-save remainder</h1>
 
-<p>The top-ranked <code>fdivp</code> record replaces <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s <code>P + 2</code> restoring steps with an unrolled radix-4 SRT core adapted from the open-source CORE-V Wally processor (Apache-2.0 WITH SHL-2.1; the header lists the sources and each change with its reason). Its files are the task's third proved reference, entered under a handle like any player's. Everything outside the core is par's datapath.</p>
+<p>The top-ranked <code>fdivp</code> record replaces <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s $P + 2$ restoring steps with an unrolled radix-4 SRT core adapted from the open-source CORE-V Wally processor (Apache-2.0 WITH SHL-2.1; the header lists the sources and each change with its reason). Its files are the task's third proved reference, entered under a handle like any player's. Everything outside the core is par's datapath.</p>
 
 <h2>The idea</h2>
 
 <p>Restoring division resolves one quotient bit per step with a full subtraction. SRT resolves two bits per step with no carry chain inside a stage:</p>
 
 <ul>
-<li><code>N = (P + 2) / 2 + 1</code> stages, 7 at binary16, each choosing a digit from -2 to 2;</li>
+<li>$N = \lfloor (P + 2)/2 \rfloor + 1$ stages, 7 at binary16, each choosing a digit from $-2$ to $2$;</li>
 <li>the partial remainder stays in carry-save form, so each stage costs one carry-save row;</li>
 <li>the digit comes from comparing an estimate of the remainder's top bits with four constants picked by 3 divisor bits, written as <code>?:</code> trees;</li>
-<li>on-the-fly conversion appends each digit to the quotient <code>U</code> and to <code>U - 1</code>;</li>
-<li>one adder at the end sums the remainder, whose sign picks <code>U</code> or <code>U - 1</code> and whose zero test gives the sticky bit.</li>
+<li>on-the-fly conversion appends each digit to the quotient $U$ and to $U - 1$;</li>
+<li>one adder at the end sums the remainder, whose sign picks $U$ or $U - 1$ and whose zero test gives the sticky bit.</li>
 </ul>
 
 <p>Figure 1 plots the selection; Figure 2, under the numbers, sets the core beside <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s.</p>
@@ -32,6 +32,6 @@
 
 <h2>The proof</h2>
 
-<p>The proof (4951 code lines) copies <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s sections on the IEEE 754 spec, the rounding certificate and the shared glue verbatim. Its own section <code>SrCore</code> is the mathematics: <code>srt_tbl</code> checks the selection table cell by cell in one kernel <code>decide</code> (the constants form a thermometer code, and every cell's digit keeps the remainder in range); <code>srt_est</code>, <code>srt_qds</code>, <code>srt_csa</code> and <code>srt_otf</code> cover the estimate, containment, the carry-save row and the conversion; <code>srt_step</code> and <code>srt_core</code> carry the invariant <code>SrtInv</code> over the stages; and <code>srt_rest</code> shows the corrected quotient and sticky bit equal those of <code>P + 2</code> restoring steps. Two glue sections connect the 69 printed equations to that core and to par's model. Ten mutants of the core, among them single selection constants off by one to three, all fail the proof. It is the slowest of the task's three reference proofs to check; the record lists a build time of about 112 s.</p>
+<p>The proof (4951 code lines) copies <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s sections on the IEEE 754 spec, the rounding certificate and the shared glue verbatim. Its own section <code>SrCore</code> is the mathematics: <code>srt_tbl</code> checks the selection table cell by cell in one kernel <code>decide</code> (the constants form a thermometer code, and every cell's digit keeps the remainder in range); <code>srt_est</code>, <code>srt_qds</code>, <code>srt_csa</code> and <code>srt_otf</code> cover the estimate, containment, the carry-save row and the conversion; <code>srt_step</code> and <code>srt_core</code> carry the invariant <code>SrtInv</code> over the stages; and <code>srt_rest</code> shows the corrected quotient and sticky bit equal those of $P + 2$ restoring steps. Two glue sections connect the 69 printed equations to that core and to par's model. Ten mutants of the core, among them single selection constants off by one to three, all fail the proof. It is the slowest of the task's three reference proofs to check; the record lists a build time of about 112 s.</p>
 
 <p>Writeup by the maintainers, from the design and proof files.</p>

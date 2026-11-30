@@ -6,11 +6,11 @@
 
 <p>The netlist has four visible stages: 27 XORs that form linear combinations of the input bits, a middle section that mixes ANDs and XORs, a layer of 18 ANDs that multiplies middle results by signals of the first layer, and 35 XORs that fold everything into the eight outputs. The four XNORs, written <code>a ^ b ^ 1'b1</code>, sit on <code>y[0]</code>, <code>y[1]</code>, <code>y[5]</code> and <code>y[6]</code>: exactly the set bits of the affine constant <code>8'h63</code>.</p>
 
-<p>Against the 113-gate circuit by the same authors, this one spends 12 more gates to cut the published depth from 27 to 16 levels. On this course that trade pays.</p>
-
 <figure data-figure="aes-sbox-bp16-layers" data-alt="The depth-16 circuit by layers: 27 XOR over the input bits, a middle of 16 AND and 29 XOR, 18 AND, then 31 XOR and 4 XNOR into the outputs.">
 <figcaption>The four stages, counted from the netlist: the first layer's 27 XORs, the middle, the layer of 18 ANDs (its other operands come from the first layer or the input, accent) and the 35 gates into the outputs.</figcaption>
 </figure>
+
+<p>Against the <a href="8fae1842019546a894c866579dcb34e5083b50887290d337f5f5443ede6267e7.html">113-gate circuit</a> by the same authors, this one spends 12 more gates to cut the published depth from 27 to 16 levels. On this course that trade pays.</p>
 
 <h2>Why it scores as it does</h2>
 

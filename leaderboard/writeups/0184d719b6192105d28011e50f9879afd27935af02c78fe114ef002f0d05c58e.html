@@ -1,6 +1,6 @@
 <h1>Restoring divider, word-level generate form</h1>
 
-<p>This is par for <code>fdivp</code>, the simplest algorithm: IEEE 754 division with round to nearest even and full subnormals, generic in the exponent width <code>W</code> and precision <code>P</code>, in <code>fdivp.sv</code>. It is a word-level netlist of 34 sites (D3 in the task notes), proved for every format and scored at binary16.</p>
+<p>This is par for <code>fdivp</code>, the simplest algorithm: IEEE 754 division with round to nearest even and full subnormals, generic in the exponent width $W$ and precision $P$, in <code>fdivp.sv</code>. It is a word-level netlist of 34 sites (D3 in the task notes), proved for every format and scored at binary16.</p>
 
 <h2>The idea</h2>
 
@@ -8,8 +8,8 @@
 
 <ol>
 <li>classify the operands (NaN, infinity, zero) with reductions over the fields;</li>
-<li>normalize each significand in <code>P - 1</code> one-bit stages, a wide register counting the shifts down;</li>
-<li><code>P + 2</code> restoring division steps, one quotient bit each, the last remainder giving the sticky bit;</li>
+<li>normalize each significand in $P - 1$ one-bit stages, a wide register counting the shifts down;</li>
+<li>$P + 2$ restoring division steps, one quotient bit each, the last remainder giving the sticky bit;</li>
 <li>the exponent in two's complement, with normal and overflow flags read from its sign bit and two reductions;</li>
 <li>for a subnormal result, a run-time right shift with the sticky test <code>(qs &lt;&lt; dsh) != qm</code>;</li>
 <li>round by adding the increment to the packed <code>{exponent, fraction}</code> word, so the carry moves a subnormal up to the least normal, and the largest finite value to infinity, for free.</li>

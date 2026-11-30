@@ -1,15 +1,15 @@
 <h1>Newton-Raphson divider with exact correction</h1>
 
-<p>This record replaces the <code>P + 2</code> restoring steps of <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s divider with a Newton-Raphson core (<code>fdivp_newton.sv</code>, 46 sites). Its files are the task's second proved reference, entered under a handle like any player's, and built to show a second algorithm with a step count logarithmic in <code>P</code>, not to win.</p>
+<p>This record replaces the $P + 2$ restoring steps of <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s divider with a Newton-Raphson core (<code>fdivp_newton.sv</code>, 46 sites). Its files are the task's second proved reference, entered under a handle like any player's, and built to show a second algorithm with a step count logarithmic in $P$, not to win.</p>
 
 <h2>The idea</h2>
 
-<p>The core works in fixed point with <code>F = P + 4</code> fraction bits and must deliver exactly what <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s restoring steps deliver: the quotient <code>floor(ma * 2^(P+1) / mb)</code> and a sticky bit. Everything around it is par's.</p>
+<p>The core works in fixed point with $F = P + 4$ fraction bits and must deliver exactly what <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s restoring steps deliver: the quotient $\lfloor \mathit{ma} \cdot 2^{P+1} / \mathit{mb} \rfloor$ and a sticky bit. Everything around it is par's.</p>
 
 <ol>
-<li>The initial reciprocal <code>45/32 - 15/32 * d</code> has relative error at most 1/16 and needs no table and no multiplier (<code>15 * mb</code> is <code>16 * mb - mb</code>).</li>
-<li><code>NI = $clog2((P + 9) / 8) + 1</code> Newton steps <code>r &lt;- r * (2 - d * r)</code> follow, two truncated products each, with <code>2 - d * r</code> taken as a one's complement instead of a subtraction. Binary16 needs two steps.</li>
-<li>The estimate <code>(ma * r) &gt;&gt; (F - 2)</code> is at most 2 below the true quotient, so a remainder modulo <code>2^(P+2)</code>, compared with <code>mb</code> and twice <code>mb</code>, corrects it exactly; the sticky bit is clear when that remainder is 0, <code>mb</code> or twice <code>mb</code>.</li>
+<li>The initial reciprocal $\frac{45}{32} - \frac{15}{32} d$ has relative error at most $1/16$ and needs no table and no multiplier ($15 \cdot \mathit{mb}$ is $16 \cdot \mathit{mb} - \mathit{mb}$).</li>
+<li><code>NI = $clog2((P + 9) / 8) + 1</code> Newton steps $r \leftarrow r \cdot (2 - d \cdot r)$ follow, two truncated products each, with $2 - d \cdot r$ taken as a one's complement instead of a subtraction. Binary16 needs two steps.</li>
+<li>The estimate <code>(ma * r) &gt;&gt; (F - 2)</code> is at most 2 below the true quotient, so a remainder modulo $2^{P+2}$, compared with <code>mb</code> and twice <code>mb</code>, corrects it exactly; the sticky bit is clear when that remainder is 0, <code>mb</code> or twice <code>mb</code>.</li>
 </ol>
 
 <figure data-figure="fdivp-datapath-newton" data-alt="The Newton divider at binary16, top to bottom: par&#x27;s unpack, normalizers, exponent, denormalizer, rounding and output around a core of a linear reciprocal estimate, two Newton steps of two products each, and the corrected quotient estimate.">

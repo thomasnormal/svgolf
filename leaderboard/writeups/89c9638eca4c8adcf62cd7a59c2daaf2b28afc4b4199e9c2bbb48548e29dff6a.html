@@ -1,6 +1,6 @@
 <h1>One AND gate per bit, with localparams</h1>
 
-<p>The same circuit as <a href="11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html">par's design</a>, one AND gate per bit, written with local parameters. The module header declares <code>localparam int W = N</code> after the task's parameter and sizes all three ports with <code>W</code>. The body declares <code>localparam int MSB = W - 1</code>, which nothing reads. The assign itself is unchanged: <code>assign y = a &amp; b;</code>.</p>
+<p>The same circuit as <a href="11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html">par's design</a> (its page draws it), one AND gate per bit, written with local parameters. The module header declares <code>localparam int W = N</code> after the task's parameter and sizes all three ports with <code>W</code>. The body declares <code>localparam int MSB = W - 1</code>, which nothing reads. The assign itself is unchanged: <code>assign y = a &amp; b;</code>.</p>
 
 <h2>The idea</h2>
 
@@ -8,11 +8,11 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>Synthesis sees straight through the local<a href="11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html">par</a>ams. The netlist is the same 16 <code>and2_1</code> cells as par's: 100.1 µm² and 280 ps on sky130, with one cell on the critical path, for 28.03 µm²·ns. On the routed ASAP7 course it is 1.40 µm² and 25 ps. It ties par on both courses.</p>
+<p>Synthesis sees straight through the localparams. The netlist is the same 16 <code>and2_1</code> cells as <a href="11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html">par's</a>: 100.1 µm² and 280 ps on sky130, with one cell on the critical path, for 28.03 µm²·ns. On the routed ASAP7 course it is 1.40 µm² and 25 ps. It ties par on both courses.</p>
 
 <h2>The proof</h2>
 
-<p>The proof (161 code lines) is <a href="11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html">par</a>'s by-hand proof with one definition changed: <code>bandScope</code>, the parameter environment that the instantiation is computed in. It now binds <code>MSB</code> to <code>N - 1</code> and <code>W</code> to <code>N</code> after <code>N</code>, each as a 32-bit <code>int</code>. Everything downstream goes through unchanged, because <code>band_paramEnv</code> is still <code>rfl</code> and the declaration stage still evaluates every port width to <code>|N - 1| + 1</code>:</p>
+<p>The proof (161 code lines) is <a href="11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html">par</a>'s by-hand proof with one definition changed: <code>bandScope</code>, the parameter environment that the instantiation is computed in. It now binds <code>MSB</code> to <code>N - 1</code> and <code>W</code> to <code>N</code> after <code>N</code>, each as a 32-bit <code>int</code>. Everything downstream goes through unchanged, because <code>band_paramEnv</code> is still <code>rfl</code> and the declaration stage still evaluates every port width to $|N - 1| + 1$:</p>
 
 <ol>
 <li><code>band_instantiate2</code> and <code>band_sem_eq</code> give the design at symbolic <code>N</code>. The one-driver guard is decided on the closed process list.</li>

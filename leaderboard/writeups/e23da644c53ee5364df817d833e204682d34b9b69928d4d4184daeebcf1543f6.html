@@ -1,16 +1,16 @@
 <h1>Insertion cells with one comparator each</h1>
 
-<p>An insertion cell array, the concept of the reference design <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html"><code>sorter_ins</code></a> (par, record <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html">7b878f6d1ea4</a>) and of record <a href="999504da3683685b925d32c9b48d076ec1d70c6abe67ac47ca8b98e4eb747e0f.html">3b1ec4b16d7a</a>, rebuilt around one comparator per cell: g[k] = in_valid &amp;&amp; tok[k] &amp;&amp; (in_data &lt; data[k]), read by cell k (hold) and by cell k-1 (take the input). g is monotone over the sorted valid cells, so each cell's next value is a flat sum of three products: the value of the cell above when !g[k+1], the input when g[k+1] &amp;&amp; !g[k], its own value when g[k]; the top cell takes the input unless g[N-1].</p>
+<p>An insertion cell array, the concept of the reference design <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html"><code>sorter_ins</code></a> (par, record <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html">7b878f6d1ea4</a>) and of record <a href="999504da3683685b925d32c9b48d076ec1d70c6abe67ac47ca8b98e4eb747e0f.html">3b1ec4b16d7a</a>, rebuilt around one comparator per cell: <code>g[k] = in_valid &amp;&amp; tok[k] &amp;&amp; (in_data &lt; data[k])</code>, read by cell $k$ (hold) and by cell $k-1$ (take the input). <code>g</code> is monotone over the sorted valid cells, so each cell's next value is a flat sum of three products: the value of the cell above when <code>!g[k+1]</code>, the input when <code>g[k+1] &amp;&amp; !g[k]</code>, its own value when <code>g[k]</code>; the top cell takes the input unless <code>g[N-1]</code>.</p>
 
 <h2>The idea</h2>
 
-<p>The token line marks the valid cells, so the data flops need no reset and no drain to zero: a cell whose token is 0 never enters g.</p>
+<p>The token line marks the valid cells, so the data flops need no reset and no drain to zero: a cell whose token is 0 never enters <code>g</code>.</p>
 
-<p>The outputs are the bottom cell's flops (out_valid = tok[0], out_data = data[0]) with no copy register: 72 flops at N = 8 against 81. So every output comes one snapshot earlier than <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html">par's</a>, at the snapshots s + N .. s + 2N - 1 after a start at entry s: latency 2N - 1, the floor the task names, and the next start may come one entry earlier too.</p>
+<p>The outputs are the bottom cell's flops (<code>out_valid = tok[0]</code>, <code>out_data = data[0]</code>) with no copy register: 72 flops at $N = 8$ against 81. So every output comes one snapshot earlier than <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html">par's</a>, at the snapshots $s + N, \ldots, s + 2N - 1$ after a start at entry $s$: latency $2N - 1$, the floor the task names, and the next start may come one entry earlier too.</p>
 
 <p>That is the one behaviour that differs from <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html">par's</a> and from <a href="999504da3683685b925d32c9b48d076ec1d70c6abe67ac47ca8b98e4eb747e0f.html">3b1ec4b16d7a</a>'s; the values, their order and the reset behave as theirs, and the outputs stay Moore (proved; in the netlist each output port is a flip-flop's Q).</p>
 
-<p>The design is parametric in N and W.</p>
+<p>The design is parametric in $N$ and $W$.</p>
 
 <figure data-figure="sorter-onecmp" data-alt="A worked run of the one-comparator sorter at N = 4, W = 4: the inputs 5, 2, 9, 2 inserted on edges 1 to 4, then cell 0 showing 2, 2, 5, 9 on edges 4 to 7; cells whose token is 0 are shown empty.">
 <figcaption>The cells edge by edge, simulated on this design. Cell 0 is the output, so the first value shows on edge 4, the edge of the last input, one edge before <a href="dd6381ab315c568c55db91d5cc7cb74702b6774658dee257967e8234e57d047b.html">par's</a> registered output.</figcaption>
