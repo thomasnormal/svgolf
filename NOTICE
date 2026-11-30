@@ -150,3 +150,19 @@ and its terms. A file that came with a notice keeps it.
     License; its text is score/sram_asap7.LICENSE. No file of the package is copied, and
     this use is not endorsed by its authors. The behavioural models tasks/gemm/env/sram_asap7.sv
     are generated from the table (check/explore.py).
+
+- site/vendor/katex/
+    KaTeX 0.19.1 (https://github.com/KaTeX/KaTeX), from its npm package katex-0.19.1.tgz
+    (https://registry.npmjs.org/katex/-/katex-0.19.1.tgz, released 2026-10-23, checked against
+    the registry's sha512 integrity when fetched; site/vendor/katex/VENDOR.json pins the sha256
+    of every file): dist/katex.min.js (run by node when the site is built, to typeset the
+    formulas; never served), dist/katex.min.css (served as katex/katex.css without its woff and
+    ttf font fallbacks) and the twenty dist/fonts/*.woff2 files, all unmodified. Copyright (c)
+    2013-2020 Khan Academy and other contributors. MIT License; its text is
+    site/vendor/katex/LICENSE, the package's own, published beside the stylesheet. The fonts:
+    Copyright (c) 2009-2010, Design Science, Inc.; Copyright (c) 2014-2018 Khan Academy; with
+    the Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main,
+    KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1 to KaTeX_Size4 and
+    KaTeX_Typewriter, as each font file's metadata states; SIL Open Font License 1.1, whose
+    text is site/vendor/katex/fonts/OFL.txt, published beside the fonts. This use is not
+    endorsed by KaTeX's authors.
