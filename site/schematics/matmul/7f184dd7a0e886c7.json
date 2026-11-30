@@ -1,0 +1,382 @@
+{
+ "cell_area_e4um2": {
+  "and2_1": 62560,
+  "buf_4": 75072,
+  "dfxtp_1": 200192,
+  "inv_1": 37536,
+  "mux2_1": 112608,
+  "nand2_1": 37536,
+  "nand2b_1": 62560,
+  "nor2_1": 37536,
+  "nor2b_1": 62560,
+  "or2_1": 62560,
+  "xnor2_1": 87584,
+  "xor2_1": 87584
+ },
+ "display": {
+  "area_e4um2_sky130": 20044224,
+  "cell_hist_sky130": {
+   "and2_1": 37,
+   "dfxtp_1": 42,
+   "mux2_1": 24,
+   "nand2_1": 28,
+   "nor2_1": 1,
+   "nor2b_1": 5,
+   "or2_1": 5,
+   "xnor2_1": 32,
+   "xor2_1": 24
+  },
+  "cells_sky130": 198,
+  "critical": {
+   "cells": 1,
+   "edge": "f",
+   "output": "D:_331_"
+  },
+  "delay_ps_sky130": 1128,
+  "drawn": null,
+  "params": {
+   "AccW": 4,
+   "N": 2,
+   "W": 2
+  },
+  "path": [
+   {
+    "arrival_ps": 655.5,
+    "cell": null,
+    "edge": "r",
+    "inst": null,
+    "net": "_69_",
+    "slew_ps": 541.4
+   },
+   {
+    "arrival_ps": 1016.9,
+    "cell": "mux2_1",
+    "edge": "f",
+    "inst": "_583_",
+    "net": "_331_",
+    "slew_ps": 49.9
+   }
+  ],
+  "reason": "the drawing (138,432 bytes) would pass the total size budget of the committed schematics",
+  "repaired_sha256": "24e6a6b332f57feeff4290b97c13f24fc601cb9e21c942e0b6c747b89409752b"
+ },
+ "schema": "svgolf-schematic/1",
+ "scored": {
+  "area_e4um2_sky130": 1993862272,
+  "cell_hist_sky130": {
+   "and2_1": 5662,
+   "buf_4": 2,
+   "dfxtp_1": 834,
+   "inv_1": 50,
+   "mux2_1": 467,
+   "nand2_1": 12758,
+   "nand2b_1": 304,
+   "nor2_1": 31,
+   "nor2b_1": 622,
+   "or2_1": 894,
+   "xnor2_1": 1954,
+   "xor2_1": 7456
+  },
+  "cells_sky130": 31034,
+  "critical": {
+   "cells": 30,
+   "edge": "f",
+   "output": "D:\\_335_[14]"
+  },
+  "delay_ps_sky130": 4439,
+  "flops": 834,
+  "legality": {
+   "cells_outside_tables": 0,
+   "over_max_capacitance": 0,
+   "over_max_transition": 0,
+   "table_reads_outside": 0,
+   "worst_load_ratio": 0.936,
+   "worst_transition_ratio": 0.935
+  },
+  "liberty_sha256": "ef34f999d582044cad9c1f4d5422504ae99702ad42baa432d75215476e5d23d5",
+  "netlist_sha256": "3dc39d54aace9b11f66736c0ae1d58cfca9304e92405a5e8c81a35fbb586efb5",
+  "params": {
+   "AccW": 32,
+   "N": 4,
+   "W": 8
+  },
+  "path": [
+   {
+    "arrival_ps": 145.8,
+    "cell": null,
+    "edge": "f",
+    "inst": null,
+    "net": "B[16]",
+    "slew_ps": 48.8
+   },
+   {
+    "arrival_ps": 377.2,
+    "cell": "or2_1",
+    "edge": "f",
+    "inst": "_35136_",
+    "net": "_27100_",
+    "slew_ps": 56.8
+   },
+   {
+    "arrival_ps": 524.4,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_47401_",
+    "net": "_09875_",
+    "slew_ps": 30.0
+   },
+   {
+    "arrival_ps": 711.0,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_47402_",
+    "net": "_09876_",
+    "slew_ps": 78.3
+   },
+   {
+    "arrival_ps": 903.6,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47404_",
+    "net": "_09878_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 1120.4,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47406_",
+    "net": "_09880_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 1337.1,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47408_",
+    "net": "_09882_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 1553.9,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47410_",
+    "net": "_09884_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 1770.7,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47412_",
+    "net": "_09886_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 1987.5,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47414_",
+    "net": "_09888_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 2204.2,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47416_",
+    "net": "_09890_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 2421.0,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_47418_",
+    "net": "_09892_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 2492.8,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_47419_",
+    "net": "_09893_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 2580.0,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_47555_",
+    "net": "_10028_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 2629.5,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_47595_",
+    "net": "_10068_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 2716.7,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_47718_",
+    "net": "_10190_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 2766.3,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_47754_",
+    "net": "_10226_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 2853.5,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_47865_",
+    "net": "_10336_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 2903.1,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_47896_",
+    "net": "_10367_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 2990.3,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_47999_",
+    "net": "_10469_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 3039.9,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_48028_",
+    "net": "_10498_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 3127.1,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_48116_",
+    "net": "_10586_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 3176.7,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_48141_",
+    "net": "_10614_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 3263.8,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_48210_",
+    "net": "_10687_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 3336.5,
+    "cell": "xor2_1",
+    "edge": "f",
+    "inst": "_48229_",
+    "net": "_10708_",
+    "slew_ps": 70.3
+   },
+   {
+    "arrival_ps": 3547.5,
+    "cell": "or2_1",
+    "edge": "f",
+    "inst": "_48231_",
+    "net": "_10710_",
+    "slew_ps": 49.5
+   },
+   {
+    "arrival_ps": 3707.9,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_48232_",
+    "net": "_10711_",
+    "slew_ps": 43.4
+   },
+   {
+    "arrival_ps": 3829.5,
+    "cell": "xnor2_1",
+    "edge": "f",
+    "inst": "_48233_",
+    "net": "_10712_",
+    "slew_ps": 63.5
+   },
+   {
+    "arrival_ps": 4056.8,
+    "cell": "or2_1",
+    "edge": "f",
+    "inst": "_48237_",
+    "net": "_10717_",
+    "slew_ps": 49.5
+   },
+   {
+    "arrival_ps": 4217.2,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_48238_",
+    "net": "_10718_",
+    "slew_ps": 43.4
+   },
+   {
+    "arrival_ps": 4327.0,
+    "cell": "xnor2_1",
+    "edge": "f",
+    "inst": "_48239_",
+    "net": "\\_335_[14]",
+    "slew_ps": 49.8
+   }
+  ],
+  "ppa_pins_sha256": "d66a6086a37a97f5985266057051979fb6a8a3c557d3ef9c42acc1b5e41502d8",
+  "ppa_version": "sky130_a0_v3",
+  "repair": {
+   "buffers": 2,
+   "cells_before": 31032,
+   "method": "buffer_trees_v1",
+   "netlist_sha256": "aeec47ed460b77496f1f74bee857cd7c04a793fbf0e734b12848215322d2f807",
+   "nets_buffered": 1,
+   "rounds": 2,
+   "tie_cells": 0
+  },
+  "sequential": true,
+  "setup": {
+   "input_drive": "sky130_fd_sc_hd__buf_8",
+   "pi_slew_ps": 50,
+   "po_load_ff": 10,
+   "tables": "no extrapolation",
+   "wires": "none"
+  },
+  "unit_depth": 35
+ },
+ "sv_sha256": "7f184dd7a0e886c7d2f485857f753a66a291b5c4750008092e723f0768fbf210",
+ "task": "matmul",
+ "tools": {
+  "elkjs": "0.3.0",
+  "netlistsvg": "1.0.2",
+  "skin_sha256": "de50376718060bd4c77b5c0006949db9e633966e0ff18c5d5866276f5379fb99",
+  "yosys": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+ }
+}

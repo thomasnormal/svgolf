@@ -307,8 +307,11 @@ ranked statement, `TxTask.StatementV2`, in its row for this task's guarantee, an
   gate equivalents and unit depth are extra columns. One submission declares one latency: the same design
   with another `n` is a separate record. Every number can be reproduced bit for bit: score/PPA.md, "Reproduce
   a score" (`ppa.py --seq` for a clocked task).
-* **Special cases are legal but do not pay.** A design may treat `N = 4` specially, but it must still be
-  correct, and proved, for every `N`.
+* **Special cases are legal, and they can pay.** A design may treat the scored size, `N = 4`, specially (a
+  structure that only that size uses, or logic pruned there), as long as it is correct, and proved, for every `N`:
+  the score is taken at `N = 4` alone, so such a special case counts in full (record f3d94dfa1c6a prunes its
+  accumulator feedback at `N <= 4`). The maintainers are considering a second scored size, which would weigh a
+  design away from its special case too.
 * **Post-synthesis check** (`task.json` `postsynth`) at `(2, 4, 8)` and `(4, 8, 32)`. For each of 8 seeds
   (3 before 2026-11-07, F5; every random draw from `$SVGOLF_POSTSYNTH_SALT`): a random power-up state, one
   reset cycle, then `oracle.py`'s 24 transactions. Where the netlist and ls-sv start from the same state

@@ -1,0 +1,896 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sch" viewBox="0 0 1262 1131.5" width="1262" height="1131.5" role="img" aria-label="mul: schematic of the whole repaired netlist at N = 4 (a display instance; scored at N = 16)">
+<style>svg.sch{fill:none;stroke:var(--text-2,#57524a);stroke-width:1;font-family:var(--mono,monospace)}svg.sch text{fill:var(--text,#1b1916);stroke:none;font-size:8px}svg.sch .cellref{fill:var(--text-3,#6b6459);font-size:7px;text-anchor:middle}svg.sch .nodelabel{text-anchor:middle}svg.sch .inputPortLabel{text-anchor:end}svg.sch .splitjoinBody,svg.sch .j{fill:var(--text-2,#57524a)}svg.sch .flop{fill:var(--surface-2,#faf6ef)}svg.sch .bufc{fill:var(--sunken,#f0ebe1)}svg.sch .port path{fill:var(--surface-2,#faf6ef)}svg.sch .crit path,svg.sch .crit circle,svg.sch .crit rect,svg.sch line.crit{stroke:var(--accent,#eb6834);stroke-width:2}svg.sch circle.j.crit{fill:var(--accent,#eb6834)}svg.sch .crit .cellref{fill:var(--accent-ink,#b4461b)}</style>
+<g transform="translate(1028,32)" class="c" data-inst="_056_">
+<title>_056_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(280,152)" class="c" data-inst="_057_">
+<title>_057_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(178,325)" class="c" data-inst="_058_">
+<title>_058_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(592,72)" class="c" data-inst="_059_">
+<title>_059_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(664,127)" class="c" data-inst="_060_">
+<title>_060_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(1100,87)" class="c" data-inst="_061_">
+<title>_061_ · sky130_fd_sc_hd__xnor2_1</title>
+<text x="16" y="-3" class="cellref">xnor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+<circle cx="35" cy="12.5" r="3" />
+</g>
+<g transform="translate(280,208)" class="c" data-inst="_062_">
+<title>_062_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(174,472)" class="c" data-inst="_063_">
+<title>_063_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(178,686.5)" class="c crit" data-inst="_064_">
+<title>_064_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(368,269)" class="c" data-inst="_065_">
+<title>_065_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(276,332.5)" class="c" data-inst="_066_">
+<title>_066_ · sky130_fd_sc_hd__xnor2_1</title>
+<text x="16" y="-3" class="cellref">xnor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+<circle cx="35" cy="12.5" r="3" />
+</g>
+<g transform="translate(368,325)" class="c" data-inst="_067_">
+<title>_067_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(663,211.5)" class="c" data-inst="_068_">
+<title>_068_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(756,204)" class="c" data-inst="_069_">
+<title>_069_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(1103,156.5)" class="c" data-inst="_070_">
+<title>_070_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(440,317.5)" class="c" data-inst="_071_">
+<title>_071_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(178,528)" class="c" data-inst="_072_">
+<title>_072_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(276,712.5)" class="c" data-inst="_073_">
+<title>_073_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(372,583)" class="c" data-inst="_074_">
+<title>_074_ · sky130_fd_sc_hd__or2_1</title>
+<text x="15" y="-3" class="cellref">or2_1</text>
+<path d="M0,25 L15,25 A15 12.5 0 0 0 15,0 L0,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(279,520.5)" class="c crit" data-inst="_075_">
+<title>_075_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(280,646.5)" class="c" data-inst="_076_">
+<title>_076_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(368,639)" class="c" data-inst="_077_">
+<title>_077_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(443,406)" class="c crit" data-inst="_078_">
+<title>_078_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(588,300)" class="c" data-inst="_079_">
+<title>_079_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(512,325)" class="c crit" data-inst="_080_">
+<title>_080_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(512,381)" class="c" data-inst="_081_">
+<title>_081_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(588,373.5)" class="c" data-inst="_082_">
+<title>_082_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(755,260)" class="c crit" data-inst="_083_">
+<title>_083_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(858,252.5)" class="c crit" data-inst="_084_">
+<title>_084_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(660,366)" class="c" data-inst="_085_">
+<title>_085_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(512,543)" class="c" data-inst="_086_">
+<title>_086_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(440,631.5)" class="c" data-inst="_087_">
+<title>_087_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(372,745)" class="c" data-inst="_088_">
+<title>_088_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(512,973)" class="c" data-inst="_089_">
+<title>_089_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(752,775)" class="c" data-inst="_090_">
+<title>_090_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(440,737.5)" class="c" data-inst="_091_">
+<title>_091_ · sky130_fd_sc_hd__xnor2_1</title>
+<text x="16" y="-3" class="cellref">xnor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+<circle cx="35" cy="12.5" r="3" />
+</g>
+<g transform="translate(588,666.5)" class="c" data-inst="_092_">
+<title>_092_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(512,730)" class="c" data-inst="_093_">
+<title>_093_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(588,722.5)" class="c" data-inst="_094_">
+<title>_094_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(663,626.5)" class="c" data-inst="_095_">
+<title>_095_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(752,619)" class="c" data-inst="_096_">
+<title>_096_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(857,523.5)" class="c" data-inst="_097_">
+<title>_097_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(946,516)" class="c crit" data-inst="_098_">
+<title>_098_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(1103,465)" class="c" data-inst="_099_">
+<title>_099_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(1032,508.5)" class="c crit" data-inst="_100_">
+<title>_100_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(664,715)" class="c" data-inst="_101_">
+<title>_101_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(592,902)" class="c" data-inst="_102_">
+<title>_102_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(588,965.5)" class="c" data-inst="_103_">
+<title>_103_ · sky130_fd_sc_hd__nor2b_1</title>
+<text x="18" y="-3" class="cellref">nor2b_1</text>
+<path d="M6,0 L6,25 L21,25 A15 12.5 0 0 0 21,0 Z" />
+<circle cx="3" cy="5" r="3" />
+</g>
+<g transform="translate(752,958)" class="c" data-inst="_104_">
+<title>_104_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(660,909.5)" class="c" data-inst="_105_">
+<title>_105_ · sky130_fd_sc_hd__xnor2_1</title>
+<text x="16" y="-3" class="cellref">xnor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+<circle cx="35" cy="12.5" r="3" />
+</g>
+<g transform="translate(854,726.5)" class="c" data-inst="_106_">
+<title>_106_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(756,902)" class="c" data-inst="_107_">
+<title>_107_ · sky130_fd_sc_hd__or2_1</title>
+<text x="15" y="-3" class="cellref">or2_1</text>
+<path d="M0,25 L15,25 A15 12.5 0 0 0 15,0 L0,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(1032,564.5)" class="c" data-inst="_108_">
+<title>_108_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(1100,557)" class="c crit" data-inst="_109_">
+<title>_109_ · sky130_fd_sc_hd__xnor2_1</title>
+<text x="16" y="-3" class="cellref">xnor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+<circle cx="35" cy="12.5" r="3" />
+</g>
+<g transform="translate(854,782.5)" class="c" data-inst="_110_">
+<title>_110_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(858,838.5)" class="c" data-inst="_111_">
+<title>_111_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(1028,653)" class="c" data-inst="_112_">
+<title>_112_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(949,678)" class="c" data-inst="_113_">
+<title>_113_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(854,894.5)" class="c" data-inst="_114_">
+<title>_114_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(950,734)" class="c" data-inst="_115_">
+<title>_115_ · sky130_fd_sc_hd__and2_1</title>
+<text x="15" y="-3" class="cellref">and2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+</g>
+<g transform="translate(1028,726.5)" class="c" data-inst="_116_">
+<title>_116_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(1103,613)" class="c" data-inst="_117_">
+<title>_117_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(1103,212.5)" class="c" data-inst="_118_">
+<title>_118_ · sky130_fd_sc_hd__xor2_1</title>
+<text x="16" y="-3" class="cellref">xor2_1</text>
+<path d="M3,0 A30 25 0 0 1 3,25 A30 25 0 0 0 33,12.5 A30 25 0 0 0 3,0" />
+<path d="M0,0 A30 25 0 0 1 0,25" />
+</g>
+<g transform="translate(1100,719)" class="c" data-inst="_119_">
+<title>_119_ · sky130_fd_sc_hd__nand2_1</title>
+<text x="15" y="-3" class="cellref">nand2_1</text>
+<path d="M0,0 L0,25 L15,25 A15 12.5 0 0 0 15,0 Z" />
+<circle cx="33" cy="12.5" r="3" />
+</g>
+<g transform="translate(12,948)" class="port">
+<text x="15" y="-4" class="nodelabel">a</text>
+<path d="M0,0 L0,20 L15,20 L30,10 L15,0 Z" />
+</g>
+<g transform="translate(12,1050)" class="port">
+<text x="15" y="-4" class="nodelabel">b</text>
+<path d="M0,0 L0,20 L15,20 L30,10 L15,0 Z" />
+</g>
+<g transform="translate(1220,397.5)" class="port">
+<text x="15" y="-4" class="nodelabel">p</text>
+<path d="M30,0 L30,20 L15,20 L0,10 L15,0 Z" />
+</g>
+<g transform="translate(1182,387)" class="sj">
+<rect width="5" height="160" class="splitjoinBody" />
+<g transform="translate(0,10)">
+<text x="-3" y="-4" class="inputPortLabel">0</text>
+</g>
+<g transform="translate(0,30)">
+<text x="-3" y="-4" class="inputPortLabel">1</text>
+</g>
+<g transform="translate(0,50)">
+<text x="-3" y="-4" class="inputPortLabel">2</text>
+</g>
+<g transform="translate(0,70)">
+<text x="-3" y="-4" class="inputPortLabel">3</text>
+</g>
+<g transform="translate(0,90)">
+<text x="-3" y="-4" class="inputPortLabel">4</text>
+</g>
+<g transform="translate(0,110)">
+<text x="-3" y="-4" class="inputPortLabel">5</text>
+</g>
+<g transform="translate(0,130)">
+<text x="-3" y="-4" class="inputPortLabel">6</text>
+</g>
+<g transform="translate(0,150)">
+<text x="-3" y="-4" class="inputPortLabel">7</text>
+</g>
+</g>
+<g transform="translate(72,1039.5)" class="sj">
+<rect width="5" height="80" class="splitjoinBody" />
+<g transform="translate(4,10)">
+<text x="5" y="-4">1</text>
+</g>
+<g transform="translate(4,30)">
+<text x="5" y="-4">0</text>
+</g>
+<g transform="translate(4,50)">
+<text x="5" y="-4">2</text>
+</g>
+<g transform="translate(4,70)">
+<text x="5" y="-4">3</text>
+</g>
+</g>
+<g transform="translate(72,937.5)" class="sj">
+<rect width="5" height="80" class="splitjoinBody" />
+<g transform="translate(4,10)">
+<text x="5" y="-4">0</text>
+</g>
+<g transform="translate(4,30)">
+<text x="5" y="-4">1</text>
+</g>
+<g transform="translate(4,50)">
+<text x="5" y="-4">2</text>
+</g>
+<g transform="translate(4,70)">
+<text x="5" y="-4">3</text>
+</g>
+</g>
+<line x1="77" x2="104" y1="1050" y2="1050" />
+<line x1="104" x2="104" y1="1050" y2="41" />
+<line x1="104" x2="998" y1="41" y2="41" />
+<line x1="998" x2="998" y1="41" y2="37" />
+<line x1="998" x2="1028" y1="37" y2="37" />
+<line x1="77" x2="104" y1="1050" y2="1050" />
+<line x1="104" x2="104" y1="1050" y2="345" />
+<circle cx="104" cy="345" r="2" class="j" />
+<line x1="104" x2="178" y1="345" y2="345" />
+<line x1="77" x2="104" y1="1050" y2="1050" />
+<line x1="104" x2="104" y1="1050" y2="691.5" />
+<circle cx="104" cy="691.5" r="2" class="j" />
+<line x1="104" x2="178" y1="691.5" y2="691.5" />
+<line x1="77" x2="104" y1="1050" y2="1050" />
+<line x1="104" x2="104" y1="1050" y2="721.5" />
+<line x1="104" x2="226" y1="721.5" y2="721.5" />
+<line x1="226" x2="226" y1="721.5" y2="717.5" />
+<circle cx="104" cy="721.5" r="2" class="j" />
+<line x1="226" x2="276" y1="717.5" y2="717.5" />
+<line x1="77" x2="94" y1="948" y2="948" />
+<line x1="94" x2="94" y1="948" y2="52" />
+<line x1="94" x2="1028" y1="52" y2="52" />
+<line x1="77" x2="94" y1="948" y2="948" />
+<line x1="94" x2="94" y1="948" y2="92" />
+<circle cx="94" cy="92" r="2" class="j" />
+<line x1="94" x2="592" y1="92" y2="92" />
+<line x1="77" x2="94" y1="948" y2="948" />
+<line x1="94" x2="94" y1="948" y2="213" />
+<circle cx="94" cy="213" r="2" class="j" />
+<line x1="94" x2="280" y1="213" y2="213" />
+<line x1="77" x2="94" y1="948" y2="948" />
+<line x1="94" x2="94" y1="948" y2="386" />
+<circle cx="94" cy="386" r="2" class="j" />
+<line x1="94" x2="512" y1="386" y2="386" />
+<line x1="77" x2="114" y1="1070" y2="1070" />
+<line x1="114" x2="114" y1="1070" y2="161" />
+<line x1="114" x2="236" y1="161" y2="161" />
+<line x1="236" x2="236" y1="161" y2="157" />
+<circle cx="114" cy="161" r="2" class="j" />
+<line x1="236" x2="280" y1="157" y2="157" />
+<line x1="77" x2="114" y1="1070" y2="1070" />
+<line x1="114" x2="114" y1="1070" y2="81" />
+<line x1="114" x2="558" y1="81" y2="81" />
+<line x1="558" x2="558" y1="81" y2="77" />
+<line x1="558" x2="592" y1="77" y2="77" />
+<line x1="77" x2="114" y1="1070" y2="1070" />
+<line x1="114" x2="114" y1="1070" y2="477" />
+<circle cx="114" cy="477" r="2" class="j" />
+<line x1="114" x2="174" y1="477" y2="477" />
+<line x1="77" x2="114" y1="1070" y2="1070" />
+<line x1="114" x2="114" y1="1070" y2="533" />
+<circle cx="114" cy="533" r="2" class="j" />
+<line x1="114" x2="178" y1="533" y2="533" />
+<line x1="77" x2="124" y1="968" y2="968" />
+<line x1="124" x2="124" y1="968" y2="172" />
+<line x1="124" x2="280" y1="172" y2="172" />
+<line x1="77" x2="124" y1="968" y2="968" />
+<line x1="124" x2="124" y1="968" y2="330" />
+<circle cx="124" cy="330" r="2" class="j" />
+<line x1="124" x2="178" y1="330" y2="330" />
+<line x1="77" x2="124" y1="968" y2="968" />
+<line x1="124" x2="124" y1="968" y2="655.5" />
+<line x1="124" x2="256" y1="655.5" y2="655.5" />
+<line x1="256" x2="256" y1="655.5" y2="651.5" />
+<circle cx="124" cy="655.5" r="2" class="j" />
+<line x1="256" x2="280" y1="651.5" y2="651.5" />
+<line x1="77" x2="124" y1="968" y2="968" />
+<line x1="124" x2="124" y1="968" y2="452" />
+<line x1="124" x2="492" y1="452" y2="452" />
+<line x1="492" x2="492" y1="452" y2="548" />
+<circle cx="124" cy="452" r="2" class="j" />
+<line x1="492" x2="512" y1="548" y2="548" />
+<line x1="208" x2="226" y1="337.5" y2="337.5" />
+<line x1="226" x2="226" y1="337.5" y2="132" />
+<circle cx="226" cy="337.5" r="2" class="j" />
+<line x1="226" x2="664" y1="132" y2="132" />
+<line x1="208" x2="279" y1="337.5" y2="337.5" />
+<line x1="622" x2="640" y1="84.5" y2="84.5" />
+<line x1="640" x2="640" y1="84.5" y2="147" />
+<circle cx="640" cy="84.5" r="2" class="j" />
+<line x1="640" x2="664" y1="147" y2="147" />
+<line x1="622" x2="640" y1="84.5" y2="84.5" />
+<line x1="640" x2="640" y1="84.5" y2="12" />
+<line x1="640" x2="1182.5" y1="12" y2="12" />
+<line x1="1182.5" x2="1182.5" y1="12" y2="397" />
+<line x1="1064" x2="1080" y1="44.5" y2="44.5" />
+<line x1="1080" x2="1080" y1="44.5" y2="92" />
+<line x1="1080" x2="1103" y1="92" y2="92" />
+<line x1="310" x2="348" y1="164.5" y2="164.5" />
+<line x1="348" x2="348" y1="164.5" y2="107" />
+<circle cx="348" cy="164.5" r="2" class="j" />
+<line x1="348" x2="1103" y1="107" y2="107" />
+<line x1="310" x2="348" y1="164.5" y2="164.5" />
+<line x1="348" x2="348" y1="164.5" y2="274" />
+<line x1="348" x2="368" y1="274" y2="274" />
+<line x1="77" x2="144" y1="1090" y2="1090" />
+<line x1="144" x2="144" y1="1090" y2="375" />
+<line x1="144" x2="236" y1="375" y2="375" />
+<line x1="236" x2="236" y1="375" y2="228" />
+<line x1="236" x2="280" y1="228" y2="228" />
+<line x1="77" x2="144" y1="1090" y2="1090" />
+<line x1="144" x2="144" y1="1090" y2="666.5" />
+<circle cx="144" cy="666.5" r="2" class="j" />
+<line x1="144" x2="280" y1="666.5" y2="666.5" />
+<line x1="77" x2="144" y1="1090" y2="1090" />
+<line x1="144" x2="144" y1="1090" y2="765" />
+<circle cx="144" cy="765" r="2" class="j" />
+<line x1="144" x2="372" y1="765" y2="765" />
+<line x1="77" x2="144" y1="1090" y2="1090" />
+<line x1="144" x2="144" y1="1090" y2="978" />
+<circle cx="144" cy="978" r="2" class="j" />
+<line x1="144" x2="512" y1="978" y2="978" />
+<line x1="77" x2="164" y1="988" y2="988" class="crit" />
+<line x1="164" x2="164" y1="988" y2="492" class="crit" />
+<line x1="164" x2="174" y1="492" y2="492" class="crit" />
+<line x1="77" x2="164" y1="988" y2="988" class="crit" />
+<line x1="164" x2="164" y1="988" y2="706.5" class="crit" />
+<circle cx="164" cy="706.5" r="2" class="j crit" />
+<line x1="164" x2="178" y1="706.5" y2="706.5" class="crit" />
+<line x1="77" x2="164" y1="988" y2="988" class="crit" />
+<line x1="164" x2="164" y1="988" y2="754" class="crit" />
+<line x1="164" x2="328" y1="754" y2="754" class="crit" />
+<line x1="328" x2="328" y1="754" y2="750" class="crit" />
+<circle cx="164" cy="754" r="2" class="j crit" />
+<line x1="328" x2="372" y1="750" y2="750" class="crit" />
+<line x1="77" x2="164" y1="988" y2="988" class="crit" />
+<line x1="164" x2="164" y1="988" y2="911" class="crit" />
+<line x1="164" x2="558" y1="911" y2="911" class="crit" />
+<line x1="558" x2="558" y1="911" y2="907" class="crit" />
+<circle cx="164" cy="911" r="2" class="j crit" />
+<line x1="558" x2="592" y1="907" y2="907" class="crit" />
+<line x1="208" x2="246" y1="699" y2="699" class="crit" />
+<line x1="246" x2="246" y1="699" y2="289" class="crit" />
+<circle cx="246" cy="699" r="2" class="j crit" />
+<line x1="246" x2="368" y1="289" y2="289" class="crit" />
+<line x1="208" x2="246" y1="699" y2="699" class="crit" />
+<line x1="246" x2="246" y1="699" y2="525.5" class="crit" />
+<circle cx="246" cy="525.5" r="2" class="j crit" />
+<line x1="246" x2="282" y1="525.5" y2="525.5" class="crit" />
+<line x1="208" x2="246" y1="699" y2="699" class="crit" />
+<line x1="246" x2="246" y1="699" y2="780" class="crit" />
+<circle cx="246" cy="780" r="2" class="j crit" />
+<line x1="246" x2="752" y1="780" y2="780" class="crit" />
+<line x1="208" x2="246" y1="699" y2="699" class="crit" />
+<line x1="246" x2="246" y1="699" y2="953" class="crit" />
+<line x1="246" x2="568" y1="953" y2="953" class="crit" />
+<line x1="568" x2="568" y1="953" y2="970.5" class="crit" />
+<line x1="568" x2="588" y1="970.5" y2="970.5" class="crit" />
+<line x1="210" x2="266" y1="484.5" y2="484.5" />
+<line x1="266" x2="266" y1="484.5" y2="352.5" />
+<circle cx="266" cy="484.5" r="2" class="j" />
+<line x1="266" x2="279" y1="352.5" y2="352.5" />
+<line x1="210" x2="266" y1="484.5" y2="484.5" />
+<line x1="266" x2="266" y1="484.5" y2="681.5" />
+<line x1="266" x2="348" y1="681.5" y2="681.5" />
+<line x1="348" x2="348" y1="681.5" y2="588" />
+<line x1="348" x2="375" y1="588" y2="588" />
+<line x1="310" x2="328" y1="220.5" y2="220.5" />
+<line x1="328" x2="328" y1="220.5" y2="330" />
+<circle cx="328" cy="220.5" r="2" class="j" />
+<line x1="328" x2="368" y1="330" y2="330" />
+<line x1="310" x2="640" y1="220.5" y2="220.5" />
+<line x1="640" x2="640" y1="220.5" y2="216.5" />
+<line x1="640" x2="666" y1="216.5" y2="216.5" />
+<line x1="314" x2="368" y1="345" y2="345" />
+<line x1="314" x2="338" y1="345" y2="345" />
+<line x1="338" x2="338" y1="345" y2="231.5" />
+<circle cx="338" cy="345" r="2" class="j" />
+<line x1="338" x2="666" y1="231.5" y2="231.5" />
+<line x1="694" x2="722" y1="139.5" y2="139.5" />
+<line x1="722" x2="722" y1="139.5" y2="209" />
+<circle cx="722" cy="139.5" r="2" class="j" />
+<line x1="722" x2="756" y1="209" y2="209" />
+<line x1="694" x2="1080" y1="139.5" y2="139.5" />
+<line x1="1080" x2="1080" y1="139.5" y2="161.5" />
+<line x1="1080" x2="1106" y1="161.5" y2="161.5" />
+<line x1="696" x2="756" y1="224" y2="224" />
+<line x1="696" x2="712" y1="224" y2="224" />
+<line x1="712" x2="712" y1="224" y2="176.5" />
+<circle cx="712" cy="224" r="2" class="j" />
+<line x1="712" x2="1106" y1="176.5" y2="176.5" />
+<line x1="404" x2="420" y1="281.5" y2="281.5" />
+<line x1="420" x2="420" y1="281.5" y2="322.5" />
+<line x1="420" x2="440" y1="322.5" y2="322.5" />
+<line x1="404" x2="440" y1="337.5" y2="337.5" />
+<line x1="77" x2="134" y1="1008" y2="1008" />
+<line x1="134" x2="134" y1="1008" y2="548" />
+<circle cx="134" cy="1008" r="2" class="j" />
+<line x1="134" x2="178" y1="548" y2="548" />
+<line x1="77" x2="134" y1="1008" y2="1008" />
+<line x1="134" x2="134" y1="1008" y2="732.5" />
+<circle cx="134" cy="732.5" r="2" class="j" />
+<line x1="134" x2="276" y1="732.5" y2="732.5" />
+<line x1="77" x2="492" y1="1008" y2="1008" />
+<line x1="492" x2="492" y1="1008" y2="993" />
+<circle cx="492" cy="1008" r="2" class="j" />
+<line x1="492" x2="512" y1="993" y2="993" />
+<line x1="77" x2="834" y1="1008" y2="1008" />
+<line x1="834" x2="834" y1="1008" y2="843.5" />
+<line x1="834" x2="858" y1="843.5" y2="843.5" />
+<line x1="312" x2="358" y1="725" y2="725" />
+<line x1="358" x2="358" y1="725" y2="603" />
+<circle cx="358" cy="725" r="2" class="j" />
+<line x1="358" x2="375" y1="603" y2="603" />
+<line x1="312" x2="420" y1="725" y2="725" />
+<line x1="420" x2="420" y1="725" y2="742.5" />
+<line x1="420" x2="443" y1="742.5" y2="742.5" />
+<line x1="208" x2="282" y1="540.5" y2="540.5" />
+<line x1="312" x2="328" y1="533" y2="533" class="crit" />
+<line x1="328" x2="328" y1="533" y2="644" class="crit" />
+<circle cx="328" cy="533" r="2" class="j crit" />
+<line x1="328" x2="368" y1="644" y2="644" class="crit" />
+<line x1="312" x2="328" y1="533" y2="533" class="crit" />
+<line x1="328" x2="328" y1="533" y2="415" class="crit" />
+<line x1="328" x2="420" y1="415" y2="415" class="crit" />
+<line x1="420" x2="420" y1="415" y2="411" class="crit" />
+<line x1="420" x2="446" y1="411" y2="411" class="crit" />
+<line x1="310" x2="368" y1="659" y2="659" />
+<line x1="310" x2="338" y1="659" y2="659" />
+<line x1="338" x2="338" y1="659" y2="426" />
+<circle cx="338" cy="659" r="2" class="j" />
+<line x1="338" x2="446" y1="426" y2="426" />
+<line x1="476" x2="492" y1="330" y2="330" />
+<line x1="492" x2="492" y1="330" y2="305" />
+<circle cx="492" cy="330" r="2" class="j" />
+<line x1="492" x2="588" y1="305" y2="305" />
+<line x1="476" x2="515" y1="330" y2="330" />
+<line x1="476" x2="578" y1="418.5" y2="418.5" class="crit" />
+<line x1="578" x2="578" y1="418.5" y2="320" class="crit" />
+<line x1="578" x2="588" y1="320" y2="320" class="crit" />
+<line x1="476" x2="492" y1="418.5" y2="418.5" class="crit" />
+<line x1="492" x2="492" y1="418.5" y2="345" class="crit" />
+<circle cx="492" cy="418.5" r="2" class="j crit" />
+<line x1="492" x2="515" y1="345" y2="345" class="crit" />
+<line x1="77" x2="154" y1="1110" y2="1110" />
+<line x1="154" x2="154" y1="1110" y2="441" />
+<line x1="154" x2="502" y1="441" y2="441" />
+<line x1="502" x2="502" y1="441" y2="401" />
+<circle cx="154" cy="1110" r="2" class="j" />
+<line x1="502" x2="512" y1="401" y2="401" />
+<line x1="77" x2="154" y1="1110" y2="1110" />
+<line x1="154" x2="154" y1="1110" y2="563" />
+<circle cx="154" cy="563" r="2" class="j" />
+<line x1="154" x2="512" y1="563" y2="563" />
+<line x1="77" x2="154" y1="1110" y2="1110" />
+<line x1="154" x2="154" y1="1110" y2="922" />
+<circle cx="154" cy="922" r="2" class="j" />
+<line x1="154" x2="592" y1="922" y2="922" />
+<line x1="77" x2="844" y1="1110" y2="1110" />
+<line x1="844" x2="844" y1="1110" y2="858.5" />
+<line x1="844" x2="858" y1="858.5" y2="858.5" />
+<line x1="545" x2="558" y1="337.5" y2="337.5" class="crit" />
+<line x1="558" x2="558" y1="337.5" y2="378.5" class="crit" />
+<circle cx="558" cy="337.5" r="2" class="j crit" />
+<line x1="558" x2="588" y1="378.5" y2="378.5" class="crit" />
+<line x1="545" x2="558" y1="337.5" y2="337.5" class="crit" />
+<line x1="558" x2="558" y1="337.5" y2="269" class="crit" />
+<line x1="558" x2="712" y1="269" y2="269" class="crit" />
+<line x1="712" x2="712" y1="269" y2="265" class="crit" />
+<line x1="712" x2="758" y1="265" y2="265" class="crit" />
+<line x1="542" x2="588" y1="393.5" y2="393.5" />
+<line x1="542" x2="568" y1="393.5" y2="393.5" />
+<line x1="568" x2="568" y1="393.5" y2="280" />
+<circle cx="568" cy="393.5" r="2" class="j" />
+<line x1="568" x2="758" y1="280" y2="280" />
+<line x1="786" x2="814" y1="216.5" y2="216.5" />
+<line x1="814" x2="814" y1="216.5" y2="257.5" />
+<circle cx="814" cy="216.5" r="2" class="j" />
+<line x1="814" x2="858" y1="257.5" y2="257.5" />
+<line x1="786" x2="1080" y1="216.5" y2="216.5" />
+<line x1="1080" x2="1080" y1="216.5" y2="217.5" />
+<line x1="1080" x2="1106" y1="217.5" y2="217.5" />
+<line x1="788" x2="858" y1="272.5" y2="272.5" class="crit" />
+<line x1="788" x2="804" y1="272.5" y2="272.5" class="crit" />
+<line x1="804" x2="804" y1="272.5" y2="232.5" class="crit" />
+<circle cx="804" cy="272.5" r="2" class="j crit" />
+<line x1="804" x2="1106" y1="232.5" y2="232.5" class="crit" />
+<line x1="624" x2="640" y1="312.5" y2="312.5" />
+<line x1="640" x2="640" y1="312.5" y2="371" />
+<line x1="640" x2="660" y1="371" y2="371" />
+<line x1="624" x2="660" y1="386" y2="386" />
+<line x1="402" x2="420" y1="595.5" y2="595.5" />
+<line x1="420" x2="420" y1="595.5" y2="636.5" />
+<line x1="420" x2="440" y1="636.5" y2="636.5" />
+<line x1="404" x2="440" y1="651.5" y2="651.5" />
+<line x1="542" x2="558" y1="985.5" y2="985.5" />
+<line x1="558" x2="558" y1="985.5" y2="945.5" />
+<line x1="558" x2="722" y1="945.5" y2="945.5" />
+<line x1="722" x2="722" y1="945.5" y2="795" />
+<circle cx="558" cy="985.5" r="2" class="j" />
+<line x1="722" x2="752" y1="795" y2="795" />
+<line x1="542" x2="588" y1="985.5" y2="985.5" />
+<line x1="402" x2="443" y1="757.5" y2="757.5" />
+<line x1="476" x2="568" y1="644" y2="644" />
+<line x1="568" x2="568" y1="644" y2="671.5" />
+<line x1="568" x2="588" y1="671.5" y2="671.5" />
+<line x1="476" x2="502" y1="644" y2="644" />
+<line x1="502" x2="502" y1="644" y2="735" />
+<circle cx="502" cy="644" r="2" class="j" />
+<line x1="502" x2="515" y1="735" y2="735" />
+<line x1="478" x2="492" y1="750" y2="750" />
+<line x1="492" x2="492" y1="750" y2="686.5" />
+<circle cx="492" cy="750" r="2" class="j" />
+<line x1="492" x2="588" y1="686.5" y2="686.5" />
+<line x1="478" x2="515" y1="750" y2="750" />
+<line x1="542" x2="578" y1="555.5" y2="555.5" />
+<line x1="578" x2="578" y1="555.5" y2="727.5" />
+<circle cx="578" cy="555.5" r="2" class="j" />
+<line x1="578" x2="588" y1="727.5" y2="727.5" />
+<line x1="542" x2="640" y1="555.5" y2="555.5" />
+<line x1="640" x2="640" y1="555.5" y2="631.5" />
+<line x1="640" x2="666" y1="631.5" y2="631.5" />
+<line x1="545" x2="588" y1="742.5" y2="742.5" />
+<line x1="545" x2="558" y1="742.5" y2="742.5" />
+<line x1="558" x2="558" y1="742.5" y2="646.5" />
+<circle cx="558" cy="742.5" r="2" class="j" />
+<line x1="558" x2="666" y1="646.5" y2="646.5" />
+<line x1="696" x2="742" y1="378.5" y2="378.5" />
+<line x1="742" x2="742" y1="378.5" y2="624" />
+<circle cx="742" cy="378.5" r="2" class="j" />
+<line x1="742" x2="752" y1="624" y2="624" />
+<line x1="696" x2="814" y1="378.5" y2="378.5" />
+<line x1="814" x2="814" y1="378.5" y2="528.5" />
+<line x1="814" x2="860" y1="528.5" y2="528.5" />
+<line x1="696" x2="752" y1="639" y2="639" />
+<line x1="696" x2="712" y1="639" y2="639" />
+<line x1="712" x2="712" y1="639" y2="543.5" />
+<circle cx="712" cy="639" r="2" class="j" />
+<line x1="712" x2="860" y1="543.5" y2="543.5" />
+<line x1="888" x2="916" y1="265" y2="265" class="crit" />
+<line x1="916" x2="916" y1="265" y2="521" class="crit" />
+<circle cx="916" cy="265" r="2" class="j crit" />
+<line x1="916" x2="946" y1="521" y2="521" class="crit" />
+<line x1="888" x2="1080" y1="265" y2="265" class="crit" />
+<line x1="1080" x2="1080" y1="265" y2="470" class="crit" />
+<line x1="1080" x2="1106" y1="470" y2="470" class="crit" />
+<line x1="890" x2="946" y1="536" y2="536" />
+<line x1="890" x2="906" y1="536" y2="536" />
+<line x1="906" x2="906" y1="536" y2="485" />
+<circle cx="906" cy="536" r="2" class="j" />
+<line x1="906" x2="1106" y1="485" y2="485" />
+<line x1="788" x2="804" y1="631.5" y2="631.5" />
+<line x1="804" x2="804" y1="631.5" y2="496" />
+<line x1="804" x2="998" y1="496" y2="496" />
+<line x1="998" x2="998" y1="496" y2="513.5" />
+<circle cx="804" cy="631.5" r="2" class="j" />
+<line x1="998" x2="1032" y1="513.5" y2="513.5" />
+<line x1="788" x2="804" y1="631.5" y2="631.5" />
+<line x1="804" x2="804" y1="631.5" y2="899.5" />
+<line x1="804" x2="854" y1="899.5" y2="899.5" />
+<line x1="982" x2="1032" y1="528.5" y2="528.5" class="crit" />
+<line x1="624" x2="640" y1="679" y2="679" />
+<line x1="640" x2="640" y1="679" y2="720" />
+<line x1="640" x2="664" y1="720" y2="720" />
+<line x1="624" x2="664" y1="735" y2="735" />
+<line x1="622" x2="650" y1="914.5" y2="914.5" />
+<line x1="650" x2="650" y1="914.5" y2="963" />
+<circle cx="650" cy="914.5" r="2" class="j" />
+<line x1="650" x2="752" y1="963" y2="963" />
+<line x1="622" x2="663" y1="914.5" y2="914.5" />
+<line x1="624" x2="752" y1="978" y2="978" />
+<line x1="624" x2="640" y1="978" y2="978" />
+<line x1="640" x2="640" y1="978" y2="929.5" />
+<circle cx="640" cy="978" r="2" class="j" />
+<line x1="640" x2="663" y1="929.5" y2="929.5" />
+<line x1="694" x2="732" y1="727.5" y2="727.5" />
+<line x1="732" x2="732" y1="727.5" y2="599" />
+<line x1="732" x2="824" y1="599" y2="599" />
+<line x1="824" x2="824" y1="599" y2="731.5" />
+<circle cx="732" cy="727.5" r="2" class="j" />
+<line x1="824" x2="854" y1="731.5" y2="731.5" />
+<line x1="694" x2="732" y1="727.5" y2="727.5" />
+<line x1="732" x2="732" y1="727.5" y2="907" />
+<line x1="732" x2="759" y1="907" y2="907" />
+<line x1="698" x2="712" y1="922" y2="922" />
+<line x1="712" x2="712" y1="922" y2="746.5" />
+<circle cx="712" cy="922" r="2" class="j" />
+<line x1="712" x2="854" y1="746.5" y2="746.5" />
+<line x1="698" x2="759" y1="922" y2="922" />
+<line x1="890" x2="906" y1="739" y2="739" />
+<line x1="906" x2="906" y1="739" y2="573.5" />
+<line x1="906" x2="998" y1="573.5" y2="573.5" />
+<line x1="998" x2="998" y1="573.5" y2="569.5" />
+<circle cx="906" cy="739" r="2" class="j" />
+<line x1="998" x2="1032" y1="569.5" y2="569.5" />
+<line x1="890" x2="950" y1="739" y2="739" />
+<line x1="786" x2="814" y1="914.5" y2="914.5" />
+<line x1="814" x2="814" y1="914.5" y2="584.5" />
+<circle cx="814" cy="914.5" r="2" class="j" />
+<line x1="814" x2="1032" y1="584.5" y2="584.5" />
+<line x1="786" x2="854" y1="914.5" y2="914.5" />
+<line x1="1062" x2="1080" y1="521" y2="521" class="crit" />
+<line x1="1080" x2="1080" y1="521" y2="562" class="crit" />
+<line x1="1080" x2="1103" y1="562" y2="562" class="crit" />
+<line x1="1062" x2="1103" y1="577" y2="577" />
+<line x1="788" x2="854" y1="787.5" y2="787.5" />
+<line x1="788" x2="824" y1="970.5" y2="970.5" />
+<line x1="824" x2="824" y1="970.5" y2="802.5" />
+<line x1="824" x2="854" y1="802.5" y2="802.5" />
+<line x1="890" x2="916" y1="795" y2="795" />
+<line x1="916" x2="916" y1="795" y2="658" />
+<line x1="916" x2="1028" y1="658" y2="658" />
+<line x1="890" x2="916" y1="795" y2="795" />
+<line x1="916" x2="916" y1="795" y2="683" />
+<circle cx="916" cy="683" r="2" class="j" />
+<line x1="916" x2="952" y1="683" y2="683" />
+<line x1="888" x2="1018" y1="851" y2="851" />
+<line x1="1018" x2="1018" y1="851" y2="673" />
+<line x1="1018" x2="1028" y1="673" y2="673" />
+<line x1="888" x2="926" y1="851" y2="851" />
+<line x1="926" x2="926" y1="851" y2="698" />
+<circle cx="926" cy="851" r="2" class="j" />
+<line x1="926" x2="952" y1="698" y2="698" />
+<line x1="890" x2="936" y1="907" y2="907" />
+<line x1="936" x2="936" y1="907" y2="754" />
+<line x1="936" x2="950" y1="754" y2="754" />
+<line x1="982" x2="998" y1="690.5" y2="690.5" />
+<line x1="998" x2="998" y1="690.5" y2="731.5" />
+<circle cx="998" cy="690.5" r="2" class="j" />
+<line x1="998" x2="1028" y1="731.5" y2="731.5" />
+<line x1="982" x2="998" y1="690.5" y2="690.5" />
+<line x1="998" x2="998" y1="690.5" y2="622" />
+<line x1="998" x2="1080" y1="622" y2="622" />
+<line x1="1080" x2="1080" y1="622" y2="618" />
+<line x1="1080" x2="1106" y1="618" y2="618" />
+<line x1="980" x2="1028" y1="746.5" y2="746.5" />
+<line x1="980" x2="1008" y1="746.5" y2="746.5" />
+<line x1="1008" x2="1008" y1="746.5" y2="633" />
+<circle cx="1008" cy="746.5" r="2" class="j" />
+<line x1="1008" x2="1106" y1="633" y2="633" />
+<line x1="1064" x2="1080" y1="665.5" y2="665.5" />
+<line x1="1080" x2="1080" y1="665.5" y2="724" />
+<line x1="1080" x2="1100" y1="724" y2="724" />
+<line x1="1064" x2="1100" y1="739" y2="739" />
+<line x1="1188" x2="1220" y1="407.5" y2="407.5" />
+<line x1="1138" x2="1172" y1="99.5" y2="99.5" />
+<line x1="1172" x2="1172" y1="99.5" y2="417.5" />
+<line x1="1172" x2="1182" y1="417.5" y2="417.5" />
+<line x1="1136" x2="1162" y1="169" y2="169" />
+<line x1="1162" x2="1162" y1="169" y2="437.5" />
+<line x1="1162" x2="1182" y1="437.5" y2="437.5" />
+<line x1="1136" x2="1152" y1="225" y2="225" />
+<line x1="1152" x2="1152" y1="225" y2="457.5" />
+<line x1="1152" x2="1182" y1="457.5" y2="457.5" />
+<line x1="1136" x2="1182" y1="477.5" y2="477.5" />
+<line x1="1138" x2="1152" y1="569.5" y2="569.5" class="crit" />
+<line x1="1152" x2="1152" y1="569.5" y2="497.5" class="crit" />
+<line x1="1152" x2="1182" y1="497.5" y2="497.5" class="crit" />
+<line x1="1136" x2="1162" y1="625.5" y2="625.5" />
+<line x1="1162" x2="1162" y1="625.5" y2="517.5" />
+<line x1="1162" x2="1182" y1="517.5" y2="517.5" />
+<line x1="1136" x2="1182.5" y1="731.5" y2="731.5" />
+<line x1="1182.5" x2="1182.5" y1="731.5" y2="538" />
+<line x1="40" x2="72" y1="1060" y2="1060" />
+<line x1="40" x2="72" y1="958" y2="958" />
+</svg>

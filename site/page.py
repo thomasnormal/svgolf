@@ -270,9 +270,10 @@ def tabs(panes, *, label_text, page=False):
 # ---------------------------------------------------------------------------
 
 class BoardRow:
-    """One row of a leaderboard: `rank` (a number, or "" for par), the name (HTML, usually a link),
+    """One row of a leaderboard: `rank` (a number, or "" for par and a baseline), the name (HTML, usually a link),
     a meta line (HTML), the score (text) with a breakdown line under it, and the bar's fill as a
-    fraction of the worst score shown (0..1). `kind`: lead (the record), par, or None."""
+    fraction of the worst score shown (0..1). `kind`: lead (the record), par, baseline (a baseline with a banned
+    operator: not ranked, its rank cell a dash), or None."""
 
     def __init__(self, rank, name_html, meta_html, score, breakdown_html="", fill=None, kind=None):
         self.rank, self.name_html, self.meta_html, self.score = rank, name_html, meta_html, score
@@ -284,7 +285,8 @@ class BoardRow:
         if self.fill is not None:
             pct = max(0.0, min(1.0, self.fill)) * 100
             bar = f'<span class="bar" aria-hidden="true"><span style="width:{pct:.1f}%"></span></span>'
-        rank = esc(self.rank) if self.rank != "" else '<span aria-label="par">⚑</span>'
+        rank = (esc(self.rank) if self.rank != "" else '<span aria-label="not ranked">–</span>'
+                if self.kind == "baseline" else '<span aria-label="par">⚑</span>')
         small = f"<small>{self.breakdown_html}</small>" if self.breakdown_html else ""
         return (f'<li{k}><span class="board-rank">{rank}</span>'
                 f'<div class="board-who"><div class="board-name">{self.name_html}</div>'

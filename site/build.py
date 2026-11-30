@@ -1624,7 +1624,7 @@ def task_designs(site, t):
         m, exact = metrics.design_metrics(b["score"], sky=gold, energy=sky.energy_of(t.name, b["stem"], t.point_key),
                                           proof_lines=b["proof_lines"])
         out.append({"id": f"baseline/{b['stem']}", "kind": "baseline", "stem": b["stem"], "name": b["stem"],
-                    "sha": sha, "date": None, "href": f"#baseline-{b['stem']}",
+                    "sha": sha, "date": None, "href": rel_link(t.page, baseline_page(t, b)),
                     "banned": b["banned"], "m": m, "exact": exact, "par": False, "player": None})
     # a design file shared by two entries (a second proof of a reference) has one energy figure
     energy = {}
@@ -1852,8 +1852,9 @@ def measured_design(t, e, key):
         href = rel_link(t.page, dest) if dest else None
         proof = (ref or {}).get("proof_lines")
     elif e["kind"] == "baseline":
-        href = f"#baseline-{e['name']}"
-        proof = next((b["proof_lines"] for b in t.baselines if b["stem"] == e["name"]), None)
+        b = next((b for b in t.baselines if b["stem"] == e["name"]), None)
+        href = rel_link(t.page, baseline_page(t, b)) if b else f"#baseline-{e['name']}"
+        proof = (b or {}).get("proof_lines")
     else:
         pages = {r["record_hash"] for r in t.player_records}
         href, proof = (f"records/{e['id']}.html" if e["id"] in pages else None), None
@@ -3117,7 +3118,7 @@ def score_html(site, t, here):
             + f"{d['name']} · {kind_text(d)}" + (f" {d['id'][:12]}" if d["kind"] == "record" else "")}
            for d in es]
     levels = [{"id": d["id"], "name": d["name"], "value": d["m"]["adp"], "banned": d["banned"],
-               "tip": tip_lines(d, ms)} for d in lv]
+               "tip": tip_lines(d, ms), "href": d["href"]} for d in lv]
     until = max([d["date"] for d in t.designs if d["date"]] + [as_of() or ""])
     undated = [d for d in es if not d["date"]]
     named = ""
@@ -3587,6 +3588,20 @@ def leaderboard_html(site, t, here):
                                   combined.fmt(p["m"].get("adp")) if p else "–",
                                   esc((breakdown(p, t) if p else "") or f"{lb.fmt_ge(s['area_mge'])} GE, depth {s['depth']}"),
                                   p["exact"] / worst if p and worst and p["exact"] is not None else None, "par"))
+    # the baselines with a banned operator (decided 2026-11-30): a row each in its place by score, marked, without a
+    # rank (page.BoardRow kind "baseline"); never counted among the entries, never the lead; the bar is clipped at the
+    # worst entry's
+    exacts = [d["exact"] for d in ranked]
+    if t.par:
+        exacts.insert(len(exacts) if par_at is None else par_at, p["exact"] if p else None)
+    for d in sorted((d for d in t.designs if d["kind"] == "baseline" and d["banned"] and d["exact"] is not None),
+                    key=lambda d: (d["exact"], d["stem"])):
+        at = next((k for k, x in enumerate(exacts) if x is not None and x > d["exact"]), len(rows))
+        rows.insert(at, page.BoardRow("", page.link(d["href"], code(d["name"])),
+                                      f"{page.badge('baseline', 'banned')} banned operator · not ranked",
+                                      combined.fmt(d["m"].get("adp")), esc(breakdown(d, t)),
+                                      min(1.0, d["exact"] / worst) if worst else None, "baseline"))
+        exacts.insert(at, d["exact"])
     if t.par and p and p["exact"] is not None:
         par_text = (f"Par, the bar to beat, is the design {code(t.par['stem'])}, the simplest algorithm: "
                     f"{esc(combined.fmt(p['m']['adp']))} {esc(combined.UNIT)} ({esc(breakdown(p, t))}).")
@@ -3749,7 +3764,9 @@ def baselines_html(t, here):
             a7 = cells()
         score, area, time, vsp = (dual(a, b_, inline=True) for a, b_ in zip(sky, a7))
         meta = f'<span class="cell-meta">proof: {b["proof_lines"]} lines</span>'
-        rows.append(page.Row([design_cell(code(b["stem"]) + " " + flag, md_inline(b["description"]), meta), score,
+        dest = baseline_page(t, b) if s else None                  # its page (2026-11-30), when it has a score
+        name = page.link(rel_link(here, dest), code(b["stem"])) if dest else code(b["stem"])
+        rows.append(page.Row([design_cell(name + " " + flag, md_inline(b["description"]), meta), score,
                               area, time, where, vsp,
                               file_links(here, f"tasks/{t.name}/baselines/{b['stem']}", (".sv", ".lean"))],
                              id_=f"baseline-{b['stem']}"))
@@ -5109,13 +5126,26 @@ def reference_page(t, ref):
 
 
 def design_page(t, d):
-    """The site path of a design's detail page (a record's, a reference's), or None (a baseline: its row)."""
+    """The site path of a design's detail page (a record's, a reference's, a baseline's with a banned operator), or
+    None."""
     if d["kind"] == "record":
         return f"tasks/{t.name}/records/{d['id']}.html"
     if d["kind"] == "reference":
         ref = next((r for r in t.refs if r["stem"] == d["stem"]), None)
         return reference_page(t, ref) if ref else None
+    if d["kind"] == "baseline":
+        b = next((b for b in t.baselines if b["stem"] == d["stem"]), None)
+        return baseline_page(t, b) if b else None
     return None
+
+
+def baseline_page(t, b):
+    """The detail page of a baseline with a banned operator (decided 2026-11-30, the owner: the baseline "should be
+    listed as a normal solution where I can go and read the code"): tasks/<t>/baselines/<stem>.html, beside its
+    downloads; a preview task has no detail pages."""
+    if t.preview:
+        return None
+    return f"tasks/{t.name}/baselines/{b['stem']}.html"
 
 
 def design_target(t, d):
@@ -5183,7 +5213,7 @@ class Subject:
                 self.d = design_of(t, "reference", ref["stem"])
         else:
             self.sv_rel, self.lean_rel, self.sv_sha = ref["sv"], ref["lean"], ref["sha256"]
-            self.d = design_of(t, "reference", ref["stem"])
+            self.d = design_of(t, ref.get("kind", "reference"), ref["stem"])
         if self.d is not None and not ("area_um2" in self.d["m"] and "time_ps" in self.d["m"]):
             self.d = None
         self.sch, self.svg, self.sch_note = None, None, None
@@ -5193,6 +5223,11 @@ class Subject:
     @property
     def is_ref(self):
         return self.ref is not None
+
+    @property
+    def is_baseline(self):
+        """A baseline's page (`baseline_detail_page`: its `ref` is the baseline's, `kind` "baseline")."""
+        return self.ref is not None and self.ref.get("kind") == "baseline"
 
 
 def load_schematic(site, s):
@@ -6008,7 +6043,8 @@ def licence_html(s, sv_text):
 
 def reproduce_html(s):
     t = s.t
-    src = (f"tasks/{t.name}/{posixpath.relpath(s.ref['sv'], t.dir)}" if s.ref is not None
+    src = (s.ref["sv"][len("svgolf/"):] if s.is_baseline
+           else f"tasks/{t.name}/{posixpath.relpath(s.ref['sv'], t.dir)}" if s.ref is not None
            else f"{s.rec['record_hash']}.sv")
     # a clocked task is weighed through the clocked flow (`--seq`, as its record was): without it the comb flow
     # refuses the netlist's flops
@@ -6306,6 +6342,8 @@ DETAIL_TABS = (("source", "Source and proof"), ("writeup", "Writeup"), ("schemat
                ("charts", "Charts"), ("reproduce", "Reproduce and verify"))
 NO_CHART = "No chart: this design has no ranked numbers to plot."
 NO_WRITEUP_REFERENCE = "No writeup: writeups belong to records, and this proof of par's design has no record."
+NO_WRITEUP_BASELINE = ("No writeup: writeups belong to records, and a baseline is a comparison design, not a record; "
+                       "the task page's Baselines card says what it is.")
 
 
 def card_row(cards):
@@ -6396,6 +6434,10 @@ def proof_line_html(s):
     today's."""
     t, rec = s.t, s.rec
     statement = page.link(rel_link(s.here, f"{t.page}#spec"), "the task's statement")
+    if s.is_baseline:
+        return (f'<p class="proof-line">{page.badge("proved, banlist lifted", "banned")} {statement} · '
+                f"{param_range_html(t)} · checked with the task's banlist lifted ({code('check.py --lift-banlist')}); "
+                "the check with the banlist still rejects the design, which uses a banned operator: not rankable</p>")
     if rec is not None and t.statement is not None and lb.statement_mismatch(rec, t.statement):
         return (f'<p class="proof-line">{page.badge("proved", "draft")} against another version of {statement} than '
                 f"today's: {esc(lb.statement_mismatch(rec, t.statement))}.</p>")
@@ -6727,6 +6769,50 @@ def reference_detail_page(site, t, ref, ge_tables):
     })
     site.page(here, f"{task_word(t)} reference {ref['stem']}", body, scripts=("charts.js",), scores=True,
               description=f"svGolf {task_word(t)}: {ref['stem']}, a proof of par's design")
+
+
+def baseline_detail_page(site, t, b, ge_tables):
+    """The detail page of a baseline with a banned operator (tasks/<t>/baselines/<stem>.html, beside its downloads;
+    decided 2026-11-30): a reference page's sections and tabs (`reference_detail_page`: the numbers of every view, the
+    sources with the proof, the schematics, the charts, reproduce), with a baseline's words: proved with the banlist
+    lifted, never an entry, not ranked."""
+    here = baseline_page(t, b)
+    ref = dict(b, kind="baseline", sha256=sha256(read_bytes(b["sv"])), record_hash=None)
+    s = Subject(t, here, ref=ref)
+    status = page.badge("baseline: banned operator, not ranked", "banned")
+    desc = f" {md_inline(b['description'])}" if b.get("description") else ""
+    # the baseline's own sentence first, as the task page's Baselines card and the README give it (content/tasks/<t>.json
+    # `baselines`: what it is, and why it loses on the ranked flow), then what only this page adds
+    lead = (f"<p>A baseline of {task_ref_html(t)}, a design that uses an operator the task bans.{desc} Its kernel-checked "
+            f"proof of the task's statement, {code(posixpath.basename(b['lean']))} ({b['proof_lines']} code lines), is "
+            f"checked with the task's banlist lifted ({code('check.py --lift-banlist')}); the check with the banlist "
+            "still rejects the design. A comparison design: never an entry, and not ranked "
+            f"({page.link(rel_link(here, t.page + '#leaderboard'), 'the leaderboard')} lists it without a rank).</p>")
+    head = detail_head(s, f"Baseline {code(b['stem'])}", status, lead, "baseline")
+    overview, plot, netlist, s7 = detail_sections(site, s, ge_tables)
+    sv_text, lean_text = read_text(b["sv"]), read_text(b["lean"])
+    base = f"tasks/{t.name}/baselines/{b['stem']}"
+    facts = page.card(page.dl([
+        ("task", page.link(rel_link(here, t.page), task_ref_html(t))),
+        ("design", f"{code(posixpath.basename(b['sv']))} sha256 {code(ref['sha256'])}"),
+        ("proof", f"{code(posixpath.basename(b['lean']))}, {b['proof_lines']} code lines, checked with the banlist "
+                  "lifted"),
+        ("ranked", "no: it uses an operator the task bans"),
+        ("downloads", " ".join(page.link(rel_link(here, base + ext), code(b["stem"] + ext))
+                               for ext in (".sv", ".lean"))),
+    ]), tag="section", id_="baseline", title_html="The baseline")
+    sources = sources_card(s, sv_text, lean_text, posixpath.basename(b["sv"]), posixpath.basename(b["lean"]),
+                           b["sv"], b["lean"], b["proof_lines"], [(base + ".sv", "download")])
+    reproduce = page.card(dual(reproduce_html(s), reproduce_pnr_html(site, s7)), tag="section", title_html="Reproduce")
+    body = head + detail_layout(overview, {
+        "source": proof_line_html(s) + sources + card_row([facts]),
+        "writeup": f'<p class="empty">{esc(NO_WRITEUP_BASELINE)}</p>',
+        "schematics": netlist,
+        "charts": chart_pane(plot),
+        "reproduce": reproduce,
+    })
+    site.page(here, f"{task_word(t)} baseline {b['stem']}", body, scripts=("charts.js",), scores=True,
+              description=f"svGolf {task_word(t)}: {b['stem']}, a proved baseline with a banned operator, not ranked")
 
 
 def trusted_pages(site, tasks):
@@ -7933,6 +8019,9 @@ def build_site(*, offline=False, strict=False, revision=None, config=None, denyl
         for ref in t.refs:
             if not ref["record_hash"] and not t.preview:      # a preview has no detail pages (reference_page)
                 reference_detail_page(site, t, ref, ge_tables)
+        for b in t.baselines:
+            if b["score"] and not t.preview:                  # a baseline with a score at the scoring point: its page
+                baseline_detail_page(site, t, b, ge_tables)
         licence_texts(site, t)
     for t in site.explore_tasks:
         explorepage.task_page(site, lbx, t, rel_link, read_text, BuildError,

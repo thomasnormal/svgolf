@@ -840,6 +840,7 @@ ol.board > li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto
 ol.board > li:last-child { border-bottom: 0; }
 ol.board > li.lead { background: var(--good-soft); }
 ol.board > li.par { background: var(--surface-2); }
+ol.board > li.baseline { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface-2) 6px 8px); }   /* a baseline with a banned operator: not ranked (2026-11-30) */
 .board-rank { font: 700 var(--fs-sm)/1 var(--mono); color: var(--text-3); text-align: center; }
 .lead .board-rank { width: 2rem; height: 2rem; display: grid; place-items: center; border: 0; border-radius: 0; color: var(--good-ink); background: var(--surface);
   box-shadow: 0 -2px 0 0 var(--good), 0 2px 0 0 var(--good), -2px 0 0 0 var(--good), 2px 0 0 0 var(--good); }

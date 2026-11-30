@@ -232,6 +232,83 @@ class DetailTest(unittest.TestCase):
                     out.append((t, f"tasks/{t}/reference/{stem}.html", None, stem))
         return out
 
+    def banned_baselines(self):
+        """(task, stem, site path, design file) of every baseline with a banned operator and a score at the scoring
+        point that the site shows (tests/expected.json, with its proof): each has a page of its own since 2026-11-30."""
+        with open(os.path.join(SVGOLF, "tests", "expected.json"), encoding="utf-8") as fh:
+            expected = json.load(fh)["tasks"]
+        out = []
+        for t in self.listed:
+            task = lb.load_task(os.path.join(SVGOLF, "tasks"), t)
+            key = ",".join(f"{k}={v}" for k, v in lb.scoring_point(task).items()) or "default"
+            for stem, e in sorted((expected.get(t) or {}).get("baselines", {}).items()):
+                if e.get("banned") and e.get("lean") and (e.get("scores") or {}).get(key):
+                    out.append((t, stem, f"tasks/{t}/baselines/{stem}.html",
+                                os.path.join(SVGOLF, "tests", t, e.get("sv", f"baselines/{stem}.sv"))))
+        return out
+
+    def test_a_baseline_with_a_banned_operator_has_a_page_like_a_designs(self):
+        """Decided 2026-11-30 (the owner: the baseline "should be listed as a normal solution where I can go and read
+        the code"): every baseline with a banned operator has a detail page of a reference page's kind (the same
+        overview and five tabs: its source and proof, the schematic, the charts, reproduce), its head saying that it
+        uses a banned operator and is not ranked, its proof line that the proof holds with the banlist lifted; the
+        numbers of both views."""
+        pages = self.banned_baselines()
+        self.assertEqual(sorted((t, s) for t, s, _, _ in pages), [("add", "cmp_carry"), ("add", "plus"),
+                                                                    ("mul", "yosys_mul")])
+        for t, stem, path, sv in pages:
+            with self.subTest(page=path):
+                self.assertIn(path, self.files)
+                raw = self.files[path].decode("utf-8")
+                text = text_of(self.page(path))
+                self.assertIn(f"Baseline {stem}", text)
+                self.assertIn("baseline: banned operator, not ranked", text)
+                self.assertIn("checked with the task's banlist lifted", text)
+                self.assertIn("never an entry, and not ranked", text)
+                # its own sentence is the task page's and the README's (content/tasks/<t>.json `baselines`), in the
+                # same words, why Yosys's operator loses on the ranked flow among them (2026-11-30)
+                with open(os.path.join(SVGOLF, "site", "content", "tasks", f"{t}.json"), encoding="utf-8") as fh:
+                    own = json.load(fh)["baselines"][stem]
+                self.assertIn(norm(text_of(build.md_inline(own))), norm(text))
+                self.assertIn(norm(text_of(build.md_inline(own))), norm(text_of(self.page(f"tasks/{t}/index.html"))))
+                if stem in ("plus", "yosys_mul"):
+                    self.assertIn("loses on the ranked flow", own)
+                nav = re.findall(r'<nav class="tabs-nav" aria-label="sections of this page">(.*?)</nav>', raw, re.S)
+                self.assertEqual(re.findall(r'<a href="#([^"]+)">([^<]+)</a>', nav[0]), [(i, n) for i, n in TABS])
+                with open(sv, encoding="utf-8") as fh:
+                    first = next(ln for ln in fh.read().splitlines() if ln.strip())
+                self.assertIn(norm(first.strip())[:40], norm(text))               # the source, to read
+                self.assertIn(f'download="{stem}.sv"', raw)
+                self.assertIn('id="dashboard"', raw)
+                for pdk in ("sky130", "asap7pnr"):                              # the numbers of both views
+                    self.assertRegex(text_of(section(self.page(path, pdk), "dashboard")), r"\d")
+                self.assertIn(f"tasks/{t}/baselines/{stem}.lean", self.files)
+
+    def test_the_board_lists_each_banned_baseline_without_a_rank_and_the_chart_links_it(self):
+        """The task's leaderboard has a row for each baseline with a banned operator (2026-11-30): in its place by
+        score, marked "baseline · banned operator · not ranked", no rank (a dash), linking its page; the records keep
+        their ranks (leaderboard.py's board) and the lead. The score chart's dotted level and its label link the same
+        page, and so does the Baselines card's row."""
+        pages = self.banned_baselines()
+        for t in sorted({t for t, _, _, _ in pages}):
+            with self.subTest(task=t):
+                task_html = self.page(f"tasks/{t}/index.html")
+                board = section(task_html, "leaderboard")
+                rows = re.findall(r'<li(?: class="(lead|par|baseline)")?><span class="board-rank">(.*?)</span>', board)
+                mine = [stem for tt, stem, _, _ in pages if tt == t]
+                self.assertEqual(sum(1 for k, _ in rows if k == "baseline"), len(mine))
+                for k, rank in rows:
+                    if k == "baseline":
+                        self.assertTrue(rank.startswith('<span aria-label="not ranked">–'), rank)
+                ranks = [rank for k, rank in rows if k in ("", "lead")]
+                self.assertEqual(ranks[:1], ["1"])                             # the lead keeps its rank
+                for stem in mine:
+                    self.assertIn(f'<a href="baselines/{stem}.html"><code>{stem}</code></a>', board)
+                    score = section(task_html, "score")
+                    self.assertIn(f'<a href="baselines/{stem}.html" aria-label="{stem}"><g class="level-mark"', score)
+                    self.assertIn(f'<a href="baselines/{stem}.html"><code>{stem}</code></a>',
+                                  section(task_html, "baselines"))
+
     def test_every_record_and_every_reference_has_a_detail_page(self):
         pages = self.detail_pages()
         self.assertGreaterEqual(len(pages), 18)
@@ -1050,10 +1127,12 @@ class DetailTest(unittest.TestCase):
         self.assertTrue(offered)
         for p in offered:
             t, name = p.split("/")[1], p.rsplit("/", 1)[1]
+            # (since 2026-11-30 a baseline with a banned operator has a page, and so its picture)
+            baselines = {lb.sha256_file(sv)[:16] for tt, _, _, sv in self.banned_baselines() if tt == t}
             self.assertTrue(any(name.split(".")[0] == (r["files"]["sv"]["sha256"][:16]) for r in self.recs
                                 if r["task"] == t) or any(name.split(".")[0] == self.ref_sha(t, st)[:16]
-                                                          for tt, _, rr, st in self.detail_pages() if tt == t and st),
-                            p)
+                                                          for tt, _, rr, st in self.detail_pages() if tt == t and st)
+                            or name.split(".")[0] in baselines, p)
 
     def test_a_drawing_comes_with_netlistsvgs_notice(self):
         """The drawings are derived from netlistsvg's default skin (MIT, NOTICE): every page that shows one names the

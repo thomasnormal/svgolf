@@ -159,7 +159,9 @@ def key_of(sha):
 
 def designs(task):
     """The designs of `task` that get a page: [{sha256, src (svgolf-relative), names}], by sha256. A reference's
-    record has the reference's own file, so it is the same design; a design file shared by two entries is one."""
+    record has the reference's own file, so it is the same design; a design file shared by two entries is one. A
+    baseline with a banned operator and a proof (tests/expected.json; since 2026-11-30 it has a page of its own,
+    site/build.py `baseline_detail_page`) is one too."""
     tj = load_json(os.path.join(TASKS, task, "task.json"))
     out = {}
 
@@ -176,6 +178,10 @@ def designs(task):
         if f.endswith(".json"):
             rec = load_json(os.path.join(rdir, f))
             add(f"leaderboard/data/{task}/{f[:-5]}.sv", "record " + rec["record_hash"])
+    expected = load_json(os.path.join(SVGOLF, "tests", "expected.json"))
+    for stem, e in sorted(((expected.get("tasks") or {}).get(task) or {}).get("baselines", {}).items()):
+        if e.get("banned") and e.get("lean"):
+            add(f"tests/{task}/" + e.get("sv", f"baselines/{stem}.sv"), "baseline " + stem)
     for d in out.values():
         d["names"].sort()
     return [out[k] for k in sorted(out)]

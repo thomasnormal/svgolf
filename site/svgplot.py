@@ -360,7 +360,8 @@ def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_f
     (YYYY-MM-DD), value (the score), score (its exact integer, for the order of equal values),
     tip (lines), href, attrs, banned. `par`: {"value", "label"} or None, and its "note" under "PAR" in the margin
     ("proved" unless it says otherwise: an exploration task's par is "unproved"). `levels`: the baselines,
-    dicts with id, name, value, banned, tip. `until`: the date the chart is as of (YYYY-MM-DD).
+    dicts with id, name, value, banned, tip, and href (the baseline's page: its level and its label link it).
+    `until`: the date the chart is as of (YYYY-MM-DD).
     The step line is the best score so far, from the first entry to the right edge; a dot that set
     a new best is drawn larger. `compact`: the phone drawing (SCORE_COMPACT), whose baselines are
     unlabelled levels (the page names them under the chart). `desc_tail`: the description's last
@@ -394,11 +395,13 @@ def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_f
     labels = []
     for lv in sorted(levels, key=lambda lv: (-lv["value"], lv["id"])):
         y = ys(lv["value"])
-        parts.append(f'<g class="level-mark" data-kind="baseline" data-id="{_esc(lv["id"])}" '
-                     f'data-tip="{_esc(chr(10).join(lv["tip"]))}">'
-                     f'<title>{_esc(" · ".join(lv["tip"]))}</title>'
-                     f'<line class="level" x1="{_f(fr.left)}" x2="{_f(fr.right)}" y1="{_f(y)}" y2="{_f(y)}"/>'
-                     f'<line class="level-hit" x1="{_f(fr.left)}" x2="{_f(fr.right)}" y1="{_f(y)}" y2="{_f(y)}"/></g>')
+        g = (f'<g class="level-mark" data-kind="baseline" data-id="{_esc(lv["id"])}" '
+             f'data-tip="{_esc(chr(10).join(lv["tip"]))}">'
+             f'<title>{_esc(" · ".join(lv["tip"]))}</title>'
+             f'<line class="level" x1="{_f(fr.left)}" x2="{_f(fr.right)}" y1="{_f(y)}" y2="{_f(y)}"/>'
+             f'<line class="level-hit" x1="{_f(fr.left)}" x2="{_f(fr.right)}" y1="{_f(y)}" y2="{_f(y)}"/></g>')
+        # a level links the baseline's page when it has one (`href`, decided 2026-11-30), as a mark links its design's
+        parts.append(f'<a href="{_esc(lv["href"])}" aria-label="{_esc(lv["name"])}">{g}</a>' if lv.get("href") else g)
         labels.append((y, "level", lv))
         if compact:
             parts.append(marker("baseline", fr.right - 5, y, lv.get("banned"), 3))
@@ -422,11 +425,13 @@ def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_f
                          f'<text class="lv-note" x="{_f(lx)}" y="{_f(ly + 12)}">{_esc(value_fmt(item["value"]))}'
                          f' · {_esc(item.get("note", "proved"))}</text>')
         else:
-            parts.append(f'<g class="lv-label" data-tip="{_esc(chr(10).join(item["tip"]))}">'
-                         f'{marker("baseline", lx + 3, ly - 3, item.get("banned"), 3)}'
-                         f'<text class="lv-name" x="{_f(lx + 11)}" y="{_f(ly + 1)}">{_esc(item["name"])}</text>'
-                         f'<text class="lv-note" x="{_f(lx + 11)}" y="{_f(ly + 12)}">{_esc(value_fmt(item["value"]))}'
-                         f' · {"banned op" if item.get("banned") else "baseline"}</text></g>')
+            g = (f'<g class="lv-label" data-tip="{_esc(chr(10).join(item["tip"]))}">'
+                 f'{marker("baseline", lx + 3, ly - 3, item.get("banned"), 3)}'
+                 f'<text class="lv-name" x="{_f(lx + 11)}" y="{_f(ly + 1)}">{_esc(item["name"])}</text>'
+                 f'<text class="lv-note" x="{_f(lx + 11)}" y="{_f(ly + 12)}">{_esc(value_fmt(item["value"]))}'
+                 f' · {"banned op" if item.get("banned") else "baseline"}</text></g>')
+            parts.append(f'<a href="{_esc(item["href"])}" aria-label="{_esc(item["name"])}">{g}</a>'
+                         if item.get("href") else g)
     # the best score so far, in the order the entries are drawn along the axis
     order = sorted(dated, key=lambda e: (at[e["id"]], e["score"], e["id"]))
     best, stair, setters = None, [], set()

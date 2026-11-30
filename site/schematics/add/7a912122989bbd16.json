@@ -1,0 +1,429 @@
+{
+ "cell_area_e4um2": {
+  "and2_1": 62560,
+  "nand2_1": 37536,
+  "or2_1": 62560,
+  "xnor2_1": 87584,
+  "xor2_1": 87584
+ },
+ "display": {
+  "area_e4um2_sky130": 1151104,
+  "cell_hist_sky130": {
+   "nand2_1": 12,
+   "xor2_1": 8
+  },
+  "cells_sky130": 20,
+  "critical": {
+   "cells": 8,
+   "edge": "r",
+   "output": "s[3]"
+  },
+  "delay_ps_sky130": 978,
+  "drawn": "full",
+  "drawn_cells": 20,
+  "params": {
+   "N": 4
+  },
+  "path": [
+   {
+    "arrival_ps": 114.4,
+    "cell": null,
+    "edge": "f",
+    "inst": null,
+    "net": "a[0]",
+    "slew_ps": 22.5
+   },
+   {
+    "arrival_ps": 302.4,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_20_",
+    "net": "_05_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 374.2,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_21_",
+    "net": "_06_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 461.4,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_22_",
+    "net": "_07_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 511.0,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_24_",
+    "net": "_09_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 598.3,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_25_",
+    "net": "_10_",
+    "slew_ps": 80.3
+   },
+   {
+    "arrival_ps": 651.6,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_26_",
+    "net": "_11_",
+    "slew_ps": 53.7
+   },
+   {
+    "arrival_ps": 742.3,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_27_",
+    "net": "_12_",
+    "slew_ps": 80.2
+   },
+   {
+    "arrival_ps": 977.5,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_34_",
+    "net": "s[3]",
+    "slew_ps": 247.2
+   }
+  ],
+  "repaired_sha256": "d15c467d388b01e2a44448f843f6fc9270947e229fe95569eb2ed5d942a60aa0",
+  "svg_bytes": 15623,
+  "svg_sha256": "72606d45b95939ea34f4494805e3fdd814cd7d8e3134a283e7562199514df6ab"
+ },
+ "schema": "svgolf-schematic/1",
+ "scored": {
+  "area_e4um2_sky130": 4979776,
+  "cell_hist_sky130": {
+   "and2_1": 12,
+   "nand2_1": 42,
+   "or2_1": 6,
+   "xnor2_1": 6,
+   "xor2_1": 20
+  },
+  "cells_sky130": 86,
+  "critical": {
+   "cells": 32,
+   "edge": "r",
+   "output": "s[15]"
+  },
+  "delay_ps_sky130": 3143,
+  "legality": {
+   "cells_outside_tables": 0,
+   "over_max_capacitance": 0,
+   "over_max_transition": 0,
+   "table_reads_outside": 0,
+   "worst_load_ratio": 0.144,
+   "worst_transition_ratio": 0.178
+  },
+  "liberty_sha256": "ef34f999d582044cad9c1f4d5422504ae99702ad42baa432d75215476e5d23d5",
+  "netlist_sha256": "e5ecfa16f4c98115cd6360e080f6ab93db9609ef04c3582756988bb9a7377c0f",
+  "params": {
+   "N": 16
+  },
+  "path": [
+   {
+    "arrival_ps": 114.4,
+    "cell": null,
+    "edge": "f",
+    "inst": null,
+    "net": "b[0]",
+    "slew_ps": 22.5
+   },
+   {
+    "arrival_ps": 302.4,
+    "cell": "xor2_1",
+    "edge": "r",
+    "inst": "_088_",
+    "net": "_041_",
+    "slew_ps": 190.5
+   },
+   {
+    "arrival_ps": 374.2,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_089_",
+    "net": "_042_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 461.4,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_090_",
+    "net": "_043_",
+    "slew_ps": 80.1
+   },
+   {
+    "arrival_ps": 511.0,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_092_",
+    "net": "_045_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 598.3,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_093_",
+    "net": "_046_",
+    "slew_ps": 80.3
+   },
+   {
+    "arrival_ps": 651.6,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_094_",
+    "net": "_047_",
+    "slew_ps": 53.7
+   },
+   {
+    "arrival_ps": 742.3,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_095_",
+    "net": "_048_",
+    "slew_ps": 80.2
+   },
+   {
+    "arrival_ps": 791.9,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_097_",
+    "net": "_050_",
+    "slew_ps": 45.9
+   },
+   {
+    "arrival_ps": 879.2,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_098_",
+    "net": "_051_",
+    "slew_ps": 80.3
+   },
+   {
+    "arrival_ps": 932.5,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_099_",
+    "net": "_052_",
+    "slew_ps": 53.7
+   },
+   {
+    "arrival_ps": 1024.4,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_100_",
+    "net": "_053_",
+    "slew_ps": 81.8
+   },
+   {
+    "arrival_ps": 1078.1,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_101_",
+    "net": "_054_",
+    "slew_ps": 31.4
+   },
+   {
+    "arrival_ps": 1158.9,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_102_",
+    "net": "_055_",
+    "slew_ps": 80.3
+   },
+   {
+    "arrival_ps": 1212.2,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_103_",
+    "net": "_056_",
+    "slew_ps": 53.7
+   },
+   {
+    "arrival_ps": 1304.0,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_104_",
+    "net": "_057_",
+    "slew_ps": 81.8
+   },
+   {
+    "arrival_ps": 1357.7,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_105_",
+    "net": "_058_",
+    "slew_ps": 31.4
+   },
+   {
+    "arrival_ps": 1438.5,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_106_",
+    "net": "_059_",
+    "slew_ps": 80.3
+   },
+   {
+    "arrival_ps": 1487.0,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_107_",
+    "net": "_060_",
+    "slew_ps": 48.0
+   },
+   {
+    "arrival_ps": 1656.3,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_108_",
+    "net": "_061_",
+    "slew_ps": 52.2
+   },
+   {
+    "arrival_ps": 1712.7,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_109_",
+    "net": "_062_",
+    "slew_ps": 34.2
+   },
+   {
+    "arrival_ps": 1852.9,
+    "cell": "and2_1",
+    "edge": "r",
+    "inst": "_110_",
+    "net": "_063_",
+    "slew_ps": 84.5
+   },
+   {
+    "arrival_ps": 1902.3,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_111_",
+    "net": "_064_",
+    "slew_ps": 48.0
+   },
+   {
+    "arrival_ps": 2071.7,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_113_",
+    "net": "_065_",
+    "slew_ps": 52.3
+   },
+   {
+    "arrival_ps": 2120.6,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_120_",
+    "net": "_002_",
+    "slew_ps": 33.8
+   },
+   {
+    "arrival_ps": 2260.8,
+    "cell": "and2_1",
+    "edge": "r",
+    "inst": "_121_",
+    "net": "_003_",
+    "slew_ps": 84.5
+   },
+   {
+    "arrival_ps": 2310.1,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_122_",
+    "net": "_004_",
+    "slew_ps": 48.0
+   },
+   {
+    "arrival_ps": 2479.5,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_124_",
+    "net": "_005_",
+    "slew_ps": 52.3
+   },
+   {
+    "arrival_ps": 2528.5,
+    "cell": "nand2_1",
+    "edge": "r",
+    "inst": "_131_",
+    "net": "_011_",
+    "slew_ps": 33.8
+   },
+   {
+    "arrival_ps": 2668.6,
+    "cell": "and2_1",
+    "edge": "r",
+    "inst": "_132_",
+    "net": "_012_",
+    "slew_ps": 84.5
+   },
+   {
+    "arrival_ps": 2717.9,
+    "cell": "nand2_1",
+    "edge": "f",
+    "inst": "_133_",
+    "net": "_013_",
+    "slew_ps": 48.0
+   },
+   {
+    "arrival_ps": 2887.4,
+    "cell": "and2_1",
+    "edge": "f",
+    "inst": "_135_",
+    "net": "_014_",
+    "slew_ps": 52.3
+   },
+   {
+    "arrival_ps": 3143.3,
+    "cell": "xnor2_1",
+    "edge": "r",
+    "inst": "_139_",
+    "net": "s[15]",
+    "slew_ps": 264.5
+   }
+  ],
+  "ppa_pins_sha256": "d66a6086a37a97f5985266057051979fb6a8a3c557d3ef9c42acc1b5e41502d8",
+  "ppa_version": "sky130_a0_v3",
+  "repair": {
+   "buffers": 0,
+   "cells_before": 86,
+   "method": "buffer_trees_v1",
+   "netlist_sha256": "70d654436a405d06bbb86e3007b25b4e76bc734fbe1e756fdbedd7e358b75bc5",
+   "nets_buffered": 0,
+   "rounds": 1,
+   "tie_cells": 0
+  },
+  "setup": {
+   "input_drive": "sky130_fd_sc_hd__buf_8",
+   "pi_slew_ps": 50,
+   "po_load_ff": 10,
+   "tables": "no extrapolation",
+   "wires": "none"
+  },
+  "unit_depth": 33
+ },
+ "sv_sha256": "7a912122989bbd16b2f67e0a78910c7bee554b4bf70d01e73ad8eab55754bf0d",
+ "task": "add",
+ "tools": {
+  "elkjs": "0.3.0",
+  "netlistsvg": "1.0.2",
+  "skin_sha256": "de50376718060bd4c77b5c0006949db9e633966e0ff18c5d5866276f5379fb99",
+  "yosys": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+ }
+}
