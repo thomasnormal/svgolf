@@ -1,6 +1,12 @@
 <h1>fip with its product as an unsigned core and sign rows</h1>
 
-<p>The inner-product form <a href="fip.sv"><code>fip</code></a> with one change in its cell: the signed 18 x 18 product is written as one unsigned 18 x 18 product, two conditional sign rows and a corner term. The cell stops being the slowest module, the period falls to the row's 1,809 ps, and the score goes from 0.711 to 0.685 × <a href="par.sv">par</a>, the board's best when it was entered.</p>
+<p>The inner-product form <a href="fip.sv"><code>fip</code></a> with one change in its cell: the signed $18 \times 18$ product is written as one unsigned $18 \times 18$ product, two conditional sign rows and a corner term. The cell stops being the slowest module, the period falls to the row's 1,809 ps, and the score goes from 0.711 to 0.685 × <a href="par.sv">par</a>, the board's best when it was entered.</p>
+
+<p>Figure 1 shows where the change sits in the machine: the cell, of which the array has 8,192.</p>
+
+<figure data-figure="gemm-fip-sign" data-alt="The inner-product machine at LGE = 7: the weight memory outside; the control, the weight correction, the activation buffer and the skew, an array of 128 rows of 64 cells with their sums and output stages, and the result FIFO; the cell marked.">
+<figcaption>The machine of fip and the entries built on it, at the scored size; the accent marks what this entry changes from fip.</figcaption>
+</figure>
 
 <h2>What it was built on</h2>
 
@@ -45,11 +51,11 @@
 
 <h2>Why the product is exact</h2>
 
-<p>Read the 18 bits of <code>a</code> and <code>b</code> as unsigned numbers u<sub>a</sub> and u<sub>b</sub>. In two's complement a = u<sub>a</sub> &minus; 2<sup>18</sup>&middot;a[17] and b = u<sub>b</sub> &minus; 2<sup>18</sup>&middot;b[17], so a&middot;b = u<sub>a</sub>u<sub>b</sub> &minus; 2<sup>18</sup>&middot;a[17]&middot;u<sub>b</sub> &minus; 2<sup>18</sup>&middot;b[17]&middot;u<sub>a</sub> + 2<sup>36</sup>&middot;a[17]&middot;b[17]. The core is the first term, exactly (36 bits); <code>{12'b0, b, 18'b0}</code> is 2<sup>18</sup>&middot;u<sub>b</sub>, subtracted when <code>a</code> is negative, and <code>{12'b0, a, 18'b0}</code> is 2<sup>18</sup>&middot;u<sub>a</sub>, subtracted when <code>b</code> is; <code>48'sh001000000000</code> is 2<sup>36</sup>, added when both are. So <code>p</code> is a&middot;b modulo 2<sup>48</sup>. Both operands lie in [&minus;2<sup>17</sup>, 2<sup>17</sup>), so |a&middot;b| &le; 2<sup>34</sup> &lt; 2<sup>47</sup>, and a 48-bit two's-complement value in that range is the integer itself: <code>p</code> equals fip's <code>a * b</code> for every one of the 2<sup>36</sup> operand pairs, and so do the low SW = 33 + LGE bits the cell adds into its sum chain. The check's simulations agree (every result right at the four check points, the gate netlist at LGE = 2, the scored job twice); the argument is what covers every input.</p>
+<p>Read the 18 bits of <code>a</code> and <code>b</code> as unsigned numbers $u_a$ and $u_b.$ In two's complement $a = u_a - 2^{18} \cdot a[17]$ and $b = u_b - 2^{18} \cdot b[17],$ so $$a \cdot b = u_a u_b - 2^{18} \cdot a[17] \cdot u_b - 2^{18} \cdot b[17] \cdot u_a + 2^{36} \cdot a[17] \cdot b[17].$$ The core is the first term, exactly (36 bits); <code>{12'b0, b, 18'b0}</code> is $2^{18} \cdot u_b,$ subtracted when <code>a</code> is negative, and <code>{12'b0, a, 18'b0}</code> is $2^{18} \cdot u_a,$ subtracted when <code>b</code> is; <code>48'sh001000000000</code> is $2^{36},$ added when both are. So <code>p</code> is $a \cdot b$ modulo $2^{48}.$ Both operands lie in $[-2^{17}, 2^{17}),$ so $|a \cdot b| \le 2^{34} < 2^{47}$, and a 48-bit two's-complement value in that range is the integer itself: <code>p</code> equals fip's <code>a * b</code> for every one of the $2^{36}$ operand pairs, and so do the low SW = 33 + LGE bits the cell adds into its sum chain. The check's simulations agree (every result right at the four check points, the gate netlist at LGE = 2, the scored job twice); the argument is what covers every input.</p>
 
 <h2>What did not work</h2>
 
-<p>The player's first version had the corner term at 2<sup>32</sup> instead of 2<sup>36</sup>; the check refused it with wrong results (the player's notes).</p>
+<p>The player's first version had the corner term at $2^{32}$ instead of $2^{36}$; the check refused it with wrong results (the player's notes).</p>
 
 <h2>The proof</h2>
 

@@ -1,10 +1,16 @@
 <h1>fip_row_csa4 with a 17-bit offset cell product</h1>
 
-<p>The same player's <a href="fip_row_csa4.sv"><code>fip_row_csa4</code></a> with a new product in its cell: each pre-added operand is offset by 2<sup>15</sup> into a 17-bit unsigned number, one unsigned 17 x 17 product is taken, and two shifted subtractions and a constant restore the signed product exactly. The cell becomes 6.7 % smaller and its own period falls from 1,699 to 1,652 ps; the row, at 1,704 ps, still sets the clock, so the gain is in area: the score goes from 0.645 to 0.614 × <a href="par.sv">par</a>, the board's best when it was entered.</p>
+<p>The same player's <a href="fip_row_csa4.sv"><code>fip_row_csa4</code></a> with a new product in its cell: each pre-added operand is offset by $2^{15}$ into a 17-bit unsigned number, one unsigned $17 \times 17$ product is taken, and two shifted subtractions and a constant restore the signed product exactly. The cell becomes 6.7 % smaller and its own period falls from 1,699 to 1,652 ps; the row, at 1,704 ps, still sets the clock, so the gain is in area: the score goes from 0.645 to 0.614 × <a href="par.sv">par</a>, the board's best when it was entered.</p>
+
+<p>Figure 1 shows where the change sits in the machine: the cell, of which the array has 8,192.</p>
+
+<figure data-figure="gemm-fip-row-csa4-off17" data-alt="The inner-product machine at LGE = 7: the weight memory outside; the control, the weight correction, the activation buffer and the skew, an array of 128 rows of 64 cells with their sums and output stages, and the result FIFO; the cell marked.">
+<figcaption>The machine of fip and the entries built on it, at the scored size; the accent marks what this entry changes from fip_row_csa4.</figcaption>
+</figure>
 
 <h2>What it was built on</h2>
 
-<p>The design file is fip_row_csa4's (<a href="fip_row_csa4.sv"><code>tasks/gemm/reference/fip_row_csa4.sv</code></a>, the same player's entry) with 7 lines of the cell module <code>gemm_cellf</code> replaced by 10: the sign-row product (an unsigned 18 x 18 core, two conditional sign rows and a corner term) gives way to the offset form. The other 690 lines are fip_row_csa4's, and the declaration is fip_row_csa4's byte for byte. The file keeps fip's header comment, which still names fip and its generator.</p>
+<p>The design file is fip_row_csa4's (<a href="fip_row_csa4.sv"><code>tasks/gemm/reference/fip_row_csa4.sv</code></a>, the same player's entry) with 7 lines of the cell module <code>gemm_cellf</code> replaced by 10: the sign-row product (an unsigned $18 \times 18$ core, two conditional sign rows and a corner term) gives way to the offset form. The other 690 lines are fip_row_csa4's, and the declaration is fip_row_csa4's byte for byte. The file keeps fip's header comment, which still names fip and its generator.</p>
 
 <pre><code>--- reference/fip_row_csa4.sv
 +++ reference/fip_row_csa4_off17.sv
@@ -36,17 +42,17 @@
 
 <h2>Why the product is exact</h2>
 
-<p>The operands. The cell registers <code>a</code> = w<sub>0</sub> + x<sub>1</sub> and <code>b</code> = w<sub>1</sub> + x<sub>0</sub>: a signed 16-bit weight plus an unsigned 16-bit activation. So each lies in [&minus;2<sup>15</sup>, 2<sup>15</sup> + 2<sup>16</sup> &minus; 2] = [&minus;32,768, 98,302], whatever the weights and activations are; the registers are 18 bits wide.</p>
+<p>The operands. The cell registers <code>a</code> $= w_0 + x_1$ and <code>b</code> $= w_1 + x_0{:}$ a signed 16-bit weight plus an unsigned 16-bit activation. So each lies in $[-2^{15},\ 2^{15} + 2^{16} - 2] = [-32{,}768,\ 98{,}302],$ whatever the weights and activations are; the registers are 18 bits wide.</p>
 
-<p>The encoding. <code>au</code> = a + 2<sup>15</sup> lies in [0, 2<sup>17</sup> &minus; 2], so it fits the 17-bit <code>au</code> exactly: <code>$unsigned(a) + 18'd32768</code> is an 18-bit sum cut to its low 17 bits, which loses nothing in this range (likewise <code>bu</code> = b + 2<sup>15</sup>). Only the low 17 bits of <code>a</code> and <code>b</code> enter these sums, so the registers' top bits are no longer read: synthesis drops them, 2 flip-flops fewer per cell, 16,384 in all. The form relies on the range: a value outside it would be encoded wrongly, but the pre-adders cannot produce one.</p>
+<p>The encoding. <code>au</code> $= a + 2^{15}$ lies in $[0, 2^{17} - 2],$ so it fits the 17-bit <code>au</code> exactly: <code>$unsigned(a) + 18'd32768</code> is an 18-bit sum cut to its low 17 bits, which loses nothing in this range (likewise <code>bu</code> $= b + 2^{15}$). Only the low 17 bits of <code>a</code> and <code>b</code> enter these sums, so the registers' top bits are no longer read: synthesis drops them, 2 flip-flops fewer per cell, 16,384 in all. The form relies on the range: a value outside it would be encoded wrongly, but the pre-adders cannot produce one.</p>
 
-<p>The product. <code>core</code> = au&middot;bu is exact in its 34 bits (both factors are below 2<sup>17</sup>). Since a = au &minus; 2<sup>15</sup> and b = bu &minus; 2<sup>15</sup>, a&middot;b = au&middot;bu &minus; 2<sup>15</sup>&middot;au &minus; 2<sup>15</sup>&middot;bu + 2<sup>30</sup>, which is what <code>p</code> computes: the core, minus <code>au</code> and <code>bu</code> each shifted left by 15 bits, plus the constant <code>48'sd1073741824</code> = 2<sup>30</sup>, all at 48 bits. So <code>p</code> is a&middot;b modulo 2<sup>48</sup>, and since |a&middot;b| &le; 98,302<sup>2</sup> &lt; 2<sup>34</sup>, far inside the 48-bit two's-complement range, <code>p</code> is a&middot;b itself: the same value as fip_row_csa4's <code>p</code> for every pair of operands the pre-adders can produce, and so are the low SW = 33 + LGE bits the cell adds into its sum chain.</p>
+<p>The product. <code>core</code> $= \mathit{au} \cdot \mathit{bu}$ is exact in its 34 bits (both factors are below $2^{17}$). Since $a = \mathit{au} - 2^{15}$ and $b = \mathit{bu} - 2^{15},$ $$a \cdot b = \mathit{au} \cdot \mathit{bu} - 2^{15} \cdot \mathit{au} - 2^{15} \cdot \mathit{bu} + 2^{30},$$ which is what <code>p</code> computes: the core, minus <code>au</code> and <code>bu</code> each shifted left by 15 bits, plus the constant <code>48'sd1073741824</code> $= 2^{30},$ all at 48 bits. So <code>p</code> is $a \cdot b$ modulo $2^{48},$ and since $|a \cdot b| \le 98{,}302^2 < 2^{34}$, far inside the 48-bit two's-complement range, <code>p</code> is a&middot;b itself: the same value as fip_row_csa4's <code>p</code> for every pair of operands the pre-adders can produce, and so are the low SW = 33 + LGE bits the cell adds into its sum chain.</p>
 
-<p>Every accumulated sum. Nothing after the cell changes, so the sum chain, the weight and activation corrections and the 48-bit accumulator see the same values as in fip_row_csa4, and every dot product is fip_row_csa4's: exact (a tile's sum stays below 2<sup>38</sup> at LGE = 7, inside its SW = 40 bits, and a whole job's below 2<sup>43</sup>, inside the 48-bit accumulator).</p>
+<p>Every accumulated sum. Nothing after the cell changes, so the sum chain, the weight and activation corrections and the 48-bit accumulator see the same values as in fip_row_csa4, and every dot product is fip_row_csa4's: exact (a tile's sum stays below $2^{38}$ at LGE = 7, inside its SW = 40 bits, and a whole job's below $2^{43}$, inside the 48-bit accumulator).</p>
 
-<p>Where the correction sits and what it costs. It is applied inside the cell, in the same cycle as the product: two shifted subtractions and a constant, unconditionally, with no multiplexer, where the sign-row form needed an 18 x 18 core, two conditional rows and a conditional corner term. The table below has what it costs and saves.</p>
+<p>Where the correction sits and what it costs. It is applied inside the cell, in the same cycle as the product: two shifted subtractions and a constant, unconditionally, with no multiplexer, where the sign-row form needed an $18 \times 18$ core, two conditional rows and a conditional corner term. The table below has what it costs and saves.</p>
 
-<p>The check's simulations agree (every result right at the four check points, the gate netlist at LGE = 2, the scored job twice). So does an independent bit-level model of the cell and the row: a&middot;b for every operand value against 20 corner values, for 4,000,000 random pairs, and 30,000 whole dot products at three array sizes, up to the scored 4,096 terms. The argument is what covers every input.</p>
+<p>The check's simulations agree (every result right at the four check points, the gate netlist at LGE = 2, the scored job twice). So does an independent bit-level model of the cell and the row: $a \cdot b$ for every operand value against 20 corner values, for 4,000,000 random pairs, and 30,000 whole dot products at three array sizes, up to the scored 4,096 terms. The argument is what covers every input.</p>
 
 <h2>Why it scores as it does</h2>
 
@@ -69,7 +75,7 @@
 
 <h2>What did not work</h2>
 
-<p>Before the offset form the player tried four other changes on fip_row_csa4 (the player's notes; the numbers are from its own runs, not the rating machine): a plain signed 18 x 18 multiply in the cell, which made the cell the slowest module (1,903 ps); 3-bit and 2-bit carry-select slices in the row, which sped the row up but left the cell, then at 1,702 ps, setting the clock, for less than 0.2 %; activation chunks half as long, which halves the activation memory but needs 6,691,073 cycles per job instead of 4,573,825 (0.857 × par); and a result FIFO of 8 entries instead of 16, which the check refused because the declared cycle count no longer held.</p>
+<p>Before the offset form the player tried four other changes on fip_row_csa4 (the player's notes; the numbers are from its own runs, not the rating machine): a plain signed $18 \times 18$ multiply in the cell, which made the cell the slowest module (1,903 ps); 3-bit and 2-bit carry-select slices in the row, which sped the row up but left the cell, then at 1,702 ps, setting the clock, for less than 0.2 %; activation chunks half as long, which halves the activation memory but needs 6,691,073 cycles per job instead of 4,573,825 (0.857 × par); and a result FIFO of 8 entries instead of 16, which the check refused because the declared cycle count no longer held.</p>
 
 <h2>The proof</h2>
 

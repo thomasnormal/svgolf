@@ -5,8 +5,14 @@ fip_row_off17_fifo8hi_add44_csa3. The prior complete checker passed extraction,
 four-state, hierarchy, the LGE=2/LAT=3 netlist point, and all reduced checks;
 its only failure was the scored declaration: 4,588,697 declared cycles versus
 4,589,697 measured. This new declaration adds the measured 1,000-cycle
-scored-size backpressure term only when n/e &gt;= 32 and batch/(2e) &gt;= 16;
+scored-size backpressure term only when $n/e \ge 32$ and $\mathit{batch}/(2e) \ge 16;$
 all reduced points remain unchanged.</p>
+
+<p>Figure 1 shows where the change sits in the machine: the top module (the result FIFO's depth), the row's writeback and the two correction trees.</p>
+
+<figure data-figure="gemm-fip-row-off17-fifo8hi-add44-csa3-fix1000" data-alt="The inner-product machine at LGE = 7: the weight memory outside; the control, the weight correction, the activation buffer and the skew, an array of 128 rows of 64 cells with their sums and output stages, and the result FIFO; the control, the FIFO, the sums and both correction units marked.">
+<figcaption>The machine of fip and the entries built on it, at the scored size; the accent marks what this entry changes from fip_row_off17_csa3.</figcaption>
+</figure>
 
 <p>The hierarchy measurement is area 3,168,641.10276 um2, 19,922,944 SRAM bits
 (752,945.72544 um2), 1,652 ps composed period set by gemm_cellf, and 1,617 ps

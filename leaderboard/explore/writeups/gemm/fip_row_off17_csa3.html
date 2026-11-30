@@ -2,6 +2,12 @@
 
 <p>The same player's <a href="fip_row_csa4_off17.sv"><code>fip_row_csa4_off17</code></a> with its row's accumulator adder cut finer again: sixteen 3-bit carry-select slices instead of twelve 4-bit ones, the step <a href="fip_row_csa4.sv"><code>fip_row_csa4</code></a> took from <a href="fip_row_csa.sv"><code>fip_row_csa</code></a>, at the next granularity. With the offset cell the cell is no longer the limit, so the faster row pays: the row's period falls from 1,704 to 1,664 ps, the row still the slowest module, and the score goes from 0.614 to 0.600 × <a href="par.sv">par</a>, the board's best when it was entered.</p>
 
+<p>Figure 1 shows where the change sits in the machine: the row's sums: its accumulator add.</p>
+
+<figure data-figure="gemm-fip-row-off17-csa3" data-alt="The inner-product machine at LGE = 7: the weight memory outside; the control, the weight correction, the activation buffer and the skew, an array of 128 rows of 64 cells with their sums and output stages, and the result FIFO; the rows' sums marked.">
+<figcaption>The machine of fip and the entries built on it, at the scored size; the accent marks what this entry changes from fip_row_csa4_off17.</figcaption>
+</figure>
+
 <h2>What it was built on</h2>
 
 <p>The design file is fip_row_csa4_off17's (<a href="fip_row_csa4_off17.sv"><code>tasks/gemm/reference/fip_row_csa4_off17.sv</code></a>, the same player's entry) with 8 lines of the row module <code>gemm_rowf</code> replaced by 8 and one blank line added: the carry vector widens from 13 to 17 bits, and the slices go from twelve of 4 bits to sixteen of 3. The other 692 lines are fip_row_csa4_off17's, and the declaration is fip_row_csa4_off17's byte for byte. The file keeps fip's header comment, which still names fip and its generator.</p>
@@ -61,7 +67,7 @@
 
 <h2>Why the sum is exact</h2>
 
-<p>As in fip_row_csa and fip_row_csa4, with slices of 3 bits. The low slice adds bits 2:0 into four bits, its fourth bit the carry into the next slice; each further slice g (bits 3g + 2 to 3g) computes both a<sub>g</sub> + b<sub>g</sub> and a<sub>g</sub> + b<sub>g</sub> + 1 in four bits, which cannot overflow (7 + 7 + 1 = 15), and takes the one its incoming carry selects, the low three bits as its part of the sum and the fourth as the next carry. So slice g's bits are (a<sub>g</sub> + b<sub>g</sub> + c<sub>g</sub>) mod 2<sup>3</sup> and its carry out is the quotient, schoolbook addition in base 2<sup>3</sup>; by induction over the sixteen slices the 48 bits are the same sum as the plain 48-bit add's, for every input. The carry out of bit 47 is computed and not read. The cell, and why its product is exact, are fip_row_csa4_off17's (<a href="fip_row_csa4_off17.html">its page</a>). The check's simulations agree (every result right at the four check points, the gate netlist at LGE = 2, the scored job twice), and so does an independent bit-level model of the slices (every input of one slice) and of the whole row (30,000 dot products); the argument is what covers every input.</p>
+<p>As in fip_row_csa and fip_row_csa4, with slices of 3 bits. The low slice adds bits 2:0 into four bits, its fourth bit the carry into the next slice; each further slice $g$ (bits $3g + 2$ to $3g$) computes both $a_g + b_g$ and $a_g + b_g + 1$ in four bits, which cannot overflow ($7 + 7 + 1 = 15$), and takes the one its incoming carry selects, the low three bits as its part of the sum and the fourth as the next carry. So slice $g$'s bits are $(a_g + b_g + c_g) \bmod 2^3$ and its carry out is the quotient, schoolbook addition in base $2^3;$ by induction over the sixteen slices the 48 bits are the same sum as the plain 48-bit add's, for every input. The carry out of bit 47 is computed and not read. The cell, and why its product is exact, are fip_row_csa4_off17's (<a href="fip_row_csa4_off17.html">its page</a>). The check's simulations agree (every result right at the four check points, the gate netlist at LGE = 2, the scored job twice), and so does an independent bit-level model of the slices (every input of one slice) and of the whole row (30,000 dot products); the argument is what covers every input.</p>
 
 <h2>What did not work</h2>
 

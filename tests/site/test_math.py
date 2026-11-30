@@ -128,6 +128,13 @@ FORMULAS = {
     "leaderboard/writeups/f58633cf74b9758000ce072ccd99b5f3e9e105e63ca2b99702c34d9d7dcfe2bf.html": 1,
     "leaderboard/writeups/f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html": 10,
     "leaderboard/writeups/fa1aa002b4f213b47faf0c2d9078d7775f8f221b224dd20234b3e8d3445634ae.html": 10,
+    # 2026-11-30, the gemm entries' writeups
+    "leaderboard/explore/writeups/gemm/fip_row_csa.html": 28,
+    "leaderboard/explore/writeups/gemm/fip_row_csa4.html": 12,
+    "leaderboard/explore/writeups/gemm/fip_row_csa4_off17.html": 23,
+    "leaderboard/explore/writeups/gemm/fip_row_off17_csa3.html": 9,
+    "leaderboard/explore/writeups/gemm/fip_row_off17_fifo8hi_add44_csa3_fix1000.html": 2,
+    "leaderboard/explore/writeups/gemm/fip_sign.html": 17,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and
