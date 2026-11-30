@@ -170,6 +170,7 @@ import metrics                                    # noqa: E402
 import page                                       # noqa: E402
 import pixelart                                   # noqa: E402
 import explorepage                                # noqa: E402  (the pages of an exploration task)
+import figs                                       # noqa: E402  (the figures the site draws: writeups, task pages)
 import props                                      # noqa: E402
 import standing                                   # noqa: E402
 import svgplot                                    # noqa: E402
@@ -2332,6 +2333,35 @@ def statement_html(site, t, here, slugger):
     end = next((s[2] for s in secs if s[0] == 2), len(text.split("\n")))
     intro = "\n".join(text.split("\n")[start:end])
     return site.render_md(intro, source=readme, here=here, first_line=start + 1, slugger=slugger).html
+
+
+def task_figures_html(site, t, here):
+    """The figures under a task's statement (decided 2026-11-30, the owner's request for figures on the task pages):
+    content/tasks/<t>.json `figures`, a list of {"name", "alt", "caption"}: `name` a figure the site draws from a
+    design of this task on the board (site/figs, as a writeup's; never a picture the content supplies), `alt` its text
+    alternative, `caption` Markdown inline. As in a writeup, the caption ends with a line made from the figure's
+    registration: the size it is drawn at against the task's scoring point, the design file, and how figures are
+    made."""
+    path = f"{CONTENT}/tasks/{t.name}.json"
+    files = {r["files"]["sv"]["sha256"]: r["files"]["sv"]["name"] for r in t.records}
+    out = []
+    for k, f in enumerate((site.content(f"tasks/{t.name}.json") or {}).get("figures", []), 1):
+        fig = figs.get(f.get("name"))
+        if fig is None or fig.task != t.name or not any(s in files for s in fig.designs):
+            raise BuildError(f"{path}: figures: {f.get('name')!r} is no figure drawn from a design of {t.name} on the "
+                             "board (site/figs)")
+        if not (f.get("alt") and f.get("caption")):
+            raise BuildError(f"{path}: figures: {fig.name} needs `alt` and `caption`")
+        fid = f"task-figure-{k}"
+        size = (f"Drawn at the scoring size, {fig.drawn_at}" if fig.drawn_at == fig.scored_at else
+                f"Drawn at {fig.drawn_at}; the task is scored at {fig.scored_at}")
+        name = next(files[s] for s in fig.designs if s in files)
+        how = page.link(rel_link(here, f"rules.html#{FIGURES_ANCHOR}"), "how")
+        out.append(f'<figure class="wfig" id="{fid}"><div class="wfig-box">{figs.svg_of(fig, alt=f["alt"], uid=fid)}'
+                   f'</div><figcaption><span class="wfig-n">Figure {k}.</span> '
+                   f'{md_inline(f["caption"], site.resolver(path, here))} <span class="wfig-credit">{esc(size)}. '
+                   f"Figure by {esc(fig.by)}, generated from {code(name)} ({how}).</span></figcaption></figure>")
+    return "".join(out)
 
 
 def circuit_header(site, t):
@@ -4888,7 +4918,7 @@ def task_page(site, t):
         f'<p class="small first-link">First submission: {page.link("#submit", "How to submit")}</p>'
     score = page.card(both(t, lambda: score_html(site, t, here)) + first, tag="section", id_="score",
                       title_html="Score", actions_html=score_actions(t))
-    statement = sec("statement", statement_html(site, t, here, slugger))
+    statement = sec("statement", statement_html(site, t, here, slugger) + task_figures_html(site, t, here))
     interface = sec("interface", h("interface", "Interface") + interface_html(site, t))
     spec = sec("spec", h("spec", "The trusted statement") + spec_html(site, t, here))
     # the card is rendered after the statement, as before (the same heading ids), and shown as How to submit's last part
