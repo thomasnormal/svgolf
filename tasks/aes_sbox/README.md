@@ -90,7 +90,7 @@ module aes_sbox (
 It must compute, combinationally, `y = S(x)`, the AES S-box: for the byte `x` (bit 7 is the most
 significant bit, as in the standard)
 
-1. $b$ = the multiplicative inverse of $x$ in $\mathrm{GF}(2^8) = \mathrm{GF}(2)[z]/(z^8 + z^4 + z^3 + z + 1)$, and $0$
+1. $b$ = the multiplicative inverse of $x$ in $\mathrm{GF}(2^8) = \mathrm{GF}(2)[z]/(z^8 + z^4 + z^3 + z + 1),$ and $0$
    for $x = 0$;
 2. `y = b ^ rotl(b,1) ^ rotl(b,2) ^ rotl(b,3) ^ rotl(b,4) ^ 8'h63`, i.e. bit by bit
    $y_i = b_i \oplus b_{(i+4) \bmod 8} \oplus b_{(i+5) \bmod 8} \oplus b_{(i+6) \bmod 8} \oplus b_{(i+7) \bmod 8} \oplus c_i$ with

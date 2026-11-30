@@ -3,7 +3,7 @@
 Take $N$ unsigned $W$-bit values, one per cycle, and give them back in ascending order, one per cycle,
 duplicates kept. This is svGolf's STREAM task, one of its three clocked tasks (with the arbiter and
 `matmul`): the values arrive over $N$ cycles rather than all at once, and leave the same way. The proof covers every
-$N, W \ge 1$ with $N \cdot W < 2^{31}$, and it proves the cycle count too: the score is the area times that count
+$N, W \ge 1$ with $N \cdot W < 2^{31},$ and it proves the cycle count too: the score is the area times that count
 times the clock period. So the task is the schedule: how many cells or comparators, how many cycles, and how
 short a cycle. The task's state (statement, checker, reference, ranking) is under "Status", after "Proving a
 new design".
@@ -75,7 +75,7 @@ the statement at one point into facts about ONE clock cycle:
   correct: the post-synthesis check holds each power-up's run to the claims, not to another power-up's cycles);
 * nest generate loops: the loader gives each generate loop a fixed budget of $(N + W + 2)^2 + 64$ iterations at a
   point (the sum of the parameter values plus 2, squared, plus 64), and a nested loop gets the whole budget
-  again. A loop over $N$, $W$, $N \cdot W$ or $N^2$ iterations always fits; one flat loop over $N \cdot N \cdot W$ lanes or $N^3$
+  again. A loop over $N,$ $W,$ $N \cdot W$ or $N^2$ iterations always fits; one flat loop over $N \cdot N \cdot W$ lanes or $N^3$
   iterations exceeds the budget at points in the range (at `(100, 8)`: 80000 lanes against 12164), and there the
   loader gives up: the design reads as an empty one, so the statement is unprovable, however correct the circuit
   is. Write one loop per index and nest them;
@@ -167,7 +167,7 @@ state after cycle `c`'s edge.
   transaction since the release, or the previous one's `N` outputs have all been shown. The earliest legal
   starts are the first entry after the release, and the entry right after the snapshot that shows the
   previous transaction's `N`-th output (back-to-back).
-- **Input.** After a start at entry `s`, `in_valid` = 1 at exactly the entries $s+1, \ldots, s+N$, with the values
+- **Input.** After a start at entry `s`, `in_valid` = 1 at exactly the entries $s+1, \ldots, s+N,$ with the values
   on `in_data`, and 0 at every other entry: no gaps, no backpressure. `in_data` is known at every entry, but
   outside those `N` entries it is free, and the claim ignores it.
 - **Output.** `out_valid` is known at every snapshot after the release, and 0 until the first start. From
@@ -177,7 +177,7 @@ state after cycle `c`'s edge.
 
 The latency function `lat N W ≥ 1` is the submission's own, defined in its Lean file. The number scored is
 `n = lat 8 8`. No design can do better than `lat = 2N - 1`: the smallest value depends on the last input,
-sampled at entry $s+N$, so the first output is at snapshot $s+N$ at the earliest, and the $N$-th at $s+2N-1$.
+sampled at entry $s+N,$ so the first output is at snapshot $s+N$ at the earliest, and the $N$-th at $s+2N-1.$
 
 ## The statement (`Spec.lean`, trusted)
 
@@ -256,7 +256,7 @@ post-synthesis check (rule 1 refuses it).
   refused at the `score` stage.
 * **No x-creating construct** (rule 3, `XSafe`): the `clocked_rules` stage refuses such a construct before
   the proof (`check/clocked_rules.py`); the statement's conjunct is the authority.
-* **Parameter range** (C10): $N \cdot W < 2^{31}$. The design's own `int` expressions are checked to agree with a
+* **Parameter range** (C10): $N \cdot W < 2^{31}.$ The design's own `int` expressions are checked to agree with a
   32-bit elaboration (`PDesign.int32Agrees`) at the probe and scoring points; between them the proof is about
   ls-sv's unbounded integers, so keep the design's constant expressions within the range (the reference's
   largest is `N*W - 1`).
@@ -323,7 +323,7 @@ starts need nothing.
 
 **Timing**, MEASURED (2026-11-04, Icarus 12, `tests/sorter/sim.py`, all eight probe points × 3 seeds × 24
 transactions, plus a transaction aborted by a mid-stream reset): `out_valid` = 1 exactly at snapshots
-$s+N+1, \ldots, s+2N$, consecutive, for every transaction, so `lat = 2N`, attained by every transaction: tight for
+$s+N+1, \ldots, s+2N,$ consecutive, for every transaction, so `lat = 2N`, attained by every transaction: tight for
 this design, one cycle above the task's bound $2N - 1$ (the output is registered). `out_valid` is never x or z
 after the release (Icarus starts every register at x) and is 0 before the first start.
 

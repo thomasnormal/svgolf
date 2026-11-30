@@ -1,10 +1,10 @@
 <h1>Insertion-cell array (cell sort)</h1>
 
-<p>The par design for the sorter: an array of $N$ insertion cells adapted from an open-source, MIT-licensed cell-sort design (the header keeps the licence and lists every change with its reason), proved with latency $2N$ for every $N, W \ge 1$ with $N \cdot W < 2^{31}$.</p>
+<p>The par design for the sorter: an array of $N$ insertion cells adapted from an open-source, MIT-licensed cell-sort design (the header keeps the licence and lists every change with its reason), proved with latency $2N$ for every $N, W \ge 1$ with $N \cdot W < 2^{31}.$</p>
 
 <h2>The idea</h2>
 
-<p>Each cell holds one $W$-bit value, and cell $N-1$ is the top. While values stream in, every cell compares the broadcast input $x$ with its own value and its upper neighbour's. If $x$ beats the neighbour, the cell takes the neighbour's value, so everything below the insertion point shifts down; else if $x$ beats its own value it takes $x$; else it holds. The cells stay sorted, with zero padding at the bottom. When the input stops, every cell shifts down and the top takes 0, so the minimum leaves through cell 0 into a registered <code>out_data</code>, one value per cycle. A one-bit token per cell, shifted down with <code>in_valid</code> entering at the top, makes <code>out_valid</code> the input's valid delayed by $N$. <code>start</code> is not read. After the last output every cell is 0 again, so back-to-back transactions need nothing.</p>
+<p>Each cell holds one $W$-bit value, and cell $N-1$ is the top. While values stream in, every cell compares the broadcast input $x$ with its own value and its upper neighbour's. If $x$ beats the neighbour, the cell takes the neighbour's value, so everything below the insertion point shifts down; else if $x$ beats its own value it takes $x$; else it holds. The cells stay sorted, with zero padding at the bottom. When the input stops, every cell shifts down and the top takes 0, so the minimum leaves through cell 0 into a registered <code>out_data</code>, one value per cycle. A one-bit token per cell, shifted down with <code>in_valid</code> entering at the top, makes <code>out_valid</code> the input's valid delayed by $N.$ <code>start</code> is not read. After the last output every cell is 0 again, so back-to-back transactions need nothing.</p>
 
 <p>Figure 1 follows four inputs through the cells, edge by edge.</p>
 

@@ -1,6 +1,6 @@
 <h1>Four multiply-accumulate steps per cycle</h1>
 
-<p><code>solution.sv</code> keeps <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the reference</a>'s layout, with one accumulator per entry of <code>C</code> and shift registers for the operands. Each unit, however, does four steps of the dot product per clock instead of one. At N = 4 that is the whole product in one cycle, and this record leads the matmul board.</p>
+<p><code>solution.sv</code> keeps <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the reference</a>'s layout, with one accumulator per entry of <code>C</code> and shift registers for the operands. Each unit, however, does four steps of the dot product per clock instead of one. At N = 4 that is the whole product in one cycle, and this record was the matmul board's best when it was entered, 2026-11-10.</p>
 
 <h2>The idea</h2>
 
@@ -14,7 +14,7 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>Four times as many multipliers cost area: about 241,920 µm² on sky130, with about 38,700 cells and 800 flip-flops. That is 2.8 times <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the reference</a>. The cycle count falls from 4 to 1, though, and the period does not grow. It is 9,410 ps over a 66-cell critical path, against the reference's 10,696 ps. Area × time comes to about 2.28 million µm²·ns, 0.61 × par, first on the sky130 board. On the routed ASAP7 course it is also first, at about 6,990 µm²·ns, 0.79 × the reference's 8,886.</p>
+<p>Four times as many multipliers cost area: about 241,920 µm² on sky130, with about 38,700 cells and 800 flip-flops. That is 2.8 times <a href="f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html">the reference</a>. The cycle count falls from 4 to 1, though, and the period does not grow. It is 9,410 ps over a 66-cell critical path, against the reference's 10,696 ps. Area × time comes to about 2.28 million µm²·ns, 0.61 × par, the best on the sky130 board when it was entered, 2026-11-10. On the routed ASAP7 course it is about 6,990 µm²·ns, 0.79 × the reference's 8,886.</p>
 
 <h2>The proof</h2>
 

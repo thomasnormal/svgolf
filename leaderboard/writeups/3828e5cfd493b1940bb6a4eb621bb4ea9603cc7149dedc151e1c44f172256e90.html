@@ -1,10 +1,10 @@
 <h1>Restoring divider in about 90 plain assigns</h1>
 
-<p>This record is the restoring IEEE 754 divider of par, written so that every construct sits inside the fragment the <code>sv_comb</code> tactics read (<code>fdivp_d2.sv</code>, the design called D2 in the task notes). It is proved for every format $W \ge 2$, $P \ge 2$, and scored at binary16.</p>
+<p>This record is the restoring IEEE 754 divider of par, written so that every construct sits inside the fragment the <code>sv_comb</code> tactics read (<code>fdivp_d2.sv</code>, the design called D2 in the task notes). It is proved for every format $W \ge 2,$ $P \ge 2,$ and scored at binary16.</p>
 
 <h2>The idea</h2>
 
-<p>D2 computes the same function by the same algorithm as par: $P - 1$ one-bit normalizer stages per operand, $P + 2$ restoring division steps, rounding to nearest even by an increment into the packed <code>{exponent, fraction}</code> word. What changes is the spelling. There is no <code>$clog2</code>, no <code>2**e</code>, no replication and no sized localparam; every count is affine in $P$. Three choices follow from that:</p>
+<p>D2 computes the same function by the same algorithm as par: $P - 1$ one-bit normalizer stages per operand, $P + 2$ restoring division steps, rounding to nearest even by an increment into the packed <code>{exponent, fraction}</code> word. What changes is the spelling. There is no <code>$clog2</code>, no <code>2**e</code>, no replication and no sized localparam; every count is affine in $P.$ Three choices follow from that:</p>
 
 <ul>
 <li>the exponent is kept with an offset of $2^{W+P}$ instead of in two's complement, and its threshold constants are built bit by bit as vectors;</li>

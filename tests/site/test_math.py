@@ -42,22 +42,24 @@ needs_node = unittest.skipUnless(NODE, "needs node (the site build typesets form
 # Markdown documents and writeups (all 147 were in code) and 42 in the prose of short texts of JSON files (the
 # refusal register's `$readmemh/$readmemb`, `$alu/$macc`, `$clog2(N)`, ...), which are never typeset and which the
 # rule leaves text anyway (SV_PROSE below): 0 accidental formulas. A formula written on purpose adds its count here;
-# a count that grows by itself is a dollar sign that became a formula by accident.
+# a count that grows by itself is a dollar sign that became a formula by accident. Since 2026-11-30 a task text's
+# generated `{{range}}` line is typeset too (build.py `param_range_md`): one formula per parameter and one for the
+# conditions, counted with the text that holds the placeholder.
 FORMULAS = {
     "svgolf/tasks/gemm/README.md": 24,
-    "svgolf/site/content/tasks/add.md": 4,
-    "svgolf/site/content/tasks/fdivp.md": 1,
-    "svgolf/site/content/tasks/matmul.md": 5,
-    "svgolf/site/content/tasks/mul.md": 3,
+    "svgolf/site/content/tasks/add.md": 6,
+    "svgolf/site/content/tasks/fdivp.md": 4,
+    "svgolf/site/content/tasks/matmul.md": 9,
+    "svgolf/site/content/tasks/mul.md": 5,
     "leaderboard/writeups/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html": 14,
     "leaderboard/writeups/TEMPLATE.html": 2,
     # 2026-11-30, the writeups and task pages of fdivp, sorter, arbiter, aes_sbox and _example, and the rules page's
     # score formulas (README.md's Rules and Scoring sections)
     "svgolf/README.md": 14,
-    "svgolf/site/content/tasks/_example.md": 1,
+    "svgolf/site/content/tasks/_example.md": 3,
     "svgolf/site/content/tasks/aes_sbox.md": 3,
-    "svgolf/site/content/tasks/arbiter.md": 4,
-    "svgolf/site/content/tasks/sorter.md": 4,
+    "svgolf/site/content/tasks/arbiter.md": 6,
+    "svgolf/site/content/tasks/sorter.md": 7,
     "svgolf/tasks/sorter/README.md": 7,
     "leaderboard/writeups/0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html": 4,
     "leaderboard/writeups/11e7e503f12a881ae8b3e9740925ce88f3219c1783c82267fdfd66340b26050e.html": 1,
@@ -74,7 +76,7 @@ FORMULAS = {
     "leaderboard/writeups/eaef556c295d7c214890217904914e0324c60cee4f7c4f4bd5ca1e652ac3db2a.html": 9,
     "leaderboard/writeups/f4c841c77f04f5fb637426ef479a8f1acc60aacd702356e51dcab9cbabe27932.html": 2,
     # 2026-11-30, the writeups and task pages of add, mul and clmul
-    "svgolf/site/content/tasks/clmul.md": 5,
+    "svgolf/site/content/tasks/clmul.md": 7,
     "leaderboard/writeups/10dcb2412c665a40b2516e5f1abee8042a696c926874e67cdf5b8860b5f42ec3.html": 2,
     "leaderboard/writeups/15ca3004eb19d8ecc38241b5f11c6a9159c329261d446b44ebfd928f91d45584.html": 22,
     "leaderboard/writeups/1995ebdbe38ab6aeda453ab30f0b1a0f59527a9702b76f4af21ddba356003235.html": 17,

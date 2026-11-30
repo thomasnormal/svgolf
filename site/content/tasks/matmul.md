@@ -1,4 +1,4 @@
-Multiply two $N \times N$ matrices of signed $W$-bit entries: $C = A \cdot B$, every sum wrapping at `AccW` bits,
+Multiply two $N \times N$ matrices of signed $W$-bit entries: $C = A \cdot B,$ every sum wrapping at `AccW` bits,
 
 $$
 C[i][j] = \Bigl(\sum_{k=0}^{N-1} A[i][k] \, B[k][j]\Bigr) \bmod 2^{\mathit{AccW}},

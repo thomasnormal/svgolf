@@ -24,7 +24,7 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>On sky130 it is about 12,357 µm² at 27.6 ns, 340,950 µm²·ns, about 0.93 x <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>: the only divider on the board under par as of 2026-11-13. It is 28% larger than par but 27% faster, with unit depth 189 against 289 and a critical path of 173 cells to <code>q[0]</code>, in 2012 cells. On the routed ASAP7 course it is 187.2 µm² at 5.68 ns, 1063.0 µm²·ns, ahead of par's 1066.7 by a fraction of a percent.</p>
+<p>On sky130 it is about 12,357 µm² at 27.6 ns, 340,950 µm²·ns, about 0.93 x <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>: the only divider on the board under par as of 2026-11-13. It is 28% larger than par but 27% faster, with unit depth 189 against 292 and a critical path of 173 cells to <code>q[0]</code>, in 2012 cells. On the routed ASAP7 course it is 187.2 µm² at 5.68 ns, 1063.0 µm²·ns, ahead of par's 1066.7 by a fraction of a percent.</p>
 
 <figure data-figure="fdivp-cores" data-alt="Par&#x27;s restoring core, 13 steps of one quotient bit each, beside the SRT core, 7 stages of two bits each and one final adder, at binary16.">
 <figcaption>The two quotient cores at binary16: a restoring step subtracts on 12 bits; an SRT stage adds 8 bits for its estimate, compares it with four constants and makes a carry-save row.</figcaption>

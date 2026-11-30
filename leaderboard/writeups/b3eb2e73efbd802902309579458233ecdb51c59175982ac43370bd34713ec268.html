@@ -1,10 +1,10 @@
 <h1>One-level Karatsuba, three half-size arrays</h1>
 
-<p>This record applies one level of Karatsuba to the carry-less product, for every $N$, in <code>clmul_k1.sv</code>: three half-size carry-less arrays of <a href="8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html">the reference</a>'s row shape and an XOR layer that combines them. It is proved with the <code>sv_comb</code> tactics.</p>
+<p>This record applies one level of Karatsuba to the carry-less product, for every $N,$ in <code>clmul_k1.sv</code>: three half-size carry-less arrays of <a href="8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html">the reference</a>'s row shape and an XOR layer that combines them. It is proved with the <code>sv_comb</code> tactics.</p>
 
 <h2>The idea</h2>
 
-<p>With $H = \lfloor (N + 1)/2 \rfloor$, the operands are copied into <code>ap</code> and <code>bp</code>, zero-padded to $2H + 1$ bits. The extra bit keeps the padding loop non-empty at the default <code>N = 16</code>, where $N$ is even and nothing else needs padding. Three $H \times H$ arrays, written exactly like <a href="8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html">par</a>'s rows, compute $L = a_L \otimes b_L$, $\mathit{Hh} = a_H \otimes b_H$ and $M = (a_L \oplus a_H) \otimes (b_L \oplus b_H)$. The combination layer writes $\mathit{pf} = L + x^H (M \oplus L \oplus \mathit{Hh}) + x^{2H} \mathit{Hh}$ in five generate families, reading each array product straight from its rows, and <code>p</code> is the low $2N - 1$ bits of <code>pf</code>. At <code>N = 16</code> that is 192 partial-product ANDs instead of 256.</p>
+<p>With $H = \lfloor (N + 1)/2 \rfloor,$ the operands are copied into <code>ap</code> and <code>bp</code>, zero-padded to $2H + 1$ bits. The extra bit keeps the padding loop non-empty at the default <code>N = 16</code>, where $N$ is even and nothing else needs padding. Three $H \times H$ arrays, written exactly like <a href="8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html">par</a>'s rows, compute $L = a_L \otimes b_L,$ $\mathit{Hh} = a_H \otimes b_H$ and $M = (a_L \oplus a_H) \otimes (b_L \oplus b_H).$ The combination layer writes $\mathit{pf} = L + x^H (M \oplus L \oplus \mathit{Hh}) + x^{2H} \mathit{Hh}$ in five generate families, reading each array product straight from its rows, and <code>p</code> is the low $2N - 1$ bits of <code>pf</code>. At <code>N = 16</code> that is 192 partial-product ANDs instead of 256.</p>
 
 <p>Figure 1 shows where the three products land at the scoring width.</p>
 
@@ -24,7 +24,7 @@
 <li><code>k_struct</code>: <code>sv_structure</code> with a lexicographic key <code>kKey</code> (padding first, then the rows of all three arrays by row index, then the combination layer, then the outputs).</li>
 <li><code>k_interface</code>, then <code>sv_equations</code>; <code>sv_cover</code> closes the coverage goals.</li>
 <li>Three instances of <a href="8675d68032b35b65e22cdebdb42ca27522b66bb548113629bf3c73a1d1cd722d.html">par</a>'s <code>View</code> structure, one per array, each filled by five <code>sv_bridge</code> lines; <code>view_spec</code> turns each into "this array holds the product of its operands".</li>
-<li>The Karatsuba identity over coefficient functions: <code>karatsuba</code> splits the double sum into four quarter products (<code>bx_add</code>, <code>cl_shift</code>), <code>cl_sum</code> expands the middle product by bilinearity, and <code>karatsuba_full</code> combines them by a case split over eight Booleans. <code>comb_spec</code> matches the five combination families to the identity by ranges of $k$, and <code>cl_trunc</code> removes the padding.</li>
+<li>The Karatsuba identity over coefficient functions: <code>karatsuba</code> splits the double sum into four quarter products (<code>bx_add</code>, <code>cl_shift</code>), <code>cl_sum</code> expands the middle product by bilinearity, and <code>karatsuba_full</code> combines them by a case split over eight Booleans. <code>comb_spec</code> matches the five combination families to the identity by ranges of $k,$ and <code>cl_trunc</code> removes the padding.</li>
 </ol>
 
 <h2>What did not work</h2>

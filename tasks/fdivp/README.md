@@ -189,7 +189,7 @@ The range requires $W + P < 2^{20}$ (decided 2026-11-14; from 2026-11-06 it requ
 widths are `int` expressions of the parameters (`[W+P-1:0]`), a design computes its exponent in $W + P + 1$ bits
 (`localparam integer EW = W + P + 1` in the references), and the Newton and SRT dividers compute more from `P`
 (`localparam integer F = P + 4`, `RW = P + 6`), which wrapped at the top of the former range. Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
-indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31}$, where an
+indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31},$ where an
 `int` wraps.
 
 ## IEEE 754 division: Proglib's library (`LeanModels.SoftFloat.Binary`)
@@ -222,13 +222,13 @@ Reading order in `LeanModels/SoftFloat/Binary/Defs.lean`:
 
 1. **`Format`** (§3.3, §3.4, Table 3.5) is given by `w` (exponent-field width) and `p` (precision,
    including the hidden bit), with `2 ≤ w` and `2 ≤ p`. The derived quantities are
-   $t = p - 1$, $k = 1 + w + t$, $\mathit{emax} = \mathit{bias} = 2^{w-1} - 1$, $\mathit{emin} = 1 - \mathit{emax}$, and
-   $\mathit{qmin} = \mathit{emin} - t$. binary16 is `⟨5, 11⟩` and binary32 is `⟨8, 24⟩`.
+   $t = p - 1,$ $k = 1 + w + t,$ $\mathit{emax} = \mathit{bias} = 2^{w-1} - 1,$ $\mathit{emin} = 1 - \mathit{emax},$ and
+   $\mathit{qmin} = \mathit{emin} - t.$ binary16 is `⟨5, 11⟩` and binary32 is `⟨8, 24⟩`.
 2. **`decode`** (§3.4 (a)–(e)) maps a bit pattern to a `Datum`: `nan signaling`, `inf neg`,
    `zero neg`, or `finite neg q c`, meaning $(-1)^{\mathit{neg}} \times 2^q \times c$ in §3.3's integral-significand
    notation. **`Datum.value?`** is the exact value as a fraction `(num : Int, den : Nat)`.
 3. **`round`** (§4.3, §5.4.1, §7.4, §7.5) correctly rounds an exact positive fraction
-   $n / d$. It measures the fraction in *units* of the least subnormal $2^{\mathit{qmin}}$, so every
+   $n / d.$ It measures the fraction in *units* of the least subnormal $2^{\mathit{qmin}},$ so every
    representable magnitude is a natural number. It then rounds with unbounded exponent range
    (`roundUnits`) and encodes the result (`finite`). If the rounded magnitude exceeds the
    largest finite one, the result is the §7.4 overflow value. Subnormal results are produced
@@ -299,8 +299,8 @@ In `divide_isNearestTiesToEven`, `divide_overflowsAtThreshold` and `divide_ofNum
     `NoFarther r v (fracDiv x y)`, i.e. $|r - x/y| \le |v - x/y|$ by cross-multiplication;
   * if some $v \ne r$ is equally close, the delivered pattern's last bit is 0 (ties to even).
 * **`divide_overflowsAtThreshold`**. The roundTiesToEven quotient is an infinity exactly when
-  $|x/y| \ge 2^{\mathit{emax}} \times (2 - 2^{-p})$, the §4.3.1 threshold. As integers:
-  $d \cdot 2^{\mathit{emax}} \cdot (2^{p+1} - 1) \le |n| \cdot 2^p$ for $x/y = n/d$.
+  $|x/y| \ge 2^{\mathit{emax}} \times (2 - 2^{-p}),$ the §4.3.1 threshold. As integers:
+  $d \cdot 2^{\mathit{emax}} \cdot (2^{p+1} - 1) \le |n| \cdot 2^p$ for $x/y = n/d.$
 * **`divide_ofNumbersIsNotNaN`**. Under every rounding mode, the quotient is an infinity or
   has an exact value; it is never a NaN (§7.2). This closes a gap the first two leave open on
   their own: the first applies only to results with a value and the second only says "not an
@@ -320,15 +320,15 @@ non-NaN results are also covered by `divide_signIsXor`; its NaN results are the 
 by inspection and by the golden vectors. Axioms: `propext`, `Classical.choice`, `Quot.sound`. (Until 2026-11-13 these
 five were proved in the reference proofs' section `IEEE754Proofs`, about the task's own definitions.)
 
-Proof outline (the library's): in units of $2^{\mathit{qmin}}$, `roundUnits` writes $N = c \cdot (D \cdot 2^j) + r$. A gap lemma
+Proof outline (the library's): in units of $2^{\mathit{qmin}},$ `roundUnits` writes $N = c \cdot (D \cdot 2^j) + r.$ A gap lemma
 shows that no magnitude $c' \cdot 2^i$ with $c' < 2^p$ lies strictly between $c \cdot 2^j$ and
-$(c+1) \cdot 2^j$, which gives the nearest and tie properties. The overflow threshold follows from
+$(c+1) \cdot 2^j,$ which gives the nearest and tie properties. The overflow threshold follows from
 them: the threshold is the midpoint between `maxFinite`, whose significand $2^p - 1$ is odd,
-and $2^{\mathit{emax}+1}$. Bit-field lemmas show that the encoder round-trips, that every finite
+and $2^{\mathit{emax}+1}.$ Bit-field lemmas show that the encoder round-trips, that every finite
 pattern's value is a representable number of units, and that `round` writes the sign it is
 given and never an all-ones exponent with a nonzero trailing field. For uniqueness, every
 pattern with a value is the encoding of its own units. A nearest magnitude is one of the two
-neighbours $c \cdot 2^j$ and $(c+1) \cdot 2^j$, and those two never both have even significands.
+neighbours $c \cdot 2^j$ and $(c+1) \cdot 2^j,$ and those two never both have even significands.
 
 ## Rules for this task
 

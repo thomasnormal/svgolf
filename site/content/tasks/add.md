@@ -1,5 +1,5 @@
 Add two $N$-bit numbers and a carry in: `s` is the low $N$ bits of the sum and `cout` the carry out of the
-top bit, $s = (a + b + \mathit{cin}) \bmod 2^N$ and $\mathit{cout} = \lfloor (a + b + \mathit{cin}) / 2^N \rfloor$.
+top bit, $s = (a + b + \mathit{cin}) \bmod 2^N$ and $\mathit{cout} = \lfloor (a + b + \mathit{cin}) / 2^N \rfloor.$
 The proof covers {{range}}; the score is taken at `N = 16`.
 
 The circuit must be built from bitwise logic, multiplexers, selects and concatenations: run-time

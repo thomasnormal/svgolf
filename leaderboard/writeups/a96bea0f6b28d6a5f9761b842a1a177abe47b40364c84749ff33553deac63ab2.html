@@ -1,6 +1,6 @@
 <h1>Newton-Raphson divider with exact correction</h1>
 
-<p>This record replaces the $P + 2$ restoring steps of <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s divider with a Newton-Raphson core (<code>fdivp_newton.sv</code>, 46 sites). Its files are the task's second proved reference, entered under a handle like any player's, and built to show a second algorithm with a step count logarithmic in $P$, not to win.</p>
+<p>This record replaces the $P + 2$ restoring steps of <a href="0184d719b6192105d28011e50f9879afd27935af02c78fe114ef002f0d05c58e.html">par</a>'s divider with a Newton-Raphson core (<code>fdivp_newton.sv</code>, 46 sites). Its files are the task's second proved reference, entered under a handle like any player's, and built to show a second algorithm with a step count logarithmic in $P,$ not to win.</p>
 
 <h2>The idea</h2>
 
@@ -9,7 +9,7 @@
 <ol>
 <li>The initial reciprocal $\frac{45}{32} - \frac{15}{32} d$ has relative error at most $1/16$ and needs no table and no multiplier ($15 \cdot \mathit{mb}$ is $16 \cdot \mathit{mb} - \mathit{mb}$).</li>
 <li><code>NI = $clog2((P + 9) / 8) + 1</code> Newton steps $r \leftarrow r \cdot (2 - d \cdot r)$ follow, two truncated products each, with $2 - d \cdot r$ taken as a one's complement instead of a subtraction. Binary16 needs two steps.</li>
-<li>The estimate <code>(ma * r) &gt;&gt; (F - 2)</code> is at most 2 below the true quotient, so a remainder modulo $2^{P+2}$, compared with <code>mb</code> and twice <code>mb</code>, corrects it exactly; the sticky bit is clear when that remainder is 0, <code>mb</code> or twice <code>mb</code>.</li>
+<li>The estimate <code>(ma * r) &gt;&gt; (F - 2)</code> is at most 2 below the true quotient, so a remainder modulo $2^{P+2},$ compared with <code>mb</code> and twice <code>mb</code>, corrects it exactly; the sticky bit is clear when that remainder is 0, <code>mb</code> or twice <code>mb</code>.</li>
 </ol>
 
 <figure data-figure="fdivp-datapath-newton" data-alt="The Newton divider at binary16, top to bottom: par&#x27;s unpack, normalizers, exponent, denormalizer, rounding and output around a core of a linear reciprocal estimate, two Newton steps of two products each, and the corrected quotient estimate.">

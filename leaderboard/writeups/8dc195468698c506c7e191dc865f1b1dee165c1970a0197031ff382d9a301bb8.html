@@ -23,7 +23,7 @@
 <p>The rest of the proof matches too:</p>
 
 <ul>
-<li><code>add_struct</code> runs <code>sv_structure</code> with a <code>rippleRank</code> that gives the cell its bit's rank, $i + 1$, whether it writes one window or two. Every obligation closes with <code>intros; omega</code>.</li>
+<li><code>add_struct</code> runs <code>sv_structure</code> with a <code>rippleRank</code> that gives the cell its bit's rank, $i + 1,$ whether it writes one window or two. Every obligation closes with <code>intros; omega</code>.</li>
 <li><code>satisfiedAt_of_lowered</code> carries the lowered design's settled state back to <code>design.sem N</code>. <code>NoQ.sem_noQ</code> rules out qualified <code>case</code> statements with <code>decide</code>.</li>
 <li><code>add_final</code> turns the equations into <code>CombLib.AddView</code> by a case split on three Booleans for the carry cell, and <code>add_spec</code> gives the sum and carry out.</li>
 </ul>

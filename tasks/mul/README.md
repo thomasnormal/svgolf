@@ -1,7 +1,7 @@
 # Task `mul`: N-bit unsigned multiplier
 
 The main svGolf challenge: build an $N \times N \to 2N$ unsigned multiplier out of
-bitwise logic, prove it correct for EVERY width $N \ge 1$, and make it small
+bitwise logic, prove it correct for EVERY width $N \ge 1,$ and make it small
 and fast at `N = 16`.
 
 **Par** is the proved array multiplier `mul_n`, the simplest algorithm (one design per task, `leaderboard/par.json`, decided 2026-11-12): **8290.4512 um^2 x 10907 ps =
@@ -165,11 +165,11 @@ product (`fn_toNat`) and that it equals `BitVec` multiplication at double
 width (`fn_eq_mul`). `SvGolf/Task.lean` defines `CombTask` and explains
 why the statement cannot be met vacuously.
 
-The range ends below $2^{20}$ (decided 2026-11-14; from 2026-11-06 it ended below $2^{30}$, where the elaborated
+The range ends below $2^{20}$ (decided 2026-11-14; from 2026-11-06 it ended below $2^{30},$ where the elaborated
 `2*N` of the output port `[2*N-1:0]` wraps): the port widths are `int` expressions of `N`, and so is every
 index or localparam a design computes from `N` (a Booth multiplier's `localparam int P = 2*N + 4` wraps from
 $N = 2^{30} - 2$). Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
-indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31}$, where an
+indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31},$ where an
 `int` wraps.
 
 ## Rules for this task

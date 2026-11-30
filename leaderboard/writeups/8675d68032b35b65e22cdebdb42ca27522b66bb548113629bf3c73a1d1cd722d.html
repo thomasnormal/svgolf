@@ -1,6 +1,6 @@
 <h1>Carry-less array multiplier</h1>
 
-<p>This is par for <code>clmul</code>, the simplest algorithm: the array multiplier of the <code>mul</code> task with XOR where it has a full adder and no carries at all, in <code>clmul_n.sv</code>. One 2-D packed array <code>r</code> of $N$ rows of $N$ bits and four generate loops make it a single design for every $N$.</p>
+<p>This is par for <code>clmul</code>, the simplest algorithm: the array multiplier of the <code>mul</code> task with XOR where it has a full adder and no carries at all, in <code>clmul_n.sv</code>. One 2-D packed array <code>r</code> of $N$ rows of $N$ bits and four generate loops make it a single design for every $N.$</p>
 
 <h2>The idea</h2>
 
@@ -13,7 +13,7 @@
 <p>Figure 1 draws the array at <code>N = 8</code>.</p>
 
 <figure data-figure="clmul-array" data-alt="The carry-less array at N = 8, drawn by weight: each row XORs its partial products onto the row above; output bit 7&#x27;s chain of seven XORs is marked.">
-<figcaption>Row $i$ XORs a[i] &amp; b[j] onto the cell one weight up in the row above. The accent is output bit 7's chain of seven XORs, as written; synthesis rebalances it.</figcaption>
+<figcaption>Row $i$ XORs a[i] &amp; b[j] onto the cell of the same weight in the row above. The accent is output bit 7's chain of seven XORs, as written; synthesis rebalances it.</figcaption>
 </figure>
 
 <h2>Why it scores as it does</h2>

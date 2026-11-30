@@ -4,7 +4,7 @@
 
 <h2>The idea</h2>
 
-<p>Partial products are <code>pp[i][j] = a[j] &amp; b[i]</code>. Row 0 is <code>pp[0]</code>; each later row adds the upper $N$ bits of the row before to <code>pp[i]</code> with an $N$-bit ripple-carry adder of full adders. Bit $i &lt; N$ of the product is bit 0 of row $i$, and the top half is the upper bits of the last row.</p>
+<p>Partial products are <code>pp[i][j] = a[j] &amp; b[i]</code>. Row 0 is <code>pp[0]</code>; each later row adds the upper $N$ bits of the row before to <code>pp[i]</code> with an $N$-bit ripple-carry adder of full adders. Bit $i &lt; N$ of the product is bit 0 of row $i,$ and the top half is the upper bits of the last row.</p>
 
 <p>Figure 1 draws the array at <code>N = 8</code>.</p>
 
@@ -18,13 +18,13 @@
 
 <h2>The proof</h2>
 
-<p>$N$, the inputs and every index stay symbolic; nothing is unrolled or bit-blasted, and the tactics used are <code>simp</code>, <code>omega</code>, <code>grind</code>, <code>decide</code> and induction.</p>
+<p>$N,$ the inputs and every index stay symbolic; nothing is unrolled or bit-blasted, and the tactics used are <code>simp</code>, <code>omega</code>, <code>grind</code>, <code>decide</code> and induction.</p>
 
 <ol>
-<li>Arithmetic over <code>Nat</code>. The row sums are $$\begin{aligned} R(0) &= x \cdot y_0, \\ R(i+1) &= \lfloor R(i)/2 \rfloor + x \cdot y_{i+1}. \end{aligned}$$ The invariant <code>R_inv</code>, $x \cdot (y \bmod 2^{i+1}) = 2^i \cdot R(i) + L$ with $L &lt; 2^i$, gives <code>testBit_mul_row</code> (bit $k$ of the product is bit 0 of row $k$) and <code>testBit_mul_top</code> for the upper half.</li>
+<li>Arithmetic over <code>Nat</code>. The row sums are $$\begin{aligned} R(0) &= x \cdot y_0, \\ R(i+1) &= \lfloor R(i)/2 \rfloor + x \cdot y_{i+1}. \end{aligned}$$ The invariant <code>R_inv</code>, $x \cdot (y \bmod 2^{i+1}) = 2^i \cdot R(i) + L$ with $L &lt; 2^i,$ gives <code>testBit_mul_row</code> (bit $k$ of the product is bit 0 of row $k$) and <code>testBit_mul_top</code> for the upper half.</li>
 <li>The design at symbolic $N$: the three generate loops expand to a flat list of one-bit cells, <code>mulProcs N</code> (<code>mul_pp_expand</code>, <code>mul_row_expand</code>, <code>mul_out_expand</code>, then <code>mul_sem_processes</code>), and the one-driver guard passes (<code>mul_driversOk</code>).</li>
 <li>Profile and acyclicity: every process is a slice assign with disjoint write windows (<code>mul_disjoint</code>), and a row-major rank <code>rkWin</code> is checked reader by reader (<code>mul_reader</code>) with <code>omega</code>.</li>
-<li>The settled state (<code>mul_settled</code>): by induction on the row, then on the bit within it, row $i$ of <code>s</code> holds $R(i)$. The carries are core's <code>BitVec.carry</code> (<code>carry_gate</code> matches the netlist's AND/OR carry to <code>Bool.atLeastTwo</code>) and the sums <code>BitVec.getLsbD_add</code>. <code>CombTask.satisfiedAt_of_comb</code> turns this into the statement.</li>
+<li>The settled state (<code>mul_settled</code>): by induction on the row, then on the bit within it, row $i$ of <code>s</code> holds $R(i).$ The carries are core's <code>BitVec.carry</code> (<code>carry_gate</code> matches the netlist's AND/OR carry to <code>Bool.atLeastTwo</code>) and the sums <code>BitVec.getLsbD_add</code>. <code>CombTask.satisfiedAt_of_comb</code> turns this into the statement.</li>
 </ol>
 
 <p>In the tactic proof, <code>sv_structure</code>, <code>sv_equations</code>, <code>sv_bridge</code> and <code>sv_cover</code> do parts 2 and 3 and the bridging in part 4, leaving essentially the arithmetic. That is why it is about a twentieth of the length; the by-hand file still elaborates faster.</p>

@@ -13,7 +13,7 @@
 </figure>
 
 
-<p>In this variant the PEs have no enable and compute in every cycle. A localparam <code>X</code> sign-extends the operands to $\max(\mathit{AccW}, W + 1)$ bits, so the multiply-accumulate is exactly AccW bits wide whenever $W < \mathit{AccW}$.</p>
+<p>In this variant the PEs have no enable and compute in every cycle. A localparam <code>X</code> sign-extends the operands to $\max(\mathit{AccW}, W + 1)$ bits, so the multiply-accumulate is exactly AccW bits wide whenever $W < \mathit{AccW}.$</p>
 
 <h2>Why it scores as it does</h2>
 
@@ -26,11 +26,11 @@
 <p>The invariant <code>BusyAt</code> gives the control exactly and the rest window by window:</p>
 
 <ul>
-<li><code>DlOk</code>: entry $e$ of delay line $k$, $t$ cycles in, is $A[t + e - k][k]$ when $e \le k \le t + e$, and zero otherwise.</li>
-<li><code>PsOk</code>: once $t \ge k + 1$, PE $(k, j)$ holds output row $t - 1 - k$, summed over its first $k + 1$ terms.</li>
-<li><code>COk</code>: row $i$ of <code>C</code> holds output row $i + t - 2N$ once $2N \le i + t$.</li>
+<li><code>DlOk</code>: entry $e$ of delay line $k,$ $t$ cycles in, is $A[t + e - k][k]$ when $e \le k \le t + e,$ and zero otherwise.</li>
+<li><code>PsOk</code>: once $t \ge k + 1,$ PE $(k, j)$ holds output row $t - 1 - k,$ summed over its first $k + 1$ terms.</li>
+<li><code>COk</code>: row $i$ of <code>C</code> holds output row $i + t - 2N$ once $2N \le i + t.$</li>
 </ul>
 
-<p><code>next_busy</code> advances all three. <code>eq_ofBitVec_of_win</code> turns a vector known at every window into the packed vector, and <code>c_final</code> gives <code>C</code> = A·B at $t = 2N$. Because the PEs never stop, <code>next_idle</code> claims only that the control, the delay lines and <code>C</code> stay the same.</p>
+<p><code>next_busy</code> advances all three. <code>eq_ofBitVec_of_win</code> turns a vector known at every window into the packed vector, and <code>c_final</code> gives <code>C</code> = A·B at $t = 2N.$ Because the PEs never stop, <code>next_idle</code> claims only that the control, the delay lines and <code>C</code> stay the same.</p>
 
 <p>Writeup by the maintainers, from the design and proof files.</p>

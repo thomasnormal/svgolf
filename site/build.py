@@ -2247,7 +2247,7 @@ def fill_home(site, tasks, text, source):
         """`{{TASK.range}}`: the parameters the task's statement is proved for (`param_range_md`)."""
         if m.group(1) not in by_name:
             raise BuildError(f"{source}: {m.group(0)}: no listed task {m.group(1)!r}")
-        return param_range_md(by_name[m.group(1)])
+        return param_range_md(by_name[m.group(1)], tex=False)      # the home page holds no formula (test_math)
     text = HOME_RANGE.sub(task_range, text)
     for i, line in enumerate(text.split("\n"), 1):
         for m in HAND_TYPED.finditer(HOME_PLACEHOLDER.sub("", line)):
@@ -2315,8 +2315,10 @@ def statement_html(site, t, here, slugger):
             site.warn(f"{path}: the task text does not name the banned run-time operator"
                       f"{'s' if len(missing) > 1 else ''} {' '.join(missing)} (in a code span); it is the page's one "
                       "statement of the bans")
-        # `{{range}}`: the parameters the statement is proved for, from task.json (`param_range_md`)
-        text = fill_placeholders(site, t, raw.replace(RANGE_PLACEHOLDER, param_range_md(t)), path, gloss_ge=True)
+        # `{{range}}`: the parameters the statement is proved for, from task.json (`param_range_md`), typeset; a comma,
+        # full stop, colon or semicolon right after it goes inside its last formula
+        text = fill_placeholders(site, t, RANGE_PLACEHOLDER.sub(lambda m: param_range_md(t, tail=m.group(1)), raw),
+                                 path, gloss_ge=True)
         # the text quotes sky130's numbers (area, time, score; GE and depth are the same on either library) and
         # compares designs by them: the ASAP7 view says so above it, as it does on the netlist card
         quotes = any(m.group(2) in LIBRARY_FIELDS for m in PLACEHOLDER.finditer(raw))
@@ -6397,17 +6399,34 @@ def param_ranges(t):
     return [p["name"] for p in t.task.get("parameters") or []], conds
 
 
-RANGE_PLACEHOLDER = "{{range}}"                     # in content/tasks/<t>.md: `param_range_md`
+RANGE_PLACEHOLDER = re.compile(r"\{\{range\}\}([,.;:]?)")   # in content/tasks/<t>.md: `param_range_md`
 
 
-def param_range_md(t):
-    """The range a task's statement is proved for, as Markdown for its text (decided 2026-11-17: generated, so that no
-    sentence says "every N >= 1" where the statement bounds N): "every `N` with `1 <= N < 2^20`", "every `N`, `W` and
-    `AccW` with ...", or "its one fixed size"."""
+def range_tex(text):
+    r"""A parameter or a range condition of task.json as TeX (2026-11-30): `1 <= N < 2^20` is `1 \le N < 2^{20}`,
+    `N*W < 2^31` is `N \cdot W < 2^{31}`, and a name of two or more letters is upright-italic `\mathit{AccW}`, as the
+    tasks' texts write them."""
+    tex = re.sub(r"\^(\w+)", r"^{\1}", text)
+    tex = re.sub(r"(?<![\\\w])([A-Za-z][A-Za-z0-9_]+)", r"\\mathit{\1}", tex)
+    tex = tex.replace("<=", r"\le").replace(">=", r"\ge").replace("*", r" \cdot ")
+    return re.sub(r" +", " ", tex)
+
+
+def param_range_md(t, tail="", tex=True):
+    r"""The range a task's statement is proved for, as Markdown for its text (decided 2026-11-17: generated, so that no
+    sentence says "every N >= 1" where the statement bounds N), typeset since 2026-11-30: "every $N$ with
+    $1 \le N < 2^{20}$", "every $N,$ $W$ and $\mathit{AccW}$ with $1 \le N \le 256,\ ...$", or "its one fixed size".
+    `tail`, the punctuation the text puts right after it, goes inside the last formula, and a list's commas inside
+    theirs, so that none can start a line; `tex=False`: the conditions as code (the home page, which has no formula)."""
     names, conds = param_ranges(t)
     if not names:
-        return "its one fixed size"
-    return f"every {and_list([f'`{n}`' for n in names])} with " + ", ".join(f"`{c}`" for c in conds)
+        return "its one fixed size" + tail
+    if not tex:
+        return f"every {and_list([f'`{n}`' for n in names])} with " + ", ".join(f"`{c}`" for c in conds) + tail
+    each = [f"${range_tex(n)}{',' if k < len(names) - 2 else ''}$" for k, n in enumerate(names)]
+    listed = " ".join(each[:-2] + [" and ".join(each[-2:])])
+    sep = r",\ "                                   # TeX: a comma and a space between the conditions
+    return f"every {listed} with ${sep.join(range_tex(c) for c in conds)}{tail}$"
 
 
 TIME_LIMITS = "svgolf/score/time_limits.json"       # the references' measured proof builds (score/time_limits.py)

@@ -39,7 +39,7 @@ explains why the statement cannot be met vacuously.
 
 The range ends below $2^{31}$ (decided 2026-11-06): the port widths are `int` expressions of `N`
 (`[N-1:0]`), and an `int` holds no value of $2^{31}$ or more. Every task's range keeps every width it
-implies below $2^{31}$.
+implies below $2^{31}.$
 
 ## Rules for this task
 

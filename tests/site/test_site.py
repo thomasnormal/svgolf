@@ -3009,12 +3009,18 @@ class SiteTest(unittest.TestCase):
                 own = " ".join(ln for ln in spec.split("\n") if re.match(r"\s*(def\s+)?inRange\b.*:=", ln))
                 self.assertEqual(numbers(" ".join(p["range"] for p in params), r"2\^\d+"),
                                  numbers(own, r"2 \^ \d+"), own)
-                statement = norm(text_of(section(self.files[f"tasks/{t}/index.html"].decode("utf-8"), "statement")))
+                statement_html = section(self.files[f"tasks/{t}/index.html"].decode("utf-8"), "statement")
+                statement = norm(text_of(statement_html))
                 self.assertNotRegex(statement, r"every (width )?N ≥ 1")
+                # typeset since 2026-11-30: each condition is in a formula (its TeX in the formula's annotation), never
+                # in code, and nothing typed after the range (a comma, a full stop) is left outside it
                 for p in params:
                     for cond in p["range"].split(", "):
-                        self.assertIn(cond, statement)
+                        self.assertIn(build.range_tex(cond), statement)
+                        self.assertNotIn(f"<code>{html.escape(cond, quote=False)}</code>", statement_html)
                 self.assertNotIn("{{range}}", statement)
+        self.assertIn("every <code>N</code> with <code>1 &lt;= N &lt; 2^20</code>",
+                      self.files["index.html"].decode("utf-8"))             # the home page's: code, no formula there
         trusted = norm(text_of(section(h, build.TRUST_TRUSTED)))
         for part in ("The Lean kernel.", "The statements.", "The SystemVerilog front end.", "The source gate.",
                      "For the score only, the synthesis and timing flow."):
@@ -3660,6 +3666,51 @@ class SiteTest(unittest.TestCase):
                 self.assertFalse(re.search(r"(?<![\d/.:-])1[01]/[0-3]\d(?![\d/])", text), "a MM/DD date")
         # the one quote of the old name, on purpose (README's clocked rules)
         self.assertEqual(read_text_file("README.md").count("txtask-v"), 1)
+
+
+class RangeLineTest(unittest.TestCase):
+    """The `{{range}}` line of a task's text (build.py `param_range_md`), typeset since 2026-11-30: each parameter and
+    the conditions in formulas; the list's commas and the punctuation the text types right after the placeholder go
+    inside them, so that none can start a line on a phone. The home page's `{{TASK.range}}` stays code (no formula
+    there)."""
+
+    @staticmethod
+    def task(*params):
+        t = types.SimpleNamespace(task={"parameters": [{"name": n, "range": r} for n, r in params]})
+        return t
+
+    def test_the_line(self):
+        md_ = build.param_range_md
+        self.assertEqual(md_(self.task(("N", "1 <= N < 2^20")), tail=";"), r"every $N$ with $1 \le N < 2^{20};$")
+        self.assertEqual(md_(self.task(("N", "1 <= N <= 256"), ("W", "1 <= W <= 127"), ("AccW", "1 <= AccW <= 64"))),
+                         r"every $N,$ $W$ and $\mathit{AccW}$ with $1 \le N \le 256,\ 1 \le W \le 127,\ "
+                         r"1 \le \mathit{AccW} \le 64$")
+        self.assertEqual(md_(self.task(("W", "2 <= W, W + P < 2^20"), ("P", "2 <= P, W + P < 2^20")), tail="."),
+                         r"every $W$ and $P$ with $2 \le W,\ W + P < 2^{20},\ 2 \le P.$")
+        self.assertEqual(md_(self.task(("N", "1 <= N, N*N < 2^31"))), r"every $N$ with $1 \le N,\ N \cdot N < 2^{31}$")
+        self.assertEqual(md_(self.task(), tail=","), "its one fixed size,")
+        self.assertEqual(md_(self.task(("N", "1 <= N < 2^20")), tail=",", tex=False), "every `N` with `1 <= N < 2^20`,")
+
+    def test_every_task_text(self):
+        """Every task text with the placeholder: what the build fills in holds no formula followed by punctuation."""
+        d = os.path.join(SVGOLF, "site", "content", "tasks")
+        seen = 0
+        for name in sorted(os.listdir(d)):
+            if not name.endswith(".md"):
+                continue
+            with open(os.path.join(d, name), encoding="utf-8") as fh:
+                raw = fh.read()
+            if "{{range}}" not in raw:
+                continue
+            seen += 1
+            task = lb.load_task(os.path.join(SVGOLF, "tasks"), name[:-3])
+            filled = build.RANGE_PLACEHOLDER.sub(
+                lambda m: build.param_range_md(types.SimpleNamespace(task=task), tail=m.group(1)), raw)
+            with self.subTest(text=name):
+                self.assertNotIn("{{range}}", filled)
+                self.assertNotRegex(filled, r"with `")                          # the conditions not in code
+                self.assertNotRegex(filled, r"\$[,.;:]")
+        self.assertGreaterEqual(seen, 8)
 
 
 class GuardTest(unittest.TestCase):
@@ -4327,7 +4378,8 @@ class ReactiveTaskTest(unittest.TestCase):
         card's (test_the_task_page_speaks_of_the_period), which the text links (2026-11-09: the score defined once)."""
         text = norm(text_of(self.page))
         statement = norm(text_of(section(self.page, "statement")))
-        for phrase in ("every N with 1 <= N, N*N < 2^31", "Run-time / % ** are banned",
+        # the range typeset since 2026-11-30 (build.py `param_range_md`): its conditions' TeX, read from the formula
+        for phrase in (r"1 \le N,\ N \cdot N < 2^{31}", "Run-time / % ** are banned",
                        "a Moore output: a clock edge samples req", "a grant follows its request by one cycle",
                        "The design is clocked by clk alone, on its rising edge, with the synchronous reset rst",
                        "so the task is the policy and its state, which the score prices"):

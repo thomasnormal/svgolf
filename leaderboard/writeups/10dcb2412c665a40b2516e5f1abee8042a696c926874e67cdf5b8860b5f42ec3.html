@@ -26,7 +26,7 @@
 
 <h2>The proof</h2>
 
-<p>It is the <a href="../reference/mul_tree_h.lean"><code>mul_tree_h</code></a> proof plus one lemma, 360 lines in all. That proof's arithmetic core, here renamed <code>heap_mul0</code>, proves the multiplier from textbook cell equations (three-input XORs, AND/OR majorities): the leaves sum to $a \cdot b$, each 4:2 node keeps its children's value (<code>node_sum</code>), and the sum over a cut of the heap is invariant modulo $2^{2N}$ from the leaves down to the root.</p>
+<p>It is the <a href="../reference/mul_tree_h.lean"><code>mul_tree_h</code></a> proof plus one lemma, 360 lines in all. That proof's arithmetic core, here renamed <code>heap_mul0</code>, proves the multiplier from textbook cell equations (three-input XORs, AND/OR majorities): the leaves sum to $a \cdot b,$ each 4:2 node keeps its children's value (<code>node_sum</code>), and the sum over a cut of the heap is invariant modulo $2^{2N}$ from the leaves down to the root.</p>
 
 <p>The new <code>heap_mul</code> takes the equations in this design's forms, as <code>sv_equations</code> prints them, and discharges <code>heap_mul0</code>'s cell hypotheses from them: the leaf AND by commutativity, every other cell by generalizing its three Booleans and splitting, <code>cases s1 &lt;;&gt; cases c1 &lt;;&gt; cases s2 &lt;;&gt; decide</code>. The rest is unchanged: <code>sv_structure</code> with the key <code>treeKey</code>, <code>sv_interface</code>, sixteen <code>sv_bridge</code> lines and <code>sv_cover</code>. Gate-level golf of this kind costs one lemma of eight-case checks.</p>
 

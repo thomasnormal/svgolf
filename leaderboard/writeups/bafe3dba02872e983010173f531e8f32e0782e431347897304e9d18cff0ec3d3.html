@@ -1,6 +1,6 @@
 <h1>Parametric Dadda tree, ripple final adder</h1>
 
-<p>A Dadda column-compression multiplier written once for every width. The stage count, the target heights and the full and half adders per column are closed forms in $N$, the stage and the column, so at <code>N = 16</code> the one file <code>dadda_rc.sv</code> builds the same adders as a per-width Dadda generator.</p>
+<p>A Dadda column-compression multiplier written once for every width. The stage count, the target heights and the full and half adders per column are closed forms in $N,$ the stage and the column, so at <code>N = 16</code> the one file <code>dadda_rc.sv</code> builds the same adders as a per-width Dadda generator.</p>
 
 <h2>The idea</h2>
 
@@ -12,7 +12,7 @@
 <figcaption>Each stage adds only where a column is over its target height: 35 full and 7 half adders at N = 8, then the final adder on two rows.</figcaption>
 </figure>
 
-<p>The file uses generate constructs only, no functions. The height table is a chain of <code>?:</code> on the stage, the stage count <code>S</code> is a sum of comparisons against it (enough for the task's range, $N &lt; 2^{30}$), and each count is computed inline and named by a one-iteration generate loop whose genvar equals it.</p>
+<p>The file uses generate constructs only, no functions. The height table is a chain of <code>?:</code> on the stage, the stage count <code>S</code> is a sum of comparisons against it (enough for the task's range, $N &lt; 2^{20}$), and each count is computed inline and named by a one-iteration generate loop whose genvar equals it.</p>
 
 <h2>Why it scores as it does</h2>
 
@@ -20,10 +20,10 @@
 
 <h2>The proof</h2>
 
-<p>The <code>sv_comb</code> tactics do not read this shape (a stage count from $N$, inner loop bounds that mention the outer genvar, a conditional generate per column), so the 3,241-line proof is by hand, in four parts:</p>
+<p>The <code>sv_comb</code> tactics do not read this shape (a stage count from $N,$ inner loop bounds that mention the outer genvar, a conditional generate per column), so the 3,241-line proof is by hand, in four parts:</p>
 
 <ol>
-<li>Arithmetic in plain Lean. The ledger <code>ldg</code>, the weighted sum of all column bits, is $a \cdot b$ on the partial products (<code>ldg_zero</code>) and is unchanged by a stage (<code>step_ledger</code>): a full adder is $x + y + z = s + 2c$, a half adder $x + y = s + 2c$. The adder counts obey linear identities (<code>id_carry</code>, <code>id_height</code>, ...), closed by one macro that splits the column index into regions for <code>omega</code>.</li>
+<li>Arithmetic in plain Lean. The ledger <code>ldg</code>, the weighted sum of all column bits, is $a \cdot b$ on the partial products (<code>ldg_zero</code>) and is unchanged by a stage (<code>step_ledger</code>): a full adder is $x + y + z = s + 2c,$ a half adder $x + y = s + 2c.$ The adder counts obey linear identities (<code>id_carry</code>, <code>id_height</code>, ...), closed by one macro that splits the column index into regions for <code>omega</code>.</li>
 <li>The design at symbolic $N$: the header expressions evaluate to the closed forms (<code>eT_eval</code>, <code>eF_eval</code>) and the generate nest expands to explicit cell lists (<code>gens_expand</code>).</li>
 <li>Combinational profile and acyclicity: pairwise disjoint write windows (<code>dWs_pairwise</code>) and a rank by stage (<code>rkW</code>, <code>dProcs_reads</code>).</li>
 <li>The settled state: induction over the stages (<code>cells_step</code>), then over the final adder's columns (<code>cells_K</code>), giving <code>dadda_settled</code>.</li>

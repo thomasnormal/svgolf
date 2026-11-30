@@ -1,10 +1,10 @@
 <h1>Wallace tree as a queue of rows</h1>
 
-<p>A Wallace-tree multiplier for every $N$, written as a tape: one 2-D array <code>T</code> of $3N - 1$ rows of $2N$ bits used as a queue, where each carry-save adder takes the three oldest live rows and appends a sum row and a carry row.</p>
+<p>A Wallace-tree multiplier for every $N,$ written as a tape: one 2-D array <code>T</code> of $3N - 1$ rows of $2N$ bits used as a queue, where each carry-save adder takes the three oldest live rows and appends a sum row and a carry row.</p>
 
 <h2>The idea</h2>
 
-<p>Rows 0 to $N - 1$ are the partial products (row $j$ is <code>a</code> shifted by $j$ and gated by <code>b[j]</code>, a gather read of a zero-padded copy of <code>a</code>), and row $N$ is a zero dummy, so $N + 1$ rows are live. Adder $g$, for $g$ from 0 to $N - 2$, reads rows $3g$, $3g + 1$, $3g + 2$ and writes their XOR at row $N + 1 + 2g$ and their shifted majority at $N + 2 + 2g$. Each adder consumes three rows and adds two, so after $N - 1$ adders exactly two rows are left, at $3N - 3$ and $3N - 2$, for a ripple-carry adder. This is Wallace's grouping by threes, the live rows shrinking by about 2/3 per level.</p>
+<p>Rows 0 to $N - 1$ are the partial products (row $j$ is <code>a</code> shifted by $j$ and gated by <code>b[j]</code>, a gather read of a zero-padded copy of <code>a</code>), and row $N$ is a zero dummy, so $N + 1$ rows are live. Adder $g,$ for $g$ from 0 to $N - 2,$ reads rows $3g,$ $3g + 1,$ $3g + 2$ and writes their XOR at row $N + 1 + 2g$ and their shifted majority at $N + 2 + 2g.$ Each adder consumes three rows and adds two, so after $N - 1$ adders exactly two rows are left, at $3N - 3$ and $3N - 2,$ for a ripple-carry adder. This is Wallace's grouping by threes, the live rows shrinking to about 2/3 per level.</p>
 
 <p>The tape position replaces the stage index: every index is affine in $N$ and the genvars, with no localparam, division or conditional generate, so the <code>sv_comb</code> tactics read the design as written.</p>
 
@@ -20,7 +20,7 @@
 
 <h2>The proof</h2>
 
-<p>At 264 lines it is the shortest of the tree proofs. The arithmetic, <code>TapeArith</code>, has <code>csa_row</code> (a row of 3:2 counters keeps the column-weighted sum up to the dropped top carry), <code>lane_gated</code> (a partial-product row's value) and <code>tape_mul</code>. Its invariant is the live window: the sum of rows $[3g, N + 1 + 2g)$ (<code>csum V (3g) (N+1-g)</code>) is $a \cdot b$ modulo $2^{2N}$ for every $g \le N - 1$. The proof is by induction on $g$: adder $g$ swaps its three rows for the two it appends, which <code>csa_row</code> shows have the same sum. At $g = N - 1$ the window is the last two rows, added by the library's <code>ripple_row</code>.</p>
+<p>At 264 lines it is the shortest of the tree proofs. The arithmetic, <code>TapeArith</code>, has <code>csa_row</code> (a row of 3:2 counters keeps the column-weighted sum up to the dropped top carry), <code>lane_gated</code> (a partial-product row's value) and <code>tape_mul</code>. Its invariant is the live window: the sum of rows $[3g, N + 1 + 2g)$ (<code>csum V (3g) (N+1-g)</code>) is $a \cdot b$ modulo $2^{2N}$ for every $g \le N - 1.$ The proof is by induction on $g$: adder $g$ swaps its three rows for the two it appends, which <code>csa_row</code> shows have the same sum. At $g = N - 1$ the window is the last two rows, added by the library's <code>ripple_row</code>.</p>
 
 <p><code>sv_structure</code> takes the key <code>tapeKey</code> (stage, adder), sound because an adder reads only rows that earlier adders wrote. <code>sv_interface</code>, eleven <code>sv_bridge</code> lines and <code>sv_cover</code>, which recovers adder $\lfloor (r - N - 1)/2 \rfloor$ from a row read, finish it.</p>
 

@@ -3,7 +3,7 @@
 `mul` with the carries removed: AND for the partial products, XOR for the sums, no adder. The product of two
 polynomials over GF(2), `PCLMULQDQ`, the core of GHASH and of every binary-field, CRC and BCH construction.
 Build an $N \times N \to 2N - 1$ carry-less multiplier out of XOR/AND networks, prove it correct for EVERY width
-$N \ge 1$, and make it small (and shallow) at `N = 16`. It is the first task whose best known designs are
+$N \ge 1,$ and make it small (and shallow) at `N = 16`. It is the first task whose best known designs are
 RECURSIVE (Karatsuba is 20 % smaller than the schoolbook array at `N = 16` and 36 % at `N = 32`, measured
 below), so it is also the task that shows what the proof tactics need next. The reference array is **proved for
 every `N`** with the `sv_comb` tactics (`reference/clmul_n.lean`, 238 code lines, `solution` stage about 8 s).
@@ -129,7 +129,7 @@ $$
 
 the XOR over all $i, j$ in $[0, N)$ with $i + j = k$ of `a[i] AND b[j]`.
 
-The product of two polynomials of degree below $N$ has degree at most $2N - 2$, so `p` has $2N - 1$ bits (ONE bit
+The product of two polynomials of degree below $N$ has degree at most $2N - 2,$ so `p` has $2N - 1$ bits (ONE bit
 at `N = 1`: the AND of the inputs) and loses nothing. It is the UNREDUCED product: no modulus. Examples: $(x+1)^2
 = x^2+1$ (`N = 2`: `2'b11 (x) 2'b11 = 3'b101`); $(1+x+\dots+x^{15})^2 = 1+x^2+\dots+x^{30}$ (`N = 16`: `0xffff (x)
 0xffff = 0x55555555`); FIPS 197 Section 4.2's `0x57 (x) 0x83 = 0x2b79`, which reduces modulo `0x11b` to
@@ -154,15 +154,15 @@ abbrev Statement : (Nat → LeanModels.Sv.Design2) → Prop := task.Statement
 (`ofBits n f` is the `n`-bit vector whose bit `k` is `f k`.) For every $N$ with $1 \le N < 2^{20}$: the design's ports are exactly
 `a`, `b` (inputs, $N$ bits) and `p` (output, $2N - 1$ bits); no process is clocked (`Unclocked`) and there is no combinational loop; every run
 terminates under every schedule and stimulus; and every cycle whose stimulus drives `a` and `b` with known
-values ends with `p` holding `coeff`, the XOR of $a_i \wedge b_j$ over $i + j = k$, at every bit $k$.
+values ends with `p` holding `coeff`, the XOR of $a_i \wedge b_j$ over $i + j = k,$ at every bit $k.$
 `SvGolf/Task.lean` defines `CombTask` and explains why the statement cannot be met vacuously; `REVIEW.md` is
 the statement's review (what it says, where it is checked, the cheating surfaces and the questions for the
 project owner).
 
-The range ends below $2^{20}$ (decided 2026-11-14; from 2026-11-06 it ended below $2^{30}$, where the elaborated
+The range ends below $2^{20}$ (decided 2026-11-14; from 2026-11-06 it ended below $2^{30},$ where the elaborated
 `2*N` of the output port `[2*N-2:0]` wraps): the port widths are `int` expressions of `N`, and so is every
 index or localparam a design computes from `N`. Every family task's range keeps the `int` arithmetic a design does on its parameters (its widths, and the
-indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31}$, where an
+indices and localparams it computes from them, such as a `localparam int P = 2*N + 4`) below $2^{31},$ where an
 `int` wraps.
 
 ## Rules for this task

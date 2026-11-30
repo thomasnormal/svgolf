@@ -58,8 +58,8 @@ def array_figure(n):
            "t-note")
     d.text(4, h - 6, f"The accent: output bit {n - 1}, a chain of {len(hot) - 1} XORs as written.", "t-note")
     desc = (f"The carry-less array at N = {n}, by weight (the top bit on the left): row i holds the running XOR of "
-            f"the first i + 1 rows of partial products, each cell adding a[i] & b[j] to the cell one weight up in "
-            f"the row above. Output bit i < {n} leaves row i at its right end, the top bits leave the last row. As "
+            f"the first i + 1 rows of partial products, each cell adding a[i] & b[j] to the cell of the same weight "
+            f"in the row above. Output bit i < {n} leaves row i at its right end, the top bits leave the last row. As "
             f"written, output bit {n - 1} is a chain of {len(hot) - 1} XORs, marked; synthesis rebalances such "
             "chains.")
     return d, desc

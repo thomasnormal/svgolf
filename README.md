@@ -195,7 +195,7 @@ proof.
   Yosys builds a defined value there, and with a 2-state destination IEEE
   itself defines the value (0) and Yosys builds another
   (`tests/clmul/attacks/div_zero_x.sv`: the right product everywhere in
-  ls-sv, p[0] flipped in the netlist on one input pair in $2^{32}$, which the
+  ls-sv, p[0] flipped in the netlist on one input pair in $2^{32},$ which the
   post-synthesis vectors miss); `score/banlist.py` adds them to every task's
   list (`ALWAYS_BANNED`) and says why in its message. A task that
   bans `+` or `-` also bans run-time ordering comparisons `< <= > >=`

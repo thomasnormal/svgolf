@@ -10,8 +10,8 @@ Y[i][b] &= \operatorname{clamp}\bigl(\operatorname{round}(\sigma M / 2^{s}) + \m
 \end{aligned}
 $$
 
-for $0 \le i < N$ and $0 \le b < \mathit{batch}$, where $\operatorname{round}(v) = \lfloor v + \tfrac{1}{2} \rfloor$
-rounds half up and $\operatorname{clamp}(v, \mathit{lo}, \mathit{hi}) = \min(\max(v, \mathit{lo}), \mathit{hi})$, as
+for $0 \le i < N$ and $0 \le b < \mathit{batch},$ where $\operatorname{round}(v) = \lfloor v + \tfrac{1}{2} \rfloor$
+rounds half up and $\operatorname{clamp}(v, \mathit{lo}, \mathit{hi}) = \min(\max(v, \mathit{lo}), \mathit{hi}),$ as
 [`oracle.py`](oracle.py)'s `scale` computes them in integers.
 
 `W` is an `N x N` matrix of signed 16-bit weights that the design reads from the memory in bursts. `X` arrives as
@@ -121,7 +121,7 @@ holds valid and its payload until then. Every output is a register.
 
 - **Job.** `N = 2^job_lgn` with `E <= N <= 32*E` (128 to 4096 at the scored point), `1 <= batch`,
   `lo <= hi`. `round` is half up: $\operatorname{round}(\sigma M / 2^s) = \lfloor (\sigma M + 2^{s-1}) / 2^s \rfloor$
-  for $s \ge 1$, and $\sigma M$ for $s = 0$.
+  for $s \ge 1,$ and $\sigma M$ for $s = 0.$
 - **Memory.** It is addressed in beats and holds the job's weights in the entry's
   [declared layout](#the-memory-layout). Bursts are sequential: a request is accepted only when the previous
   burst has ended, the first beat is valid no earlier than `LAT` cycles after the request's transfer, and the later
@@ -151,7 +151,7 @@ holds valid and its payload until then. Every output is a register.
 ### The memory layout
 
 Without a declaration the memory holds the matrix in `E x E` blocks, block after block (row-major over the
-blocks), each block row-major, one block row per beat: block $(R, C)$ starts at beat $(R \cdot N/E + C) \cdot E$.
+blocks), each block row-major, one block row per beat: block $(R, C)$ starts at beat $(R \cdot N/E + C) \cdot E.$
 
 An entry may declare another layout: a list of segments, each an exact integer combination of aligned square
 blocks of the matrix ($\sum_k c_k \cdot W[\text{block } k]$), stored tile by tile at the width it needs. This is how a Strassen

@@ -8,7 +8,7 @@
 
 <p>One behaviour differs from <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html">par's</a>: after an entry with no request at all, par keeps its mask and this design clears it, so the next pick starts again from client 0. Until the first such entry of a segment the grants are par's, and a request held at $N$ entries is still granted within them (the statement's fairness, G4); a requester that asks only at some entries may be served in another order than par's, which the statement leaves open.</p>
 
-<p>The design is parametric in $N$.</p>
+<p>The design is parametric in $N.$</p>
 
 <figure data-figure="arbiter-nogrant" data-alt="The no-grant-register arbiter at N = 4 over eight edges: the requests, the mask before each edge and the grant after it; after the idle edge 3 the grant on edge 4 goes to client 0 where par&#x27;s goes to client 2.">
 <figcaption>The one difference, simulated on this design and on <a href="1f8734567650d631f3cdb480698663c3d7df41b40c99ba1bfa322e2239ee4d99.html">par's</a>: the entry with no request clears the mask, so the next grant starts again from client 0.</figcaption>
