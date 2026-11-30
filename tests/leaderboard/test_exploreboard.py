@@ -145,6 +145,34 @@ class Board(unittest.TestCase):
         self.assertEqual([p for p in xb.problems("gemm", self.boards, self.root)],
                          ["gemm: writeups/gemm/a.html is the writeup of no player's entry"])
 
+    def test_a_writeup_without_its_row_is_a_pending_entry(self):
+        """2026-11-30: a player's pull request brings the design, the declaration and the writeup; the row comes
+        when a maintainer adds the entry from the scored run. Until then the writeup is a pending entry: no problem
+        (the pull request's unit check passes), named by `pending` and by `verify`; its form is still checked. A file
+        that is no writeup stays a problem."""
+        xb.add("gemm", self.entry("a", par=True), self.boards)
+        path = xb.writeup_path("gemm", "newcomer", self.boards)
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as fh:
+            fh.write("<h1>A new idea</h1>\n\n<p>What it is.</p>\n")
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        self.assertEqual(xb.pending("gemm", self.boards), ["newcomer"])
+        with open(path, "w") as fh:
+            fh.write("No title line\n<p>x</p>\n")
+        self.assertTrue(any("(a pending entry)" in p and "title line" in p
+                            for p in xb.problems("gemm", self.boards, self.root)))
+        e = xb.entry_from_result("gemm", "newcomer", "a.sv", "a.json", self.result, "A new idea", "short",
+                                 root=self.root, player="some-handle", assisted_by=["a tool"])
+        with open(path, "w") as fh:
+            fh.write("<h1>A new idea</h1>\n\n<p>What it is.</p>\n")
+        xb.add("gemm", e, self.boards)                              # its row: listed, no longer pending
+        self.assertEqual(xb.pending("gemm", self.boards), [])
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        with open(os.path.join(os.path.dirname(path), "notes.txt"), "w") as fh:
+            fh.write("x\n")
+        self.assertEqual(xb.problems("gemm", self.boards, self.root),
+                         ["gemm: writeups/gemm/notes.txt is no writeup (<entry name>.html)"])
+
     def test_add_records_when_an_entry_entered_and_a_replaced_entry_keeps_its_date(self):
         xb.add("gemm", self.entry("a", par=True), self.boards, now="2026-12-01T10:00:00Z")
         xb.add("gemm", self.entry("b"), self.boards)                           # the clock

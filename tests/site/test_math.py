@@ -467,8 +467,12 @@ class SiteMathTest(unittest.TestCase):
                 found[source] = found.get(source, 0) + n
         for d in ("leaderboard/writeups", "leaderboard/explore/writeups"):
             for root, _, names in os.walk(os.path.join(SVGOLF, d)):
+                # a pending entry's writeup (no row on its board yet: exploreboard.py `pending`, 2026-11-30) is not on
+                # the site, so its formulas are not counted
+                waiting = set(self.build.lbx.pending(os.path.basename(root))) if d.endswith("explore/writeups") \
+                    and root != os.path.join(SVGOLF, d) else set()
                 for name in sorted(names):
-                    if not name.endswith(".html"):
+                    if not name.endswith(".html") or name[:-len(".html")] in waiting:
                         continue
                     path = os.path.join(root, name)
                     with open(path, encoding="utf-8") as fh:

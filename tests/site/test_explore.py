@@ -239,6 +239,29 @@ class ExplorePages(unittest.TestCase):
                 for what, why in explorepage.DIFFERENCES:
                     self.assertTrue(what and why)
 
+    def test_a_dated_notice_stands_above_the_board(self):
+        """content/tasks/<t>.json `notice` (2026-11-30): drawn by page.notice under the Score card, before the two
+        columns, so above the board (and above the task text on a phone); the task text no longer opens with it."""
+        import explorepage
+        page = self.read("explore/gemm/index.html")
+        with open(os.path.join(SITE, "content", "tasks", "gemm.json"), encoding="utf-8") as fh:
+            n = json.load(fh)["notice"]
+        self.assertEqual(page.count('<aside class="notice" id="notice" role="note">'), 1)
+        at = page.index('id="notice"')
+        self.assertLess(page.index('id="score"'), at)
+        self.assertLess(at, page.index('<div class="split">'))
+        self.assertLess(at, page.index('id="board"'))
+        note = re.search(r'<aside class="notice"[^>]*>(.*?)</aside>', page, re.S).group(1)
+        self.assertIn(f'<strong>{n["title"]} (<time datetime="{n["date"]}">{n["date"]}</time>).</strong>', note)
+        self.assertIn(text_of(n["text"])[:60], text_of(note))
+        task = re.search(r'<article class="card[^"]*" id="task">(.*?)</article>', page, re.S).group(1)
+        self.assertNotIn(n["title"], task)
+        t = explorepage.ExploreTask("gemm", {}, {"notice": {"title": "T", "date": "30 Nov"}}, {"entries": []})
+        with self.assertRaises(build.BuildError):
+            explorepage.notice_html(t, build.BuildError)
+        self.assertEqual(explorepage.notice_html(explorepage.ExploreTask("gemm", {}, {}, {"entries": []}),
+                                                 build.BuildError), "")
+
     def test_the_figures_under_the_statement_are_a_ranked_pages(self):
         """The same hook as a ranked task page's (build.py `task_figures_html`, content/tasks/<t>.json `figures`,
         2026-11-30): gemm's page shows the machine its entries build on, drawn from the entry fip's design with

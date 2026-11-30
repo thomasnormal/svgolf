@@ -28,6 +28,7 @@ import html
 import json
 import os
 import posixpath
+import re
 
 import md
 import page
@@ -353,6 +354,21 @@ def point_text(t):
     return ", ".join(f"{k} = {v}" for k, v in t.task["scoring"]["params"].items())
 
 
+def notice_html(t, build_error):
+    """The task's dated notice, above the board (2026-11-30): content/tasks/<t>.json `notice`, {"title", "date"
+    (YYYY-MM-DD), "text" (Markdown inline)}, drawn by page.notice; none without one. A notice that lacks a part fails
+    the build."""
+    n = t.info.get("notice")
+    if not n:
+        return ""
+    path = f"site/content/tasks/{t.name}.json"
+    if not (isinstance(n, dict) and set(n) == {"title", "date", "text"}
+            and all(isinstance(v, str) and v for v in n.values()) and re.fullmatch(r"\d{4}-\d\d-\d\d", n["date"])):
+        raise build_error(f"{path}: `notice` is {{\"title\", \"date\" (YYYY-MM-DD), \"text\"}}")
+    text = md.render_inline(n["text"], source=path, resolve_link=lambda u: u if re.match(r"^(#|https://)", u) else None)
+    return page.notice(n["title"], n["date"], text)
+
+
 def facts_html(t):
     task = t.task
     sp, job = task["scoring"]["params"], task["scoring"]["job"]
@@ -456,7 +472,8 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None):
     # a ranked task page's layout (build.py `task_page`): the head, the Score card, then the task on the left and the
     # board, At a glance and Files on the right
     score = score_card_html(lbx, t, here, rel_link, writeups, charts) if charts else ""
-    body = (head + score + f'<div class="split"><div class="col">{task_card}</div>'
-            f'<div class="col">{board}{facts}{files}</div></div>')
+    # a dated notice (content/tasks/<t>.json `notice`) under the Score card, above the board and the task text
+    body = (head + score + notice_html(t, build_error)
+            + f'<div class="split"><div class="col">{task_card}</div><div class="col">{board}{facts}{files}</div></div>')
     site.page(here, f"{t.title} ({t.name})", body, scripts=("charts.js",) if score else (), scores=True,
               description=f"svGolf exploration task {t.name}: {t.title}. {t.subtitle} Entries are unproved.")

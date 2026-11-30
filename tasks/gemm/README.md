@@ -1,10 +1,5 @@
 # Task `gemm`: a streamed inference layer (exploration)
 
-**Rules in motion (2026-11-30).** Two changes are planned this week: a design may store its weights in a transformed
-layout computed offline (a declared linear map), and the external memory's speed will be fixed in time (picoseconds
-per beat and of latency) instead of in clock cycles, so that a faster clock no longer makes the memory faster. The
-published entries will be checked and scored again when each change lands.
-
 Build an accelerator for one neural-network layer beside an external read-only memory. A job is a layer applied to
 a batch of activation vectors:
 
@@ -289,8 +284,8 @@ You do not need to finish the scored run yourself: the cheap check's output is e
 maintainers re-make every score on the rating setup with the pinned tools before an entry is listed, so a number from
 your own machine is a preview, not a binding score. They add the entry's row to the board,
 `leaderboard/explore/gemm.json` (`leaderboard/exploreboard.py add`, from their scored run), and its line to
-`tasks/gemm/task.json`. Until that row is there, the pull request's unit check fails with "writeups/gemm/<name>.html is
-the writeup of no player's entry": that failure is expected.
+`tasks/gemm/task.json`. Until that row is there, the writeup is a pending entry: `leaderboard/exploreboard.py verify`
+names it and checks its form, and the board and the page do not show it.
 
 Entries are unproved for now, and the score is composed module by module; a placed-and-routed score of hardened blocks
 is the next stage.

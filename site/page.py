@@ -64,6 +64,13 @@ def badge(text, kind):
     return f'<span class="badge badge-{esc(kind)}">{esc(text)}</span>'
 
 
+def notice(title, date, body_html, *, id_="notice"):
+    """A dated notice of a task (2026-11-30): its title and date in bold, then the text; one component for every task
+    page that sets one (an exploration task's content/tasks/<t>.json `notice`, explorepage.py)."""
+    return (f'<aside class="notice" id="{esc(id_)}" role="note"><p><strong>{esc(title)} '
+            f'(<time datetime="{esc(date)}">{esc(date)}</time>).</strong> {body_html}</p></aside>')
+
+
 def label(text_html, *, accent=False, tag="p", id_=None):
     """A small-caps section label ("THIS TASK", "SUBMIT")."""
     cls = "label label-accent" if accent else "label"

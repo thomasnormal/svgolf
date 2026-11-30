@@ -22,7 +22,9 @@ A PLAYER'S ENTRY (2026-11-26) names its player (`player`, a handle) and the tool
 (`assisted_by`, as a record does; `--assisted-by` once for each), and is held to the records' rules: a note of at
 most NOTES_MAX characters, and a writeup, `leaderboard/explore/writeups/<task>/<name>.html`, of a record's writeup's
 form (leaderboard.py `writeup_text_problems`: the title line `<h1>title</h1>`, then an HTML fragment the site renders
-safely, site/writeup.py). The maintainers' own entries (no `player`) need neither.
+safely, site/writeup.py). The maintainers' own entries (no `player`) need neither. A writeup whose entry has no row
+yet is a PENDING entry (`pending`, 2026-11-30): the state of a player's pull request until a maintainer adds the row
+from the scored run; it is not listed and has no page, `verify` names it and checks its form.
 
 WHEN AN ENTRY ENTERED ITS BOARD (2026-11-30; the site's score chart plots each entry at it): `leaderboard/explore/
 entered.json`, {task: {name: {"entered": "YYYY-MM-DDTHH:MM:SSZ" (UTC), "from": "add" | "history"}}}. `add` records
@@ -212,11 +214,7 @@ def player_problems(task, e, board_dir=None, root=None):
     path = writeup_path(task, e["name"], board_dir)
     if not os.path.isfile(path):
         return bad + [f"{where}: a player's entry needs its writeup, {os.path.relpath(path, root or SVGOLF)}"]
-    lb = _leaderboard()
-    with open(path, "rb") as fh:
-        data = fh.read(lb.WRITEUP_SIZE_MAX + 1)
-    bad += [f"{where}: writeup: {p}" for p in lb.writeup_text_problems(
-        data, lb.site_denylist(root or SVGOLF), lb.writeup_renderer(root or SVGOLF))]
+    bad += [f"{where}: writeup: {p}" for p in writeup_form_problems(path, root)]
     return bad
 
 
@@ -316,10 +314,35 @@ def add(task, entry, board_dir=None, now=None):
     return board
 
 
+def pending(task, board_dir=None):
+    """The PENDING entries of a board (2026-11-30): the names of the writeups, writeups/<task>/<name>.html, that no
+    entry of the board has yet. A player's pull request brings its design, declaration and writeup (the task README's
+    "Submitting an entry"); a maintainer adds the row from the scored run on the rating setup (`add`). Until then
+    the writeup is pending: not on the board, no page on the site, not a problem; `verify` names it, and its form is
+    checked as a player's entry's writeup is."""
+    wdir = os.path.dirname(writeup_path(task, "x", board_dir))
+    if not os.path.isdir(wdir):
+        return []
+    names = {e["name"] for e in load(task, board_dir)["entries"]}
+    return sorted(f[:-len(".html")] for f in os.listdir(wdir)
+                  if f.endswith(".html") and not f.startswith(".") and f[:-len(".html")] not in names)
+
+
+def writeup_form_problems(path, root=None):
+    """The problems of a writeup file's form (leaderboard.py `writeup_text_problems`: the title line, the safe HTML,
+    the formulas the site can render)."""
+    lb = _leaderboard()
+    with open(path, "rb") as fh:
+        data = fh.read(lb.WRITEUP_SIZE_MAX + 1)
+    return lb.writeup_text_problems(data, lb.site_denylist(root or SVGOLF), lb.writeup_renderer(root or SVGOLF))
+
+
 def problems(task, board_dir=None, root=None):
     """What is wrong with a board, in words: an entry whose files are missing or changed, a board without its par,
     a name twice, an entry that claims a proof, an entry whose cycle count was not measured on the scored job, a
-    player's entry that breaks the records' rules (`player_problems`), a writeup of no entry."""
+    player's entry that breaks the records' rules (`player_problems`), the writeup of one of the maintainers' entries
+    (which have none), a file among the writeups that is no writeup, a pending entry's writeup of the wrong form. A
+    writeup without its row is a pending entry (`pending`), not a problem."""
     root = root or SVGOLF
     try:
         board = load(task, board_dir)
@@ -356,8 +379,18 @@ def problems(task, board_dir=None, root=None):
         bad.append(f"{task}: the board needs exactly one par entry")
     wdir = os.path.dirname(writeup_path(task, "x", board_dir))
     if os.path.isdir(wdir):
+        rows = {e["name"]: e for e in board["entries"]}
+        waiting = set(pending(task, board_dir))
         for f in sorted(os.listdir(wdir)):
-            if not f.startswith(".") and not any(f == f"{e['name']}.html" and "player" in e for e in board["entries"]):
+            if f.startswith("."):
+                continue
+            name = f[:-len(".html")] if f.endswith(".html") else None
+            if name is None:
+                bad.append(f"{task}: writeups/{task}/{f} is no writeup (<entry name>.html)")
+            elif name in waiting:
+                bad += [f"{task}: writeups/{task}/{f} (a pending entry): {p}"
+                        for p in writeup_form_problems(os.path.join(wdir, f), root)]
+            elif "player" not in rows[name]:
                 bad.append(f"{task}: writeups/{task}/{f} is the writeup of no player's entry")
     return bad
 
@@ -417,6 +450,10 @@ def main(argv=None):
             bad = [b for t in names for b in problems(t)]
             for b in bad:
                 print(f"[FAIL] {b}")
+            for t in names:                                  # a writeup waiting for its row: reported, not refused
+                for n in pending(t):
+                    print(f"[pending] {t}: {n}: writeups/{t}/{n}.html has no row on the board yet (a maintainer adds "
+                          "it from the scored run: `exploreboard.py add`); not listed, no page")
             if not bad:
                 print(f"[ok] exploration boards: {', '.join(f'{t} ({len(load(t)['entries'])} entries)' for t in names) or 'none'}")
             return 1 if bad else 0
