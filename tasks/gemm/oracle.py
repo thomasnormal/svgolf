@@ -30,6 +30,7 @@ A job is a dict: "lgn" (N = 2^lgn, LGE <= lgn <= LGE+5), "batch" (>= 1), "mul" (
 import random
 
 MAX_SCALE = 5            # N <= 32 E
+MAX_LAYOUT_SEGMENTS = 64  # a declared image may use at most this many segments at each scale
 JOB_FIELDS = ("lgn", "batch", "mul", "shift", "zp", "lo", "hi")
 CHANNELS = ("job", "rq", "rd", "x", "y")      # the stall word's bits, in order
 
@@ -88,8 +89,10 @@ def canonical_layout():
 
 def check_layout(layout):
     """None, or why `layout` (an entry's declaration) is not one. A layout maps a scale q = lgn - LGE ("0".."5",
-    or "default") to a list of segments {"level", "terms": [[block row, block column, coefficient], ...],
-    "bits" (16..32), "tile" (log2 of the tile side over E; default 0)}."""
+    or "default") to a list of at most MAX_LAYOUT_SEGMENTS segments {"level", "terms": [[block row, block column,
+    coefficient], ...], "bits" (16..32), "tile" (log2 of the tile side over E; default 0)}: each coefficient +1 or
+    -1 and each block named at most once in a segment (2026-11-30), so a segment is a sum and difference of distinct
+    aligned blocks; one term alone stores one block, and the order of the segments is free."""
     if not isinstance(layout, dict) or not layout:
         return "a layout is an object {scale or \"default\": [segments]}"
     for key, segs in layout.items():
@@ -97,6 +100,8 @@ def check_layout(layout):
             return f"layout key {key!r} is not a scale 0..{MAX_SCALE} or \"default\""
         if not isinstance(segs, list) or not segs:
             return f"layout[{key!r}] is not a non-empty list of segments"
+        if len(segs) > MAX_LAYOUT_SEGMENTS:
+            return f"layout[{key!r}] has {len(segs)} segments; the limit is {MAX_LAYOUT_SEGMENTS}"
         for seg in segs:
             if not isinstance(seg, dict) or set(seg) - {"level", "terms", "bits", "tile"}:
                 return f"layout[{key!r}]: a segment has the keys level, terms, bits, tile"
@@ -111,8 +116,11 @@ def check_layout(layout):
                 return f"layout[{key!r}]: a segment needs terms"
             for t in terms:
                 if not (isinstance(t, list) and len(t) == 3 and all(isinstance(v, int) for v in t)
-                        and 0 <= t[0] < 1 << lvl and 0 <= t[1] < 1 << lvl and t[2] != 0 and abs(t[2]) <= 255):
-                    return f"layout[{key!r}]: a term is [block row, block column, nonzero coefficient]"
+                        and 0 <= t[0] < 1 << lvl and 0 <= t[1] < 1 << lvl and t[2] in (-1, 1)):
+                    return (f"layout[{key!r}]: a term is [block row, block column, coefficient] with the coefficient "
+                            "in {-1, +1}")
+            if len({(t[0], t[1]) for t in terms}) != len(terms):
+                return f"layout[{key!r}]: a segment names a block twice (its coefficients would add up beyond +-1)"
             lo, hi = combination_range(terms)
             if lo < -(1 << (bits - 1)) or hi > (1 << (bits - 1)) - 1:
                 return (f"layout[{key!r}]: a combination with these coefficients reaches {lo} .. {hi} on 16-bit "
@@ -517,7 +525,9 @@ def _selftest():
                 seen[0] += sum(1 for v in ys if j["lo"] < v < j["hi"])
                 seen[1] += len(ys)
     assert 4 * seen[0] >= 3 * seen[1] > 0, seen      # the stimulus exercises the unclamped range
-    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 16}]})          # can overflow: refused
+    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 16}]})          # coefficient set: refused
+    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 32}]})          # coefficient set: refused
+    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 1], [0, 0, 1]], "bits": 32}]})   # a block twice
     assert check_layout({"default": [{"level": 1, "terms": [[0, 0, 1], [1, 1, 1]], "bits": 16}]})
     assert check_layout({"default": [{"level": 1, "terms": [[0, 0, 1], [1, 1, -1]], "bits": 17}]}) is None
     assert combination_range([[0, 0, 1], [1, 1, -1]]) == (-65535, 65535)

@@ -2,7 +2,7 @@
   "title": "A streamed inference layer",
   "subtitle": "Weights read from an external memory, activation vectors in, results out; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
   "notice": {"title": "Rules in motion", "date": "2026-11-30",
-             "text": "Two changes are planned this week: a design may store its weights in a transformed layout computed offline (a declared linear map), and the external memory's speed will be fixed in time (picoseconds per beat and of latency) instead of in clock cycles, so that a faster clock no longer makes the memory faster. The published entries will be checked and scored again when each change lands."},
+             "text": "A change is planned this week: the external memory's speed will be fixed in time (picoseconds per beat and of latency) instead of in clock cycles, so that a faster clock no longer makes the memory faster. The published entries will be checked and scored again when it lands."},
   "sections": ["The first entries", "The interface", "Scoring", "What the check does not show", "Set up (once)",
                "Checking an entry", "The golfing loop", "Submitting an entry"],
   "folded": ["What a design may use", "What a proof will have to show"],

@@ -46,7 +46,7 @@ needs_node = unittest.skipUnless(NODE, "needs node (the site build typesets form
 # generated `{{range}}` line is typeset too (build.py `param_range_md`): one formula per parameter and one for the
 # conditions, counted with the text that holds the placeholder.
 FORMULAS = {
-    "svgolf/tasks/gemm/README.md": 24,
+    "svgolf/tasks/gemm/README.md": 26,      # 2026-11-30: + the layout rule's c_k and {-1, +1}
     "svgolf/site/content/tasks/add.md": 6,
     "svgolf/site/content/tasks/fdivp.md": 4,
     "svgolf/site/content/tasks/matmul.md": 9,

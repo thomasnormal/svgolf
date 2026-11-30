@@ -153,11 +153,17 @@ holds valid and its payload until then. Every output is a register.
 Without a declaration the memory holds the matrix in `E x E` blocks, block after block (row-major over the
 blocks), each block row-major, one block row per beat: block $(R, C)$ starts at beat $(R \cdot N/E + C) \cdot E.$
 
-An entry may declare another layout: a list of segments, each an exact integer combination of aligned square
-blocks of the matrix ($\sum_k c_k \cdot W[\text{block } k]$), stored tile by tile at the width it needs. This is how a Strassen
-design stores its weight-block sums at 17 or 18 bits. The format is `oracle.py`'s (`check_layout`, `image`). It
-fixes the storage order (square blocks, tile after tile, the low 16 bits of a tile first), and a combination must
-fit its declared width for every weight matrix; an order the format cannot express cannot be declared yet.
+An entry may declare another layout, computed offline from the weights (decided 2026-11-30): for each scale a list
+of at most 64 segments, each a sum and difference of distinct aligned square blocks of the matrix
+($\sum_k c_k \cdot W[\text{block } k]$ with every $c_k$ in $\{-1, +1\}$ and no block named twice in a segment), stored
+tile by tile at the width it needs. A segment of one term stores one block and the segments come in any order, so a
+permutation of the blocks, or a selection of them, is a layout too; so is a Strassen design's weight-block sums at 17
+or 18 bits. The format is `oracle.py`'s (`check_layout`, `image`). It fixes the order inside a segment (square
+blocks, tile after tile, the low 16 bits of a tile first), and a combination must fit its declared width for every
+weight matrix. An order inside a block (a transposed block, rows or entries permuted), another coefficient or any
+other function of the weights cannot be declared. The results are checked against the reference computed from the
+weights themselves: a layout changes only what the memory holds, so a design that reads the memory in another
+layout than the one it declares fails the check.
 
 ## Set up (once)
 

@@ -119,6 +119,14 @@ class Oracle(unittest.TestCase):
                 bit = (up >> (i * t + j)) & 1
                 self.assertEqual(((low | bit << 16) ^ 0x10000) - 0x10000, v)
 
+    def test_a_nonidentity_weight_map_changes_the_memory_image_but_not_the_reference(self):
+        W = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]
+        swapped = {"default": [{"level": 1, "terms": [[0, 1, 1]], "bits": 16, "tile": 0}]}
+        self.assertIsNone(ORACLE.check_layout(swapped))
+        self.assertNotEqual(ORACLE.image(W, 2, 1), ORACLE.image(W, 2, 1, swapped))
+        job = {"W": W, "X": [[5, 6, 7, 8]], "mul": 1, "shift": 0, "zp": 0, "lo": 0, "hi": 65535}
+        self.assertEqual(ORACLE.reference(job), [[70, 174, 278, 382]])
+
     def test_the_sweep_shows_every_shift_and_the_second_data_set_is_of_another_kind(self):
         pt = {"LGE": 2, "LAT": 3}
         sw = ORACLE.jobs(pt, 0, "sweep")
@@ -145,10 +153,18 @@ class Oracle(unittest.TestCase):
     def test_a_malformed_layout_is_refused(self):
         for bad in ({}, {"x": []}, {"0": [{"level": 1, "terms": [[0, 0, 1]]}]},
                     {"default": [{"level": 0, "terms": [[0, 0, 0]]}]}, {"default": [{"level": 0, "terms": [[1, 0, 1]]}]},
+                    {"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 32}]},
+                    {"default": [{"level": 1, "terms": [[0, 1, 1], [0, 1, 1]], "bits": 32}]},
                     {"default": [{"level": 0, "terms": [[0, 0, 1]], "bits": 15}]},
                     {"default": [{"level": 0, "terms": [[0, 0, 1]], "extra": 1}]}):
             with self.subTest(bad=bad):
                 self.assertIsNotNone(ORACLE.check_layout(bad))
+        too_many = {"default": [{"level": 0, "terms": [[0, 0, 1]]} for _ in range(ORACLE.MAX_LAYOUT_SEGMENTS + 1)]}
+        self.assertIn("segments", ORACLE.check_layout(too_many))
+        # a block permutation: one block per segment, in any order (here the four quadrants of a level-1 split, in
+        # reverse), is a layout; the published Strassen entries' sums and differences stay one too
+        perm = {"default": [{"level": 1, "terms": [[i, j, 1]]} for i, j in ((1, 1), (1, 0), (0, 1), (0, 0))]}
+        self.assertIsNone(ORACLE.check_layout(perm))
 
 
 class Declaration(unittest.TestCase):
@@ -170,8 +186,8 @@ class Declaration(unittest.TestCase):
             self.assertEqual(decl({"cycles": "n", "layout": None}), ({"cycles": "n", "layout": None}, None))
             self.assertIn("cycle formula", decl({"cycles": "n**2"})[1])
             self.assertIn("layout", decl({"cycles": "n", "layout": {"9": []}})[1])
-            # twice the matrix does not fit 16 bits for every weight matrix: refused here, not when an image is made
-            self.assertIn("does not fit its 16 signed bits",
+            # coefficients outside the declared {-1,+1} set are refused before image generation
+            self.assertIn("coefficient in {-1, +1}",
                           decl({"cycles": "n", "layout": {"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 16}]}})[1])
             self.assertIn("keys", decl({"cycles": "n", "speed": 1})[1])
         self.assertEqual(explore.load_declare(None, ORACLE), ({"cycles": None, "layout": None}, None))
@@ -258,6 +274,20 @@ class Simulation(unittest.TestCase):
             for row in p["cycles"]:
                 self.assertEqual(row["declared"], row["measured"][-1])
             self.assertIn("skipped", p.get("netlist", {"skipped": 1}))
+
+    def test_a_wrong_declared_weight_map_is_refused_by_the_results(self):
+        wrong = copy.deepcopy(self.declare)
+        wrong["layout"] = {
+            "default": [{"level": 0, "terms": [[0, 0, 1]], "bits": 16, "tile": 0}],
+            "1": [
+                {"level": 1, "terms": [[0, 1, 1]], "bits": 16, "tile": 0},
+                {"level": 1, "terms": [[1, 0, 1]], "bits": 16, "tile": 0},
+                {"level": 1, "terms": [[0, 0, 1]], "bits": 16, "tile": 0},
+                {"level": 1, "terms": [[1, 1, 1]], "bits": 16, "tile": 0},
+            ],
+        }
+        msg = self.refused("wrong-layout", self.par, wrong,)
+        self.assertIn("the reference is", msg)
 
     def test_a_dropped_weight_sign_is_refused_by_the_results(self):
         msg = self.refused("sign", self.edit("$signed(w_act) * $signed({1'b0, x_in})",
