@@ -315,6 +315,26 @@ def build(work, tag, point, sources, tb, depth, timeout=900, netlist=False):
     return exe, None
 
 
+def model_spec(exe, d):
+    """(spec, environment) of the sandboxed model: it executes itself, reads and writes its run directory `d`, and
+    nothing else. With a compiler whose runtime lies outside the system library trees (a conda compiler's
+    libatomic.so.1, on a host without one: 2026-11-30), copies of exactly those runtime libraries are staged in `rt/`
+    beside the model, which may read them, and the loader is pointed there: what postsynth.model_sandbox does for the
+    post-synthesis model (repeated here, not shared: check/postsynth.py is one of the files the records pin)."""
+    env, read = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, [d]
+    libs = postsynth.model_runtime_libs()
+    if libs:
+        rt = os.path.join(os.path.dirname(os.path.realpath(exe)), "rt")
+        os.makedirs(rt, exist_ok=True)
+        for x in libs:
+            dst = os.path.join(rt, os.path.basename(x))
+            if not os.path.isfile(dst):
+                shutil.copyfile(os.path.realpath(x), dst)
+        env["LD_LIBRARY_PATH"] = rt
+        read.append(rt)
+    return sandbox.exec_spec(exe, read=read, write=[d], label="model"), env
+
+
 def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=900):
     """Run the model on the stimulus in `d`: (events, SRAM rule violations)."""
     cmd = [exe, f"+dir={d}", f"+njobs={njobs}", f"+nstall={nstall}", f"+nybeats={nybeats}", f"+maxcyc={maxcyc}",
@@ -322,7 +342,7 @@ def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=900)
     spec = None
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
     if sandbox.policy().active:
-        spec = sandbox.exec_spec(exe, read=[d], write=[d], label="model")
+        spec, env = model_spec(exe, d)
     try:
         r = postsynth.run_group(cmd, timeout, spec=spec, label="model", env=env, cwd=d)
     except subprocess.TimeoutExpired:

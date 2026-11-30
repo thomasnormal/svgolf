@@ -27,6 +27,7 @@ import sandbox  # noqa: E402
 import attacks  # noqa: E402
 import postsynth  # noqa: E402
 import score  # noqa: E402
+import explore  # noqa: E402
 
 HAVE_TOOLS = score.yosys_missing() is None and all(shutil.which(t) for t in ("verilator", "make", "c++"))
 
@@ -142,6 +143,33 @@ class ModelRuntime(unittest.TestCase):
         self.assertEqual(spec.read, ["/v.hex", rt])               # nothing outside the work directory
         self.assertEqual(spec.write, [])
         self.assertFalse(spec.fork)
+
+    def test_the_exploration_model_gets_the_same_runtime(self):
+        """check/explore.py `model_spec` (2026-11-30): the exploration model reads and writes its run directory and
+        reads the same staged runtime; with a system compiler, nothing more."""
+        lib = os.path.join(self.d, "lib")
+        os.makedirs(lib)
+        open(os.path.join(lib, "libatomic.so.1"), "w").close()
+        exe = os.path.join(self.d, "obj", "VEXP")
+        os.makedirs(os.path.dirname(exe))
+        open(exe, "w").close()
+        old = postsynth.model_runtime_libs
+        postsynth.model_runtime_libs = lambda: [os.path.join(lib, "libatomic.so.1")]
+        try:
+            spec, env = explore.model_spec(exe, "/run")
+        finally:
+            postsynth.model_runtime_libs = old
+        rt = os.path.join(self.d, "obj", "rt")
+        self.assertEqual(env["LD_LIBRARY_PATH"], rt)
+        self.assertEqual(os.listdir(rt), ["libatomic.so.1"])
+        self.assertEqual((spec.read, spec.write, spec.fork), (["/run", rt], ["/run"], False))
+        postsynth.model_runtime_libs = lambda: []
+        try:
+            spec, env = explore.model_spec(exe, "/run")
+        finally:
+            postsynth.model_runtime_libs = old
+        self.assertNotIn("LD_LIBRARY_PATH", env)
+        self.assertEqual((spec.read, spec.write), (["/run"], ["/run"]))
 
     def test_system_compiler_grants_nothing(self):
         # a compiler that does not know a name echoes it back: not a path, no grant, no loader path
