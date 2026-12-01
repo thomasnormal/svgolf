@@ -13,7 +13,8 @@ flattened by the pinned WebAssembly Yosys (4 GiB). This file measures every DIST
             makes come from one counter for the whole run and their order reaches ABC, so the same module text mapped
             differently beside other modules or in another module order (measured 2026-12-01: one cell module at
             1,652, 1,716 and 1,879 ps). The modules run in parallel ($SVGOLF_HIER_JOBS, default JOBS_DEFAULT); the
-            order they run in reaches nothing.
+            order they run in reaches nothing. A scored run then checks every module's netlist EQUIVALENT to the
+            module before the ABC script, flip-flops and child instances cut (`equivalence`, 2026-12-02).
   area      every module's OWN cells are weighed by the ASAP7 view (score/ppa.py, `asap7_a0_v1`: each gate one cell,
             repaired by buffering, flip-flops included) with its child instances cut at their pins; the design's area
             is sum(instances x own area) over the modules, plus sum(instances x table area) over the catalogue
@@ -51,6 +52,7 @@ Exit status 0 weighed (and the rule holds), 1 refused (the rule, an illegal netl
 import argparse
 import concurrent.futures
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -110,6 +112,187 @@ def sram_blackboxes(table):
 
 SRAM_IN = ("clk", "ADDRESS", "wd", "banksel", "read", "write")
 SRAM_OUT = ("dataout",)
+
+
+# --------------------------------------------------------------------------------------------- the equivalence check
+# EVERY SCORED NETLIST IS CHECKED EQUIVALENT TO ITS MODULE BEFORE THE ABC SCRIPT (decided 2026-12-01; composed_asap7_v3).
+# The allow-list of score/abc_script.py is not the only guard: a command can be wrong through a bug of its own, and
+# the pinned script runs through the same code. For each module, in Yosys processes of their own:
+#   gold       the module as the scored `abc -g ...` line receives it: the scored run's own lines up to that line
+#              (read, `synth`, `dfflegalize`), run again in a fresh process, which makes the same module (the same
+#              passes on the same text), then `write_rtlil` (`gold_script`). The scored run itself writes nothing
+#              before its netlist: `write_rtlil` sorts the design, and the order reaches ABC.
+#   gate       the module the scored netlist was written from: the scored run writes it (`write_rtlil`) after its
+#              netlist (svgolf_seq_hier.ys @AFTER@).
+#   miter      every flip-flop made an instance of a black box (`chtype`) and given the same name in gold and gate
+#              (both files are sorted by name, so `rename -enumerate` numbers the same flip-flops alike: ABC never
+#              touches a flip-flop or an instance), then every black-box instance (those flip-flops, the child
+#              modules, the catalogue blocks) cut at its pins (`expose -evert` on the cells only: an input port for each
+#              of its outputs, an output port for each of its inputs, named by the instance and the pin); `miter
+#              -equiv -flatten` on the two: a combinational miter whose `trigger` is 1 where any output, flip-flop D
+#              or child input differs. Built by Yosys, then simplified by Yosys's own `opt -fast` (a comparison of a
+#              signal with itself is a constant, identical cells merge), which leaves a module that is only wiring
+#              (an array of rows: 284,112 cut points in par's) nothing to compare; without it ABC trapped on the
+#              miter of 1.1 million gates (measured).
+#   proof      ABC's combinational equivalence checker `&cec -m` (SAT sweeping and SAT) on the miter, its verdict
+#              written by ABC's `write_status` (snl_UNSAT: no input sets `trigger`, the module is PROVED; snl_SAT: an
+#              input sets it; snl_UNK: undecided). `&cec` is in no script an entry may declare (score/abc_script.py)
+#              and not in the pinned one, but it is ABC's code, in the same build, sharing ABC's AIG package and SAT
+#              solvers with the script it checks. (`iprove` was tried first: whether it rewrites a proved miter's
+#              output to the constant depends on the path it takes, so its network is no verdict: measured.)
+#   search     Yosys's own SAT solver (`sat`, MiniSat inside Yosys: no ABC code) on the same miter, its process
+#              stopped after EQUIV_SAT_S seconds (EQUIV_CEX_S when ABC did not prove it; `sat -timeout` relies on a
+#              signal the WebAssembly build lacks, measured): it either proves the miter too (the module is then
+#              proved by both, the second independently of ABC), finds an input where gold and gate differ (the
+#              module is REFUSED, naming an output that differs; also when ABC said it was proved), or gives no
+#              verdict (out of time, or of memory: recorded, the proof is ABC's alone). A module of more than
+#              EQUIV_SAT_MAX_CELLS cells that ABC proved is not given to it (a SAT problem of millions of variables
+#              ran two processes out of the 8 GiB they shared, measured): recorded as "skipped", the proof ABC's.
+# A module ABC does not prove and Yosys's SAT neither proves nor refutes in its time is UNDECIDED: refused, never
+# skipped. What it cannot check: anything before the `abc -g ...` line (Yosys's `synth`, whose own `abc -fast`
+# runs the flow's fixed script, and `dfflegalize`), and the netlist file's agreement with the module it was written
+# from (one process writes both, by Yosys's own writers, as for every score).
+EQUIV_SAT_S = 60
+EQUIV_CEX_S = 600
+EQUIV_SAT_MAX_CELLS = 50000      # over it, Yosys's SAT runs only where ABC did not prove the module (memory)
+EQUIV_MITER = """read_rtlil "{before}"
+rename {top} gold
+read_rtlil -nooverwrite "{after}"
+rename {top} gate
+read_rtlil -nooverwrite "{cut}"
+setattr -mod -unset keep_hierarchy gold gate
+chtype -map $_DFF_P_ \\eqcut_dff gold gate
+rename -enumerate -pattern eqcut_ff_% gold/t:\\eqcut_dff
+rename -enumerate -pattern eqcut_ff_% gate/t:\\eqcut_dff
+expose -evert gold/c:* gate/c:*
+miter -equiv -flatten{outcmp} gold gate miter
+hierarchy -top miter
+opt -fast
+"""
+# the flip-flop as a black box for the cut (the pins of $_DFF_P_)
+EQUIV_CUT = ("attribute \\blackbox 1\nmodule \\eqcut_dff\n  wire input 1 \\C\n  wire input 2 \\D\n"
+             "  wire output 3 \\Q\nend\n")
+# ABC's verdict is the file `write_status` writes. After it the miter's one output is tied to 0 and the network
+# strashed, so that ABC hands Yosys back an empty network: a miter of a million gates, mapped and read back into
+# Yosys, ran the WebAssembly build out of its 4 GiB (s2's skew stage, 2026-12-01) after ABC had proved it.
+EQUIV_ABC = """techmap
+opt_clean
+abc -g AND -script +strash;&get,-n;&cec,-m;write_status,{status};zeropo,-N,0;strash;&get,-n;&nf;&put
+"""
+ABC_STATUS = {"snl_UNSAT": "proved", "snl_SAT": "differs", "snl_UNK": "undecided"}   # and "no logic" (below)
+EQUIV_SAT = """sat -prove trigger 0 -show-ports miter
+"""
+
+
+def gold_script(scored, before):
+    """The scored run's script (filled svgolf_seq_hier.ys) up to its `abc -g ...` line, then `write_rtlil` of the
+    module as that line receives it."""
+    lines = scored.splitlines()
+    k = next((i for i, ln in enumerate(lines) if ln.startswith("abc ")), None)
+    if k is None:
+        raise HierError("the composed flow's script has no `abc` line")
+    return "\n".join(lines[:k] + [f'write_rtlil "{before}"']) + "\n"
+
+
+def abc_verdict(path):
+    """ABC's verdict on the miter, from the file `write_status` wrote: "proved" | "differs" | "undecided"."""
+    with open(path) as fh:
+        word = (fh.read().split() or [""])[0]
+    if word not in ABC_STATUS:
+        raise HierError(f"ABC's status file has no verdict ({word!r})")
+    return ABC_STATUS[word]
+
+
+def sat_verdict(log_text):
+    """Yosys's `sat -prove trigger 0 -show-ports` on a miter made with -make_outcmp: ("proved" | "model" | "error",
+    the outputs that differ in the model: the cmp_* ports at 0, by name)."""
+    if "SAT proof finished - no model found: SUCCESS!" in log_text:
+        return "proved", []
+    if "SAT proof finished - model found: FAIL!" in log_text:
+        return "model", re.findall(r"^\s*\\cmp_(\S+)\s+0\s+0\s+0\s*$", log_text, re.M)
+    return "error", []
+
+
+def output_words(port):
+    """A compared output of the miter in words: a module output, a flip-flop's D, or a child's input (the cut's
+    `<instance>.<pin>`)."""
+    base, _, pin = port.rpartition(".")
+    if base.startswith("eqcut_ff_") and pin == "D":
+        return "the D input of a flip-flop"
+    if base and pin:
+        return f"input {pin} of instance {base}"
+    return f"output {port}"
+
+
+SAT_WORDS = {"timeout": "no verdict in its time", "failed": "no verdict (it ran out of memory or failed)",
+             "error": "no verdict in its log", "skipped": "not run, the module being over its cap"}
+
+
+def equivalence(yosys, name, d, scored, sat_s=None, netlist_text=None):
+    """The equivalence check of one module whose scored run (`scored`, its filled script) ran in `d` and wrote
+    after.il (`netlist_text`: its netlist, whose cells decide whether Yosys's SAT runs when ABC proved the module): a
+    record {"verdict": "equivalent", "abc": "proved" | "undecided" | "no logic", "yosys_sat": "proved" | "timeout" | "failed" |
+    "error" | "skipped", "sat_seconds", "cells", "seconds"}; raises HierError when the module is refused (a differing
+    output named, or undecided)."""
+    shown = show(name.lstrip("\\"))
+    before, after, cut = (os.path.join(d, f) for f in ("before.il", "after.il", "eqcut.il"))
+    with open(cut, "w") as fh:
+        fh.write(EQUIV_CUT)
+    t0 = time.time()
+    status = os.path.join(d, "abc_status.txt")
+    if re.search(r"[\s,;'\"]", status):
+        raise HierError(f"module {shown}: the work directory's path {status!r} cannot be named in an ABC script")
+    try:
+        score.run_yosys(yosys, gold_script(scored, before), d, "equiv_gold")
+        score.run_yosys(yosys, EQUIV_MITER.format(before=before, after=after, cut=cut, top=name, outcmp="")
+                        + EQUIV_ABC.format(status=status), d, "equiv_abc")
+        if os.path.isfile(status):
+            abc = abc_verdict(status)
+        else:
+            # Yosys hands ABC nothing when the simplified miter has no logic left (gold and gate the same wiring):
+            # its output is then a constant, which Yosys's SAT reads at once (below; required to prove it)
+            with open(os.path.join(d, "equiv_abc.log"), errors="replace") as fh:
+                if "Extracted 0 gates and 0 wires" not in fh.read():
+                    raise HierError("ABC wrote no status file")
+            abc = "no logic"
+    except (score.ScoreError, HierError, OSError) as e:
+        raise HierError(f"module {shown}: the equivalence check of its scored netlist could not run: {str(e)[-800:]}")
+    abc_ok = abc == "proved"
+    seconds = EQUIV_SAT_S if sat_s is None else sat_s
+    if not abc_ok:
+        seconds = max(seconds, EQUIV_CEX_S)
+    cells = len(re.findall(r"^\s*\\\$_", netlist_text, re.M)) if netlist_text is not None else 0
+    sat, bad = "skipped", []
+    if not abc_ok or cells <= EQUIV_SAT_MAX_CELLS:
+        try:
+            score.run_yosys(yosys, EQUIV_MITER.format(before=before, after=after, cut=cut, top=name,
+                                                      outcmp=" -make_outcmp") + EQUIV_SAT,
+                            d, "equiv_sat", timeout=seconds)
+            with open(os.path.join(d, "equiv_sat.log"), errors="replace") as fh:
+                sat, bad = sat_verdict(fh.read())
+        except score.ScoreError as e:
+            # out of time, or out of memory (a SAT problem of millions of variables): no verdict from it
+            sat = "timeout" if "timed out" in str(e) else "failed"
+        except OSError:
+            sat = "failed"
+    rec = {"verdict": "equivalent", "abc": abc, "yosys_sat": sat, "sat_seconds": seconds, "cells": cells,
+           "seconds": round(time.time() - t0, 1)}
+    wrong = f"module {shown}: its scored netlist is not the module before the ABC script: "
+    if sat == "model":
+        what = output_words(bad[0]) if bad else "an output"
+        raise HierError(wrong + f"{what} differs (Yosys's SAT found an input where they disagree"
+                        + (f"; {len(bad)} compared outputs differ there" if len(bad) > 1 else "")
+                        + ("; ABC's &cec had proved them equal: a bug in a tool" if abc_ok else
+                           "; so did ABC's &cec" if abc == "differs" else "") + ")")
+    if abc == "differs":
+        raise HierError(wrong + "ABC's &cec found an input where they disagree"
+                        + (" (Yosys's SAT proved them equal: the two engines disagree, a bug in a tool)"
+                           if sat == "proved" else f" (Yosys's SAT did not name the output within {seconds} s)"))
+    if not abc_ok and sat != "proved":
+        raise HierError(f"module {shown}: the equivalence of its scored netlist and the module before the ABC script "
+                        f"could not be decided (ABC's &cec: {abc}; Yosys's SAT: {SAT_WORDS[sat]}, {seconds} s): "
+                        "the score is not made from an unchecked netlist")
+    return rec
 
 
 # --------------------------------------------------------------------------------------------------- synthesis
@@ -202,15 +385,20 @@ def abc_fill(script):
         raise HierError(str(e))
 
 
-def synth_module(yosys, name, text, d, script=None):
+def synth_module(yosys, name, text, d, script=None, equiv=False, raw_abc=None):
     """Stage 2 on one module in a Yosys of its own: `text` (module_texts) in `d`, ABC with the declared `script`
-    (None: the pinned one). Returns (its netlist's text, the seconds it took); raises HierError."""
+    (None: the pinned one); with `equiv`, then the equivalence check of its netlist (`equivalence`). Returns (its
+    netlist's text, the seconds it took, the check's record or None); raises HierError. `raw_abc` replaces the
+    script's `-script` text unchecked: for a test that shows what the check refuses, never for a score."""
     os.makedirs(d, exist_ok=True)
     il, stat, netlist = (os.path.join(d, f) for f in ("module.il", "stat.json", "netlist.v"))
     with open(il, "w") as fh:
         fh.write(text)
+    before, after = os.path.join(d, "before.il"), os.path.join(d, "after.il")
     script = score.fill_template(SEQ_HIER, {"@RTLIL@": f'"{il}"', "@TOP@": name, "@STAT@": f'"{stat}"',
-                                            "@NETLIST@": f'"{netlist}"', "@ABCSCRIPT@": abc_fill(script)})
+                                            "@NETLIST@": f'"{netlist}"',
+                                            "@ABCSCRIPT@": abc_fill(script) if raw_abc is None else f" -script {raw_abc}",
+                                            "@AFTER@": f'write_rtlil "{after}"' if equiv else ""})
     t0 = time.time()
     shown = show(name.lstrip("\\"))
     try:
@@ -232,15 +420,24 @@ def synth_module(yosys, name, text, d, script=None):
                         + "); reset it, load it with a value other than its own, or remove it (the rule of every "
                         "clocked task)")
     with open(netlist) as fh:
-        return verilog_module(fh.read(), name), round(time.time() - t0, 1)
+        text = verilog_module(fh.read(), name)
+    seconds = round(time.time() - t0, 1)
+    rec = equivalence(yosys, name, d, script, netlist_text=text) if equiv else None
+    if equiv:
+        for f in (before, after):                     # large files, read once
+            os.remove(f)
+    return text, seconds, rec
 
 
-def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, progress=None, script=None):
+def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, progress=None, script=None,
+               equiv=False):
     """The two-stage flow with the SRAM black boxes: the netlist path and the run's facts. `flat`: canon.ys (the
     whole design flattened: a check-point run) and svgolf_seq.ys, with the pinned ABC script; else canon_hier.ys
     (every module kept) and stage 2 on every module in a Yosys of its own (module_texts, synth_module; `jobs` at once,
     hier_jobs), each with the declared ABC `script` (None: the pinned one), the netlist the modules' netlists one
-    after the other, by name."""
+    after the other, by name. With `equiv`, every module's netlist is checked equivalent to the module before the
+    script (`equivalence`): a module that fails refuses the design (HierError); the facts give every module's
+    record."""
     if script is not None and flat:
         raise HierError("the flat check-point run (--flat, a tool) runs the pinned ABC script only")
     abc_fill(script)                                  # a refused script stops here, before anything runs
@@ -287,30 +484,40 @@ def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, pr
     n = hier_jobs(jobs)
     # the largest first, so that the last to finish is a small one; where each runs is its index by name
     order = sorted(range(len(todo)), key=lambda k: (-len(todo[k][1]), k))
-    results, seconds = {}, {}
+    results, seconds, checked = {}, {}, {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
-        futs = {pool.submit(synth_module, yosys, todo[k][0], todo[k][1], os.path.join(work, f"m{k:03d}"), script): k
+        futs = {pool.submit(synth_module, yosys, todo[k][0], todo[k][1], os.path.join(work, f"m{k:03d}"), script,
+                            equiv): k
                 for k in order}
         failed = None
         for f in concurrent.futures.as_completed(futs):
+            if f.cancelled():                         # after a failure: the modules not started
+                continue
             k = futs[f]
+            name = show(todo[k][0].lstrip("\\"))
             try:
-                results[k], seconds[show(todo[k][0].lstrip("\\"))] = f.result()
+                results[k], seconds[name], rec = f.result()
+                if rec is not None:
+                    checked[name] = rec
             except HierError as e:
+                if progress:
+                    progress(f"hier: {name}: refused: {e}")
                 if failed is None or k < failed[0]:
                     failed = (k, e)
                 for g in futs:
                     g.cancel()
                 continue
             if progress:
-                name = show(todo[k][0].lstrip("\\"))
-                progress(f"hier: synthesized {name} [{seconds[name]} s]")
+                progress(f"hier: synthesized {name} [{seconds[name]} s]" + (
+                    f", its netlist equivalent to it before the ABC script (ABC's &cec {checked[name]['abc']}, "
+                    f"Yosys's SAT {checked[name]['yosys_sat']}) [{checked[name]['seconds']} s]" if name in checked
+                    else ""))
     if failed is not None:
         raise failed[1]
     with open(netlist, "w") as fh:
         fh.write("\n".join(results[k] for k in range(len(todo))))
     return netlist, dict(facts, netlist_sha256=score.sha256_file(netlist), jobs=n, module_seconds=seconds,
-                         seconds=round(time.time() - t0, 1))
+                         seconds=round(time.time() - t0, 1), **({"equivalence": checked} if equiv else {}))
 
 
 # ------------------------------------------------------------------------------------------- reading the netlist
@@ -350,6 +557,7 @@ def read_netlist(text):
     for m in _MOD_RE.finditer(text):
         name, body = m.group(1).lstrip("\\"), m.group(3)
         mod = Module(name)
+        mod.text = m.group(0)
         for d in _DECL_RE.finditer(body):
             kind, hi, lo, n = d.groups()
             if kind == "inout":
@@ -765,8 +973,10 @@ def area_e5(text):
     return int((Decimal(str(text)) * 100000).to_integral_exact())
 
 
-def compose(netlist_text, top, lib=None, pins=None, check_rule=True, progress=None):
-    """The composed columns of a hierarchical netlist: per module and in total. Raises RuleError / HierError."""
+def compose(netlist_text, top, lib=None, pins=None, check_rule=True, progress=None, cache=None):
+    """The composed columns of a hierarchical netlist: per module and in total. Raises RuleError / HierError.
+    `cache` (a dict, kept by the caller): a module's weighing is reused when its text, its children's clock ports and
+    its catalogue-timed pins are the same (score/abc_search.py, which weighs many mixtures of the same modules)."""
     table, full = sram_table()
     timings = block_timings(full)
     mods = read_netlist(netlist_text)
@@ -787,7 +997,16 @@ def compose(netlist_text, top, lib=None, pins=None, check_rule=True, progress=No
             continue
         t0 = time.time()
         pins_timed = (*cut_block_pins(mods[name], name, mods, table, clocks, late_in, late_out), timings)
-        w = weigh_module(mods[name], mods, table, clocks, lib, pins, pins_timed)
+        key = w = None
+        if cache is not None:
+            kids = sorted({(k, tuple(sorted(clocks.get(k, ())))) for k, _, _ in mods[name].children})
+            key = (name, hashlib.sha256(mods[name].text.encode()).hexdigest(), repr(sorted(pins_timed[0].items())),
+                   repr(sorted(pins_timed[1].items())), repr(kids))
+            w = cache.get(key)
+        if w is None:
+            w = weigh_module(mods[name], mods, table, clocks, lib, pins, pins_timed)
+            if cache is not None:
+                cache[key] = w
         if progress:
             progress(f"hier: {show(name)}: {w['cells']} cells, {w['period_ps']} ps [{time.time() - t0:.1f} s]")
         rows.append({"module": show(name), "name": name, "instances": counts[name], **w})
@@ -825,10 +1044,11 @@ def flat_period(netlist_text, top, lib=None, pins=None):
     return {"period_ps": w["period_ps"], "cells": w["cells"], "flops": w["flops"], "critical": w.get("critical")}
 
 
-def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None, script=None):
-    """Synthesize with the hierarchy kept at `params` (ABC with the declared `script`, None: the pinned one) and
-    compose. Returns the columns with the flow's facts."""
-    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs, script=script)
+def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None, script=None, equiv=True):
+    """Synthesize with the hierarchy kept at `params` (ABC with the declared `script`, None: the pinned one), every
+    module's netlist checked equivalent to it before the script (`equiv`), and compose. Returns the columns with the
+    flow's facts."""
+    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs, script=script, equiv=equiv)
     if progress:
         progress(f"hier: synthesized at {params} [{facts['seconds']} s]")
     with open(netlist) as fh:
@@ -849,6 +1069,8 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, help=f"modules synthesized at once (default ${JOBS_ENV}, else {JOBS_DEFAULT})")
     ap.add_argument("--abc-script", help="ABC with this script (score/abc_script.py), not the pinned one")
     ap.add_argument("--declare", help="an entry's declaration: ABC with its `abc_script`, if it has one")
+    ap.add_argument("--no-equiv", action="store_true", help="weigh without checking each module's netlist equivalent "
+                    "to it before the ABC script (faster; a scored run always checks)")
     args = ap.parse_args(argv)
     script = args.abc_script
     if args.declare:
@@ -881,7 +1103,8 @@ def main(argv=None):
                 print(json.dumps(res, indent=2))
                 return 1
         else:
-            res = score_design(args.sources, args.top, params, work, progress=say, jobs=args.jobs, script=script)
+            res = score_design(args.sources, args.top, params, work, progress=say, jobs=args.jobs, script=script,
+                               equiv=not args.no_equiv)
     except HierError as e:
         print(json.dumps({"error": str(e), **({"findings": e.findings} if isinstance(e, RuleError) else {})}, indent=2))
         return 1

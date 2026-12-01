@@ -34,8 +34,11 @@ It is run as `abc -g <the same gates> -script +<commands>` (Yosys's own form of 
 WHY EACH COMMAND IS ALLOWED (ALLOWED: the flags it may carry and the reason it keeps the function). The list is an
 allow-list read against the pinned build: the usage texts of the ABC linked into yosys.wasm (YosysHQ/abc at
 e55d316cc9a7, the submodule of Yosys 0.53) and what each command does. Every command and every flag of the list,
-numbers at both ends of their ranges, ran in the pinned build (score/test_abc_script.py, the flow tests). What could
-not be justified stays out (REFUSED_EXAMPLES says why for the ones a golfer is likely to try).
+numbers at both ends of their ranges, ran in the pinned build with the netlist checked equivalent to its input
+(score/test_abc_script.py, the flow tests). What could not be justified stays out (REFUSED_EXAMPLES says why for the
+ones a golfer is likely to try). A command of the list can still be wrong through a bug of its own: every scored
+netlist is checked equivalent to its module before the script (score/hier.py `equivalence`), so the list is not the
+only guard.
 
     python3.12 score/abc_script.py --check "strash; dc2; strash; &get -n; &dch -f"     # the verdict, the canonical
     python3.12 score/abc_script.py --table > score/abc_allowed.md                   # the allow-list as Markdown
@@ -249,8 +252,10 @@ def table_file():
             f"`;`, words by spaces, at most {MAX_COMMANDS} commands and {MAX_CHARS} characters. It starts with "
             "`strash`, the `&` commands stand between an `&get -n` and the next `&put`, and it ends in the `&` space, "
             "where the checker appends the fixed tail `&nf; &put` that maps the network onto the gates. Every "
-            "command and flag below, numbers at both ends of their ranges, ran in the pinned build "
-            "([`score/test_abc_script.py`](test_abc_script.py)).\n\n"
+            "command and flag below, numbers at both ends of their ranges, ran in the pinned build with the netlist "
+            "checked equivalent to its input ([`score/test_abc_script.py`](test_abc_script.py)). A scored run "
+            "checks every module's netlist so ([`score/hier.py`](hier.py), `equivalence`): the list is not the only "
+            "guard.\n\n"
             "## Allowed\n\n" + table_markdown()
             + "\nEvery other command of the pinned build's ABC is refused, and so is every other flag. Some of them, "
               "and why:\n\n## Refused, for example\n\n" + refused_markdown())

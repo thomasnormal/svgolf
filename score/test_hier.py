@@ -385,6 +385,47 @@ class Flow(unittest.TestCase):
         self.assertEqual(texts["a"]["\\leaf"], texts["b"]["\\leaf"])
         self.assertEqual(texts["b"]["\\leaf"], texts["c"]["\\leaf"])
 
+    def test_every_scored_netlist_is_checked_equivalent_to_its_module_before_the_script(self):
+        """2026-12-02: a scored run checks every module's netlist against the module as the `abc -g ...` line
+        receives it, flip-flops and child instances cut (`equivalence`); writing the two files for it leaves the
+        netlist byte for byte as it was."""
+        sv, d = self.design("eq", DESIGN)
+        cols = hier.score_design([sv], "top", {"K": 3}, os.path.join(d, "h"))
+        eq = cols["flow"]["equivalence"]
+        self.assertEqual(sorted(eq), ["leaf", "top"])
+        for name, rec in eq.items():
+            with self.subTest(module=name):
+                self.assertEqual((rec["verdict"], rec["abc"]), ("equivalent", "proved"))
+                self.assertIn(rec["yosys_sat"], ("proved", "timeout"))
+        with open(os.path.join(d, "h", "netlist.v")) as fh:
+            checked = fh.read()
+        hier.synthesize([sv], "top", {"K": 3}, os.path.join(d, "n"))
+        with open(os.path.join(d, "n", "netlist.v")) as fh:
+            self.assertEqual(fh.read(), checked)
+        self.assertNotIn("equivalence", hier.score_design([sv], "top", {"K": 3}, os.path.join(d, "x"),
+                                                          equiv=False)["flow"])
+
+    def test_a_script_that_changes_the_function_is_refused_by_the_check(self):
+        """The wrong-netlist demonstration of 2026-12-01: today's script with `zeropo -N 0` after `dc2` (an output of
+        ABC's network set to 0; outside the allowed set, so passed here unchecked) gives a netlist that is not the
+        module: refused, naming the module and an output. The allow-list is not the only guard."""
+        sv, d = self.design("zeropo", DESIGN)
+        work = os.path.join(d, "h")
+        hier.synthesize([sv], "top", {"K": 3}, work)
+        with open(os.path.join(work, "canon.il")) as fh:
+            texts = dict(hier.module_texts(fh.read()))
+        raw = "+strash;&get,-n;&fraig,-x;&put;scorr;dc2;zeropo,-N,0;dretime;strash;&get,-n;&dch,-f;&nf;&put"
+        with self.assertRaises(hier.HierError) as cm:
+            hier.synth_module(score.yosys_bin(), "\\leaf", texts["\\leaf"], os.path.join(d, "bad"), equiv=True,
+                              raw_abc=raw)
+        said = str(cm.exception)
+        self.assertIn("module leaf: its scored netlist is not the module before the ABC script", said)
+        self.assertRegex(said, r"(output \S+|the D input of a flip-flop|input \S+ of instance \S+) differs")
+        # the same module with the pinned script passes
+        _, _, rec = hier.synth_module(score.yosys_bin(), "\\leaf", texts["\\leaf"], os.path.join(d, "good"),
+                                      equiv=True)
+        self.assertEqual(rec["verdict"], "equivalent")
+
     def test_the_scripts_differ_from_the_pinned_ones_in_one_line_each(self):
         def body(path):
             with open(path) as fh:
@@ -394,7 +435,8 @@ class Flow(unittest.TestCase):
         self.assertEqual([ln for ln in hcanon if ln not in canon], ["setattr -mod -set keep_hierarchy 1 *"])
         # the composed flow's stage 2: svgolf_seq.ys without `ltp`, its `abc` line open for an entry's declared
         # script (@ABCSCRIPT@, empty for the pinned one: then the line is svgolf_seq.ys's, byte for byte)
-        seq, hseq = body(score.FLOWS["seq"][0]), [ln.replace("@ABCSCRIPT@", "") for ln in body(hier.SEQ_HIER)]
+        seq = body(score.FLOWS["seq"][0])
+        hseq = [ln.replace("@ABCSCRIPT@", "") for ln in body(hier.SEQ_HIER) if ln != "@AFTER@"]
         self.assertEqual([ln for ln in seq if ln not in hseq], ["tee -q -o @LTP@ ltp -noff"])
         self.assertEqual([ln for ln in hseq if ln not in seq], [])
         self.assertEqual(len([ln for ln in body(hier.SEQ_HIER) if "@ABCSCRIPT@" in ln]), 1)

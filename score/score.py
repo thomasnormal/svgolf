@@ -338,15 +338,18 @@ def yosys_run(cmd, yosys, workdir, reads=(), timeout=None, label="yosys"):
     return sandbox.run(cmd, spec, env=env, cwd=workdir, timeout=timeout, kind="tool", label=label)
 
 
-def run_yosys(yosys, script_text, workdir, name="run", reads=()):
+def run_yosys(yosys, script_text, workdir, name="run", reads=(), timeout=None):
+    """One Yosys run of `script_text` in `workdir` (its log `<name>.log`), within `timeout` seconds (default
+    YOSYS_TIMEOUT_S); ScoreError when it fails or runs out of time."""
+    timeout = YOSYS_TIMEOUT_S if timeout is None else timeout
     path = os.path.join(workdir, f"{name}.ys")
     with open(path, "w") as fh:
         fh.write(script_text)
     log = os.path.join(workdir, f"{name}.log")
     try:
-        proc = yosys_run([yosys, "-q", "-l", log, "-s", path], yosys, workdir, reads, YOSYS_TIMEOUT_S)
+        proc = yosys_run([yosys, "-q", "-l", log, "-s", path], yosys, workdir, reads, timeout)
     except subprocess.TimeoutExpired:
-        raise ScoreError(f"yosys timed out after {YOSYS_TIMEOUT_S}s")
+        raise ScoreError(f"yosys timed out after {timeout}s")
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout)[-3000:]
         raise ScoreError(f"yosys failed (exit {proc.returncode}):\n{tail}")

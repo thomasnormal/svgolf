@@ -172,8 +172,10 @@ class Flow(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.work, ignore_errors=True)
 
-    def synth(self, tag, script):
-        return hier.synth_module(self.yosys, self.mod[0], self.mod[1], os.path.join(self.work, tag), script)[0]
+    def synth(self, tag, script, equiv=False):
+        text, _, rec = hier.synth_module(self.yosys, self.mod[0], self.mod[1], os.path.join(self.work, tag), script,
+                                         equiv=equiv)
+        return (text, rec) if equiv else text
 
     def test_yosys_hands_abc_the_commands_the_record_shows(self):
         """Read back from ABC's script file (`abc -showtmp -nocleanup`, as site/gen_abc_scripts.py reads the pinned
@@ -197,11 +199,14 @@ class Flow(unittest.TestCase):
                          + abc_script.commands(script) + [f"write_blif {gen.TEMP}/output.blif"])
 
     def test_every_allowed_command_and_flag_runs_in_the_pinned_build(self):
+        """... and its netlist is checked equivalent to the module before the script (score/hier.py `equivalence`:
+        ABC's &cec, Yosys's own SAT)."""
         nets = {}
         for k, s in enumerate(EVERY):
             with self.subTest(script=s):
-                nets[s] = self.synth(f"every{k}", s)
+                nets[s], rec = self.synth(f"every{k}", s, equiv=True)
                 self.assertIn("$_DFF_P_", nets[s])
+                self.assertEqual((rec["verdict"], rec["abc"]), ("equivalent", "proved"))
         self.assertGreater(len(set(nets.values())), 3)             # the scripts do differ
 
     def test_todays_script_declared_maps_as_the_pinned_one(self):

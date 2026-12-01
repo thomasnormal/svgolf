@@ -7228,6 +7228,17 @@ def entry_charts_html(s, xt, e, st, me, par, pts):
     return compare + plot
 
 
+def entry_equivalence_words(eq):
+    """The Check card's row on the equivalence of the scored netlist (score/hier.py `equivalence`, 2026-12-02): an
+    entry made before the check has none."""
+    if not eq:
+        return '<span class="muted">made before the equivalence check (2026-12-02)</span>'
+    both = (f"; Yosys's own SAT solver, independent of ABC, proved {eq['yosys_sat_proved']}"
+            if eq.get("yosys_sat_proved") else "")
+    return esc(f"every module's netlist ({eq['modules']}) checked equivalent to the module before the ABC script, "
+               f"flip-flops and child instances cut: ABC's &cec proved {eq['abc_proved']}{both}")
+
+
 def entry_reproduce_html(site, s, xt, e):
     """The Reproduce and verify tab: the record page's card, with the entry's own commands: its scored run (the task
     page's "Checking an entry", on the files the board names) and what a pass prints (the task README's words, then
@@ -7265,6 +7276,7 @@ def entry_reproduce_html(site, s, xt, e):
     rows = [("simulated at", esc(pts) + " and the scored job"),
             ("gate netlist at", esc("; ".join(f"({point_words(p)})" for p in ch.get("netlist_points") or [])) or "–"),
             ("hierarchy rule", esc(ch.get("hier_rule") or "–")),
+            ("scored netlist", entry_equivalence_words(ch.get("equivalence"))),
             ("Yosys", code(flow["yosys_version"]) if flow.get("yosys_version") else "–"),
             ("rating build", "yes" if flow.get("rating_build") else "no"),
             ("ASAP7 view", code(ch["ppa_version"]) if ch.get("ppa_version") else "–")]

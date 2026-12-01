@@ -319,11 +319,24 @@ def entry_from_result(task, name, sv, declare, result, title, note, par=False, r
                     "flow": {k: (st.get("hier") or {}).get("flow", {}).get(k)
                              for k in ("yosys_version", "rating_build", "canon_script_sha256", "script_sha256")},
                     "hier_script_sha256": (st.get("hier") or {}).get("hier_script_sha256"),
+                    # every module's netlist checked equivalent to it before the ABC script (2026-12-02): by whom
+                    **({"equivalence": equivalence_summary(hier["flow"]["equivalence"])}
+                       if (hier.get("flow") or {}).get("equivalence") is not None else {}),
                     "ppa_version": (st.get("hier") or {}).get("ppa_version"),
                     # the hierarchy columns per module (score/hier.py `modules`: the entry page's Cells table)
                     **({"modules": [{k: m[k] for k in MODULE_KEYS if k in m} for m in hier["modules"]]}
                        if hier.get("modules") else {})},
     }
+
+
+def equivalence_summary(records):
+    """The board's summary of a scored run's equivalence check (score/hier.py `equivalence`, one record per module):
+    how many modules, how many ABC's &cec proved, how many Yosys's own SAT proved too (independently of ABC)."""
+    recs = list(records.values())
+    return {"modules": len(recs), "equivalent": sum(r.get("verdict") == "equivalent" for r in recs),
+            "abc_proved": sum(r.get("abc") == "proved" for r in recs),
+            "yosys_sat_proved": sum(r.get("yosys_sat") == "proved" for r in recs),
+            "seconds": round(sum(r.get("seconds") or 0 for r in recs), 1)}
 
 
 def add(task, entry, board_dir=None, now=None):

@@ -12,6 +12,9 @@
 #   @ABCSCRIPT@  empty: ABC runs Yosys's built-in default script, the pinned one, as in every other flow; or
 #                ` -script +...`: an entry's declared ABC script with the fixed mapping tail (score/abc_script.py,
 #                decided 2026-12-01; task gemm only). Nothing else of the flow changes with it.
+#   @AFTER@      `write_rtlil <file>`: the module the netlist was just written from, for the equivalence check
+#                (score/hier.py `equivalence`), or empty. After the netlist: `write_rtlil` sorts the design, and
+#                the order of the design reaches ABC, so nothing is written before the `abc` line.
 read_rtlil @RTLIL@
 synth -flatten -nofsm -top @TOP@
 dfflegalize -cell $_DFF_P_ x
@@ -19,3 +22,4 @@ abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX@ABCSCRIPT@
 opt_clean -purge
 tee -q -o @STAT@ stat -json
 write_verilog -noattr -noexpr @NETLIST@
+@AFTER@
