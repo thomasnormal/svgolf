@@ -48,8 +48,9 @@ TIMING (c0 = the cycle a buffer read's data is valid, row i, pair t; "valid in c
 CYCLES. par's formula (gen.par_cycles) with the two constants that changed: the tile slot's wait for the swap wave
 is e//2 instead of e, and the array's depth from read to read-out is e + e//2 + 1 instead of 2 e. Derivation as in
 par: a chunk of c vectors = the activations in (or the first tile's load), n/e passes per row block, one per slot
-max(c + 1, load), load = max(e + max(lat + 2, 4, e//2), the last beat's time bound + 3); between row blocks the
-drain and the c sums read out.
+max(c + 1, load), load = max(e + max(lat + 2, 4, e//2), the last beat's time bound + 3 + max(0, e//2 - max(lat, 2)
+- 2)) (the memory buffers nothing, decided 2026-12-01: par's loader requests a tile only when the swap's wave is
+max(lat, 2) + 1 cycles from passing, and fip inherits it); between row blocks the drain and the c sums read out.
 """
 import json
 import os
@@ -393,7 +394,8 @@ def fip_cycles():
     wave e//2 and the array's read-to-read-out depth e + e//2 + 1 (par: e and 2 e)."""
     import gen
     nb = "(n//e)"
-    load = f"max(e+max(lat+2,4,e//2),{gen.LAST_BEAT}+3)"
+    # the request waits until the swap's wave (e//2 - 1 at the swap) is max(lat, 2) + 1 from passing (gen.par_cycles)
+    load = f"max(e+max(lat+2,4,e//2),{gen.LAST_BEAT}+3+max(0,e//2-max(lat,2)-2))"
     depth = "(e+e//2+1)"
 
     def chunk(c):

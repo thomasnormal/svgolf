@@ -9,8 +9,12 @@ What the stage does, for each point of task.json `explore.points` (a point is th
                cycle (the environment's run-time arguments +period, +tlat, +tbeat). A small point runs under the
                task's notional timings (`explore.timings`); the point marked `"memory": "scored"` is the scored
                parameters at the clock period given (the effective period, check.py), LAT = ceil(tlat / period),
-               its random sources keyed on LGE alone so that every entry sees the same jobs there.
-  build        Verilator compiles the design with the task's environment (tasks/<t>/env/tb.sv: the external
+               its random sources keyed on LGE alone so that every entry sees the same jobs there. The memory
+               buffers nothing (decided 2026-12-01): a beat falls due at its time whether the design is ready or
+               not; every run counts the beats due and not taken (the one on offer included, on the memory's own
+               schedule: the environment's pauses and a clock slower than the beat never add to it), records the
+               most per run (`held`) and per point (`held_max`), and is refused past `explore.hold_beats`.
+  build       Verilator compiles the design with the task's environment (tasks/<t>/env/tb.sv: the external
                memory, the activation source, the result sink) and the behavioural models of the SRAM catalogue;
                every register and memory word starts at a random value (`--x-initial unique`, a seed per run).
   results      per seed, a job list from the oracle with random pauses on every channel, under one of the point's
@@ -314,9 +318,10 @@ def write_stimulus(d, point, job_list, layout, stall_words, oracle, depth=None):
 
 
 # ------------------------------------------------------------------------------------------------ simulation
-def build(work, tag, point, sources, tb, depth, timeout=900, netlist=False):
-    """Compile the environment `tb` around `sources` at `point` into one executable. A Verilator diagnostic is
-    about the design: (None, text). A failure of the C++ build raises InfraError. Returns (exe, None)."""
+def build(work, tag, point, sources, tb, depth, timeout=900, netlist=False, hold=0):
+    """Compile the environment `tb` around `sources` at `point` into one executable, the memory's hold bound `hold`
+    (HOLD_BEATS; 0: none) and the environment's directory on the include path (memtime.svh). A Verilator diagnostic
+    is about the design: (None, text). A failure of the C++ build raises InfraError. Returns (exe, None)."""
     vl = postsynth.verilator_info()[0]
     cxx = postsynth.cxx_path()
     make = postsynth.tool("make")
@@ -332,14 +337,15 @@ def build(work, tag, point, sources, tb, depth, timeout=900, netlist=False):
             "-Wno-fatal", "-Wno-lint", "-Wno-style", "-Wno-DECLFILENAME", "-Wno-UNOPTFLAT", "-Wno-MULTIDRIVEN"]
            + (["+define+GEMM_NETLIST"] if netlist else [])
            + [f"-G{k}={v}" for k, v in sorted(point.items())]
-           + [f"-GMEMBEATS={depth[0]}", f"-GXBEATS={depth[1]}", f"-GMAXSTALL={depth[2]}", main, os.path.abspath(tb)]
+           + [f"-GMEMBEATS={depth[0]}", f"-GXBEATS={depth[1]}", f"-GMAXSTALL={depth[2]}", f"-GHOLD_BEATS={int(hold)}",
+              "-I" + os.path.dirname(os.path.abspath(tb)), main, os.path.abspath(tb)]
            + [os.path.abspath(s) for s in sources])
     env = postsynth.vl_env()
     env["CXX"] = cxx
     vspec = mspec = None
     if sandbox.policy().active:
         env = sandbox.tool_env(d, {"OBJCACHE": "", "LC_ALL": "C", "CXX": cxx})
-        reads = [os.path.abspath(s) for s in sources] + [os.path.abspath(tb), d]
+        reads = [os.path.abspath(s) for s in sources] + [os.path.abspath(tb), os.path.dirname(os.path.abspath(tb)), d]
         vspec = sandbox.tool_spec([vl], read=reads, write=[d], label="verilator")
         mspec = sandbox.tool_spec([make, cxx], read=[d], write=[d], label="make (C++ build)")
     try:
@@ -407,6 +413,31 @@ def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=RUN_
     return events, rules
 
 
+def hold_bound(task):
+    """The memory's hold bound (task.json `explore.hold_beats`; 0: none, the count reported only): the most beats
+    that may be due and not taken at once (decided 2026-12-01: the memory buffers nothing)."""
+    return int(config(task).get("hold_beats", 0))
+
+
+def held_of(events):
+    """The run's most memory beats due and not taken at once (the environment's `H` line), or None without one."""
+    hs = [int(e[2]) for e in events if e[0] == "H" and str(e[2]).isdigit()]
+    return max(hs) if hs else None
+
+
+def held_max(record):
+    """The most of every `held` in a point's record (its runs, rows, the netlist's): the hold measure there."""
+    if isinstance(record, dict):
+        vals = [record["held"]] if isinstance(record.get("held"), int) else []
+        vals += [held_max(v) for k, v in record.items() if k != "held"]
+    elif isinstance(record, list):
+        vals = [held_max(v) for v in record]
+    else:
+        return None
+    vals = [v for v in vals if v is not None]
+    return max(vals) if vals else None
+
+
 def seed_rng(task, point, seed, what, salt=None):
     """A random source for one purpose of one seed's run, derived from sha256(salt, task, point, seed, purpose)."""
     salt = os.environ.get(SALT_ENV, "") if salt is None else salt
@@ -457,7 +488,7 @@ def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, indep
                                   timeout=run_s)
         bad = oracle.check_trace(point, job_list, images, events, memory) + rules
         srec = {"seed": seed, "jobs": [j["tag"] for j in job_list], "cycles": events[-1][1] if events else 0,
-                "result_beats": nyb, "memory": memory}
+                "result_beats": nyb, "memory": memory, "held": held_of(events)}
         rec["seeds"].append(srec)
         if bad:
             tags = srec["jobs"]
@@ -509,7 +540,8 @@ def cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, shapes=None, 
                 raise Reject(f"{tag}, nominal timing, 4 jobs of N = E*{1 << q}, batch {batch} ({memory_text(memory)}): "
                              + "; ".join(bad[:4]))
             per = oracle.job_period(events, job_list, point["LGE"])
-            row = {"lgn": point["LGE"] + q, "batch": batch, "memory": memory, "measured": per}
+            row = {"lgn": point["LGE"] + q, "batch": batch, "memory": memory, "measured": per,
+                   "held": held_of(events)}
             if len(per) != 3 or per[1] != per[2]:
                 raise Reject(f"{tag}: the cycles per job are not steady at N = E*{1 << q}, batch {batch} "
                              f"({memory_text(memory)}): consecutive jobs' last result beats are {per} cycles apart")
@@ -552,7 +584,7 @@ def identity_run(task, point, exe, oracle, declare, cfg, work, tag, job, memory=
         raise Reject(f"{tag}, {what} ({said}, identity weights, nominal timing), twice: " + "; ".join(bad[:4]))
     per = oracle.job_period(events, job_list, point["LGE"])
     row = {"lgn": job["lgn"], "batch": batch, "weights": "identity", "memory": memory, "measured": per,
-           "run_cycles": events[-1][1] if events else 0}
+           "run_cycles": events[-1][1] if events else 0, "held": held_of(events)}
     if len(per) != 1:
         raise Reject(f"{tag}: the cycles of {what} could not be measured (two jobs, {len(per)} intervals)")
     if declared is not None:
@@ -620,7 +652,8 @@ def boundary_runs(task, point, exe, oracle, declare, cfg, work, tag, pt, timings
             raise Reject(f"{tag}, the boundary rows at N = {1 << (point['LGE'] + q)} ({len(job_list)} jobs, every "
                          f"row's sum on a decision edge of the output stage; {memory_text(memory)}): "
                          + "; ".join(bad[:4]) + (f" (and {len(bad) - 4} more)" if len(bad) > 4 else ""))
-        rows.append({"q": q, "jobs": [j["tag"] for j in job_list], "cycles": events[-1][1] if events else 0})
+        rows.append({"q": q, "jobs": [j["tag"] for j in job_list], "cycles": events[-1][1] if events else 0,
+                     "held": held_of(events)})
     return rows
 
 
@@ -732,8 +765,9 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
     sram = os.path.join(work, "sram_models.sv")
     with open(sram, "w") as fh:
         fh.write(sram_models("sim"))
+    hold = hold_bound(task)
     rec = {"points": [], "verilator": postsynth.verilator_info()[1],
-           "scored_period": {"period_ps": int(period), "source": period_source or "given"}}
+           "scored_period": {"period_ps": int(period), "source": period_source or "given"}, "hold_beats": hold}
     if period_source == "notional":
         rec["scored_period"]["note"] = (f"no measured or declared period: the scored parameters ran at a notional "
                                         f"{period} ps (T_BEAT), so their cycle counts are a preview")
@@ -748,7 +782,7 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
         depth = (int(pt.get("mem_beats", cfg.get("mem_beats", 1 << 18))),          # a point may need a deeper memory
                  int(pt.get("x_beats", cfg.get("x_beats", 1 << 16))), int(cfg.get("stall_words", 4096)))
         cfg = dict(cfg, _depth=depth[:2])
-        exe, why = build(work, tag, point, [sv, sram], tb, depth)
+        exe, why = build(work, tag, point, [sv, sram], tb, depth, hold=hold)
         if exe is None:
             raise Reject(f"at {point_text(point)}: {why}", rec)
         prec = {"params": point, "timings": timings, "build_seconds": round(time.time() - t0, 1)}
@@ -783,7 +817,7 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
                 t1 = time.time()
                 log(f"explore: {point_text(point)}: the netlist")
                 nexe, why = build(work, tag + "n", point, [nl, postsynth.simcells(), sram], tb, depth, timeout=1800,
-                                  netlist=True)
+                                  netlist=True, hold=hold)
                 if nexe is None:
                     raise InfraError(f"the scored netlist at {point_text(point)} does not compile: {why}")
                 nseeds = seeds[:int(pt.get("netlist_seeds", 2))]
@@ -795,7 +829,9 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
                     raise Reject(f"the scored netlist at {point_text(point)}: {r.msg}", rec)
                 prec["netlist"]["build_seconds"] = round(time.time() - t1, 1)
         prec["seconds"] = round(time.time() - t0, 1)
+        prec["held_max"] = held_max({k: v for k, v in prec.items() if k != "held_max"})
         log(f"explore: {point_text(point)}: ok [{prec['seconds']} s]")
+    rec["held_max"] = held_max(rec["points"])
     return rec
 
 

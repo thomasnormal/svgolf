@@ -568,11 +568,16 @@ module gemm #(parameter int LGE = 2, parameter int LAT = 3) (
         default: ms <= M_IDLE;
       endcase
 
-      // the weight loader: one burst per tile into the shadow registers, one tile ahead of the array
+      // the weight loader: one burst per tile into the shadow registers, one tile ahead of the array. The memory
+      // buffers nothing (decided 2026-12-01): a burst is requested only when the last swap will have passed every
+      // cell by the time its first beat can come (no earlier than LAT cycles after the request, and the ready one
+      // cycle after the request's acceptance), so that every beat is taken as it comes: the design paces itself by
+      // WHEN it requests, never by holding rd_ready low
       ld <= '0;
       case (ls)
         L_IDLE: begin
-          if ((tiles != 11'd0) & ~sh_full & ~start_pass & (ms != M_IDLE)) begin
+          if ((tiles != 11'd0) & ~sh_full & ~start_pass & (ms != M_IDLE)
+              & (wave <= 16'((LAT > 2 ? LAT : 2) + 1))) begin
             rq_valid <= 1'b1;
             rq_addr  <= 32'(((32'(lr) << lgq) + 32'(lc)) << LGE);
             rq_len   <= 24'(E);
@@ -621,7 +626,9 @@ def par_cycles():
     picoseconds (decided 2026-11-30): a tile's burst of e beats ends no earlier than LAST_BEAT edges after its request,
     so each load term is the larger of the port's bound and that one (the task README's lemma)."""
     nb = "(n//e)"
-    load = f"max(e+max(lat+2,4,e),{LAST_BEAT}+3)"
+    # a tile requested after a swap waits until the swap's wave is max(lat, 2) + 1 cycles from passing (the memory
+    # buffers nothing): its memory bound starts max(0, e - max(lat, 2) - 2) cycles after the swap
+    load = f"max(e+max(lat+2,4,e),{LAST_BEAT}+3+max(0,e-max(lat,2)-2))"
 
     def chunk(c):
         return (f"(max({c}*{nb},max(lat+1,3)+e,{LAST_BEAT}+2)+{nb}*({nb}-1)*max({c}+1,{load})"

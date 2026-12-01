@@ -581,6 +581,55 @@ class Simulation(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertTrue(all(r["drawn"] and r["measured"] == [r["declared"]] for r in rows))
 
+    STALL = ("          if ((tiles != 11'd0) & ~sh_full & ~start_pass & (ms != M_IDLE)\n"
+             "              & (wave <= 16'((LAT > 2 ? LAT : 2) + 1))) begin\n")
+
+    def at_32(self, hold=None):
+        """The short task at its third point only, (LGE, LAT) = (3, 2), one seed, a beat a cycle and a beat per 1.5
+        cycles; the task's hold bound, or `hold`."""
+        t = small_task(points=3, seeds=1, timings=[FULL, SLOW15])
+        t["explore"]["points"] = t["explore"]["points"][2:]
+        if hold is not None:
+            t["explore"]["hold_beats"] = hold
+        return t
+
+    def test_the_memory_buffers_nothing_a_loader_that_stalls_is_refused(self):
+        """Decided 2026-12-01. par's loader as it was before the rule requests a tile as soon as the shadow registers
+        are free, then holds rd_ready low until the swap has crossed the array: the memory's beats fall due meanwhile.
+        At (3, 2) that is more than the bound of 2: refused, naming the error. Without a bound (0) the same run passes
+        and reports the count. par, which requests later instead, passes and holds at most 2."""
+        self.assertEqual(explore.hold_bound(TASK), 2)
+        stall = self.edit(self.STALL, "          if ((tiles != 11'd0) & ~sh_full & ~start_pass & (ms != M_IDLE)) begin\n")
+        with self.assertRaises(explore.Reject) as cm:
+            self.check("stall", stall, {"cycles": None, "layout": None}, task=self.at_32())
+        self.assertIn("hold bound: the design left 3 memory beats due and not taken (the memory holds 2: it buffers "
+                      "nothing)", cm.exception.msg)
+        rec = self.check("stall_measured", stall, {"cycles": None, "layout": None}, task=self.at_32(hold=0))
+        self.assertEqual(rec["hold_beats"], 0)
+        self.assertGreater(rec["held_max"], 2)
+        rec = self.check("late", self.par, task=self.at_32())
+        self.assertEqual(rec["hold_beats"], 2)
+        self.assertLessEqual(rec["held_max"], 2)
+        self.assertTrue(all(r["declared"] == r["measured"][-1] for r in rec["points"][0]["cycles"]))
+
+    def test_par_holds_at_most_the_bound_at_every_point_and_at_the_scored_one(self):
+        """The reference obeys every rule first (2026-12-01: par itself left beats waiting until the rule was
+        enforced). par at every point of the task, the scored one at par's period on the board: one seed of its result
+        shapes, its boundary rows and its cycle shapes under every memory timing, never more than the task's hold bound
+        (above it a run is refused); the counts are recorded per point."""
+        with open(os.path.join(SVGOLF, "leaderboard", "explore", "gemm.json")) as fh:
+            period = next(e for e in json.load(fh)["entries"] if e.get("par"))["score"]["period_ps"]
+        t = copy.deepcopy(TASK)
+        t["explore"]["points"] = [dict(p, seeds=1, netlist=False, scored_job=False) for p in t["explore"]["points"]]
+        t["explore"]["draws"] = dict(t["explore"]["draws"], count=0)
+        rec = self.check("par_hold", self.par, task=t, period=period)
+        self.assertEqual(len(rec["points"]), len(TASK["explore"]["points"]))
+        self.assertEqual(rec["points"][-1]["params"], explore.scored_params(TASK, period))
+        for p in rec["points"]:
+            with self.subTest(point=p["params"]):
+                self.assertIsNotNone(p["held_max"])
+                self.assertLessEqual(p["held_max"], explore.hold_bound(TASK))
+
     def test_without_a_formula_the_check_reports_the_measured_cycles(self):
         rec = self.check("nocycles", self.par, {"cycles": None, "layout": None})
         self.assertTrue(all("declared" not in row and row["measured"] for row in rec["points"][0]["cycles"]))

@@ -855,7 +855,8 @@ module gemm #(parameter int LGE = 2, parameter int LAT = 3) (
       ld_hi <= '0;
       case (ls)
         L_IDLE: begin
-          if ((tiles != 13'd0) & ~sh_full & ~start_pass & (ms != M_IDLE) & (ms != M_CHUNK)) begin
+          if ((tiles != 13'd0) & ~sh_full & ~start_pass & (ms != M_IDLE) & (ms != M_CHUNK)
+              & (wave <= 16'((LAT > 2 ? LAT : 2) + 1))) begin    // the memory buffers nothing: as par's loader
             rq_valid <= 1'b1;
             rq_addr  <= (tix << LGE) + (tix << LGUB);
             rq_len   <= 24'(TBEATS);
@@ -1235,7 +1236,8 @@ LOADER3 = r"""      // the weight loader: one burst per tile; the tiles of the n
 @LDCLR@
       case (ls)
         L_IDLE: begin
-          if ((tiles != 13'd0) & ~sh_full & ~start_pass & (ms != M_IDLE) & (ms != M_CHUNK)) begin
+          if ((tiles != 13'd0) & ~sh_full & ~start_pass & (ms != M_IDLE) & (ms != M_CHUNK)
+              & (wave <= 16'((LAT > 2 ? LAT : 2) + 1))) begin    // the memory buffers nothing: as par's loader
             rq_valid <= 1'b1;
             rq_addr  <= (tix << LGE) + (tix << LGUB);
             rq_len   <= 24'(TBEATS);
@@ -1485,7 +1487,7 @@ def cycles3():
     hb = f"({nb}//{g})"
     tb = "(e+max(1,e//8))"
     last = f"ceil_div(tlat+({tb}-1)*tbeat,period)"         # a tile burst's last beat's time, in edges after its request
-    t1 = f"max({tb}+max(lat+2,4,e),{last}+3)"              # a slot's first tile
+    t1 = f"max({tb}+max(lat+2,4,e),{last}+3+max(0,e-max(lat,2)-2))"   # a slot's first tile (after the wave: par's)
     tx = f"max({tb}+max(lat+1,3),{last}+2)"                # every further tile of the slot
 
     def chunk(c, p, z):
@@ -1514,7 +1516,9 @@ def cycles(name):
     np_ = f"(5*{g}-3)" if L == 1 else f"((5*{g}*{g}+5*{g}-2)//2)"      # products: (D / 2^m) * 7^m
     tb = f"(e+max(1,{L}*e//16))"                           # beats of a tile
     last = f"ceil_div(tlat+({tb}-1)*tbeat,period)"         # a tile burst's last beat's time, in edges after its request
-    load = f"max({tb}+max(lat+2,4,e),{last}+3)"            # from one tile in the shadow registers to the next
+    # from one tile in the shadow registers to the next; the request waits until the swap's wave is max(lat, 2) + 1
+    # cycles from passing (the memory buffers nothing, decided 2026-12-01; as gen.par_cycles)
+    load = f"max({tb}+max(lat+2,4,e),{last}+3+max(0,e-max(lat,2)-2))"
 
     def chunk(c, p, z):
         ro = f"{g}*{D}*{p}"                                # read-out cycles of a row block

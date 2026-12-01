@@ -549,7 +549,8 @@ end
       ld_hi <= '0;
       case (ls)
         L_IDLE: begin
-          if ((tiles != 13'd0) & ~sh_full & ~start_pass & (ms != M_IDLE) & (ms != M_CHUNK)) begin
+          if ((tiles != 13'd0) & ~sh_full & ~start_pass & (ms != M_IDLE) & (ms != M_CHUNK)
+              & (wave <= 16'((LAT > 2 ? LAT : 2) + 1))) begin    // the memory buffers nothing: as par's loader
             rq_valid <= 1'b1;
             rq_addr  <= (tix << LGE) + (tix << LGUB);
             rq_len   <= 24'(TBEATS);

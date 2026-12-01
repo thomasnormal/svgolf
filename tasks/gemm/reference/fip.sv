@@ -257,11 +257,16 @@ module gemm #(parameter int LGE = 2, parameter int LAT = 3) (
         default: ms <= M_IDLE;
       endcase
 
-      // the weight loader: one burst per tile into the shadow registers, one tile ahead of the array
+      // the weight loader: one burst per tile into the shadow registers, one tile ahead of the array. The memory
+      // buffers nothing (decided 2026-12-01): a burst is requested only when the last swap will have passed every
+      // cell by the time its first beat can come (no earlier than LAT cycles after the request, and the ready one
+      // cycle after the request's acceptance), so that every beat is taken as it comes: the design paces itself by
+      // WHEN it requests, never by holding rd_ready low
       ld <= '0;
       case (ls)
         L_IDLE: begin
-          if ((tiles != 11'd0) & ~sh_full & ~start_pass & (ms != M_IDLE)) begin
+          if ((tiles != 11'd0) & ~sh_full & ~start_pass & (ms != M_IDLE)
+              & (wave <= 16'((LAT > 2 ? LAT : 2) + 1))) begin
             rq_valid <= 1'b1;
             rq_addr  <= 32'(((32'(lr) << lgq) + 32'(lc)) << LGE);
             rq_len   <= 24'(E);

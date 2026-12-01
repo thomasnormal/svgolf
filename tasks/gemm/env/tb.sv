@@ -6,30 +6,40 @@
 //   +njobs=K        jobs in jobs.hex            +nstall=K   words in stall.hex (read cyclically)
 //   +nybeats=K      result beats to wait for    +maxcyc=K   give up after K cycles (`T` line)
 //   +period=PS +tlat=PS +tbeat=PS   the clock's period and the memory's two times in ps (below)
-// Compile with +define+GEMM_NETLIST around a gate netlist of the design (its parameters are fixed by the synthesis).
+// Compile with +define+GEMM_NETLIST around a gate netlist of the design (its parameters are fixed by the synthesis),
+// and with -I naming this directory (memtime.svh). HOLD_BEATS: the most memory beats that may be due and not taken
+// at once (below); 0: no bound (the count is still reported).
 //
 // Files (hex, one word per line): jobs.hex {x beats[32], image beats[32], image base[32], hi, lo, zp, shift[8],
 // mul, batch, lgn[8]}; mem.hex, the images back to back, one beat per line; x.hex, the activation beats;
 // stall.hex, bit k pauses channel k (job_valid, rq_ready, rd_valid, x_valid, y_ready) in that cycle.
 //
-// The memory lives in TIME (+period, +tlat, +tbeat, integers in ps): one burst at a time. A request is accepted only
-// when no burst is outstanding; a request accepted at clock edge c (time c*period) has its beat k valid at the first
-// edge at or after c*period + tlat + k*tbeat (later when paused, and at most one beat per cycle: the port); a beat
-// the design does not take waits. A burst reads the image of the job that was current when its request was accepted
-// (the image changes in the cycle after a job is accepted). While rd_valid, x_valid or job_valid is 0 the lines of
-// that channel carry garbage. Without the three arguments: period 1, tlat LAT, tbeat 1 (LAT cycles, full rate).
+// The memory lives in TIME (+period, +tlat, +tbeat, integers in ps; memtime.svh): one burst at a time. A request is
+// accepted only when no burst is outstanding; a request accepted at clock edge c (time c*period) has its beat k due
+// at the first edge at or after c*period + tlat + k*tbeat at which the port is free for it (at most one beat per
+// cycle) and the environment does not pause the memory (a paused cycle delays the memory's next beat: the memory is
+// late, never the design). The memory buffers nothing (decided 2026-12-01): a beat is due whether or not the design
+// takes it, and the count of beats due and not taken (the one offered included) is the HOLD measure; a design that
+// takes every beat in the cycle it is offered holds 1. Beyond HOLD_BEATS the run names the error (an `E` line, once a
+// job); no beat is ever dropped, and the trace's `H cyc n` line, before its end, gives the run's most. A burst reads
+// the image of the job that was current when its request was accepted (the image changes in the cycle after a job is
+// accepted). While rd_valid, x_valid or job_valid is 0 the lines of that channel carry garbage. Without the three
+// arguments: period 1, tlat LAT, tbeat 1 (LAT cycles, full rate).
 module gemm_tb #(
   parameter int LGE = 2,
   parameter int LAT = 3,
   parameter int MEMBEATS = 1 << 16,
   parameter int XBEATS = 1 << 16,
   parameter int MAXJOBS = 64,
-  parameter int MAXSTALL = 1 << 14
+  parameter int MAXSTALL = 1 << 14,
+  parameter int HOLD_BEATS = 0
 ) (
   input logic clk
 );
   localparam int E = 1 << LGE;
   localparam int MEMW = 16 * E;
+
+`include "memtime.svh"
 
   logic            rst;
   logic            job_valid, job_ready;
@@ -63,6 +73,9 @@ module gemm_tb #(
   integer fd, njobs, nstall, nybeats, maxcyc;
   integer cyc, jnext, jcur, xnext, xlimit, ygot, tail, done;
   integer b_act, b_req, b_k, b_left, b_ptr;      // the outstanding burst: its request's edge, beats taken, left
+  longint b_total, b_prod;                       // its length and the beats the memory has made due so far
+  longint held, h_max, h_cyc;                    // the hold measure: beats due and not taken, the run's most and when
+  bit     h_said;                                // the bound's error said in this job
   longint period_ps, tlat_ps, tbeat_ps;          // the clock's period and the memory's two times
   integer img_base, img_size, img_base_n, img_size_n;
   logic [63:0] lfsr;
@@ -103,7 +116,8 @@ module gemm_tb #(
     $readmemh({dir, "/stall.hex"}, stall);
     fd = $fopen({dir, "/trace.txt"}, "w");
     cyc = 0; jnext = 0; jcur = -1; xnext = 0; xlimit = 0; ygot = 0; tail = 0; done = 0;
-    b_act = 0; b_req = 0; b_k = 0; b_left = 0; b_ptr = 0;
+    b_act = 0; b_req = 0; b_k = 0; b_left = 0; b_ptr = 0; b_total = 0; b_prod = 0;
+    held = 0; h_max = 0; h_cyc = 0; h_said = 1'b0;
     img_base = 0; img_size = 0; img_base_n = 0; img_size_n = 0;
     lfsr = 64'h1234_5678_9ABC_DEF1;
     rst = 1'b1;
@@ -148,6 +162,7 @@ module gemm_tb #(
           xlimit = xlimit + int'(jw[191:160]);
           jcur = jnext; jnext = jnext + 1;
           e_jv = 1'b0;
+          h_said = 1'b0;
         end
         if (rq_valid && rq_ready) begin
           $fwrite(fd, "Q %0d %0d %0d\n", cyc, rq_addr, rq_len);
@@ -156,6 +171,7 @@ module gemm_tb #(
             b_left = 0;                                     // not served: the run times out
           end else begin
             b_act = 1; b_req = cyc; b_k = 0; b_left = int'(rq_len); b_ptr = img_base + int'(rq_addr);
+            b_total = longint'(rq_len); b_prod = 0;
           end
         end
         if (rd_valid && rd_ready) begin
@@ -185,9 +201,23 @@ module gemm_tb #(
           e_lgn = lfsr[3:0]; e_batch = lfsr[19:4]; e_mul = lfsr[35:20]; e_shift = lfsr[41:36];
           e_zp = lfsr[57:42]; e_lo = lfsr[47:32]; e_hi = lfsr[63:48];
         end
-        // beat b_k may be valid at the next edge, cyc + 1, when (cyc + 1 - b_req) * period >= tlat + b_k * tbeat
-        if (b_act != 0 && !e_rdv && !st[2]
-            && longint'(cyc + 1 - b_req) * period_ps >= tlat_ps + longint'(b_k) * tbeat_ps) begin
+        // the memory: beat b_prod becomes due at the next edge, cyc + 1, when (cyc + 1 - b_req) * period >= tlat +
+        // b_prod * tbeat, unless the environment pauses the memory (one beat a cycle); the hold measure
+        if (b_act != 0) begin
+          b_prod = mt_ready(b_prod, b_total, st[2], longint'(cyc + 1 - b_req), period_ps, tlat_ps, tbeat_ps);
+          held = b_prod - longint'(b_k);
+          if (held < 0 || b_prod > b_total)
+            $fwrite(fd, "E %0d testbench: a burst's counts are inconsistent\n", cyc);
+          if (held > h_max) begin
+            h_max = held; h_cyc = cyc;
+          end
+          if (HOLD_BEATS > 0 && held > HOLD_BEATS && !h_said) begin
+            $fwrite(fd, "E %0d hold bound: the design left %0d memory beats due and not taken (the memory holds %0d: it buffers nothing)\n",
+                    cyc, held, HOLD_BEATS);
+            h_said = 1'b1;
+          end
+        end
+        if (b_act != 0 && !e_rdv && !st[2] && longint'(b_k) < b_prod) begin
           e_rdv = 1'b1;
           e_rdd = mem[b_ptr];
         end
@@ -202,6 +232,7 @@ module gemm_tb #(
 
         if (ygot >= nybeats && tail == 0) tail = cyc + 64;  // every result is in: watch 64 more cycles
         if (tail != 0 && cyc >= tail) begin
+          $fwrite(fd, "H %0d %0d\n", h_cyc, h_max);
           $fwrite(fd, "F %0d\n", cyc);
           $fclose(fd);
           done = 1;
@@ -209,6 +240,7 @@ module gemm_tb #(
         end
       end
       if (cyc >= maxcyc && !done) begin
+        $fwrite(fd, "H %0d %0d\n", h_cyc, h_max);
         $fwrite(fd, "T %0d\n", cyc);
         $fclose(fd);
         done = 1;

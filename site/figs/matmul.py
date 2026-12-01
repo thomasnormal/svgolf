@@ -763,8 +763,10 @@ GEMM_SCORED = "LGE = 7"          # LAT follows each entry's period (the memory t
 # entry's (tests/site/test_figures.py checks the last against the two files), and the result FIFO's log2 depth at
 # the scored LGE (the FIFO_LGD of fip_row_off17_fifo8hi_add44_csa3_fix1000.sv, 4 in the others' text)
 GEMM_ENTRIES = {
+    # fip_sign's top differs from fip's since 2026-12-02: fip's loader requests a tile late (the memory buffers nothing),
+    # fip_sign's is fip's as it was when the entry was made
     "fip_sign": ("9c5b8296376826d98954eba1da332348203a7510b7c13fedd2ea52bc15702a9b",
-        "fip", ('gemm_cellf',), 4),
+        "fip", ('gemm', 'gemm_cellf'), 4),
     "fip_row_csa": ("ec663a1c634a2f05d53930971181aaa9a62c11cb51cdc023e85990723474a3bb",
         "fip_sign", ('gemm_rowf', 'gemm_wcorr'), 4),
     "fip_row_csa4": ("e1512359e3b6ce5394c694884d7d755aa495f988e4cbd5cfa880d99e16284608",
@@ -778,7 +780,7 @@ GEMM_ENTRIES = {
 }
 # the machine the entries build on, fip.sv, drawn with nothing marked: the figure under the task's statement
 # (site/content/tasks/gemm.json `figures`, 2026-11-30)
-GEMM_MACHINE = "40d15808c8a070ad807f010fe00d96d5a133178743b84ab99a7850687dca3940"
+GEMM_MACHINE = "0e372693407cbddab89c0af1c6440e55878a3e0951045fda2c7ed7a2fb2ac9c6"
 
 
 def gemm_system(lge=GEMM_LGE, fifo_lgd=4):
