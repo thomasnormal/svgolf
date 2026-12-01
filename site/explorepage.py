@@ -152,17 +152,36 @@ def score_text(lbx, e):
 
 
 def best(lbx, t):
-    rows = lbx.ordered(t.board)
+    """The best RANKED entry (an entry marked not ranked is never the best)."""
+    rows = lbx.ranked(t.board)
     return rows[0] if rows else None
 
 
-STALE_MARK = "checked under the earlier memory rule"
+UNRANKED_MARK = "not ranked"       # an entry that fails a rule the check now enforces (exploreboard `unrank`)
+
+
+def unranked_mark(lbx, e):
+    """` · not ranked (<count> against a bound of <bound>): <why>` for an entry marked not ranked
+    (exploreboard.unrank; the numbers when the mark carries them), else empty."""
+    u = e.get("unranked")
+    if not u:
+        return ""
+    n = lbx.unranked_count(e)
+    return f" · <strong>{UNRANKED_MARK}</strong>{f' ({esc(n)})' if n else ''}: {esc(u['why'])}"
 
 
 def stale(lbx, t, e):
-    """Whether entry `e` was checked under another memory than the task's (exploreboard.is_stale): its record stands,
-    and every place that shows it says so (`STALE_MARK`)."""
-    return lbx.is_stale(e, (t.task.get("scoring") or {}).get("memory"))
+    """Why entry `e` was checked under an earlier rule than the task's (exploreboard.stale_reason: another memory, or
+    another composed score's version), or None: its record stands, and every place that shows it says so
+    (`stale_mark`)."""
+    sc = t.task.get("scoring") or {}
+    return lbx.stale_reason(e, sc.get("memory"), sc.get("version"))
+
+
+def stale_mark(lbx, t, e):
+    """` · checked under the earlier ...` for an entry checked under an earlier rule (`stale`), else empty."""
+    why = stale(lbx, t, e)
+    return f" · {lbx.STALE_MARKS[why]}" if why else ""
 
 
 ABC_MARK = "own ABC script"      # an entry that declares its own ABC script (2026-12-02): its board row says so
@@ -233,7 +252,7 @@ def numbers_html(lbx, t, notes=False):
     href = f"#{SCORE_TERMS_TEXT}" if notes else None
     who = b.get("player") or b["name"]
     under = under_par(lbx, t)
-    mark = f" · {STALE_MARK}" if stale(lbx, t, b) else ""
+    mark = stale_mark(lbx, t, b)
     return page.stats([
         page.Stat("Par", score_text(lbx, p), unit="mm²·ms", note=f"{p['name']} · {factors(p)}" if notes else None,
                   label_href=href),
@@ -265,17 +284,38 @@ def board_html(lbx, t, here, rel_link, writeups=()):
             out.append(page.BoardRow("", page.link(dest, code(e["name"])) + title,
                                      f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
                                                                                        if when else "")
-                                     + abc_mark(lbx, e) + (f" · {STALE_MARK}" if stale(lbx, t, e) else ""),
+                                     + abc_mark(lbx, e) + stale_mark(lbx, t, e),
                                      score_text(lbx, e), esc(factors(e)), v / worst, "par"))
+            continue
+        name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
+        if not lbx.is_ranked(e):                          # listed after the ranked rows, with no rank and its reason
+            when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + unranked_mark(lbx, e)
+            out.append(page.BoardRow("–", name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, None))
             continue
         k += 1
         if v != prev:
             rank, prev = k, v
-        name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
         lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
-        when = esc(when) + abc_mark(lbx, e) + (f" · {STALE_MARK}" if stale(lbx, t, e) else "")
+        when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e)
         out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, lead))
-    return page.board(out) + board_table_html(lbx, t, here, rel_link, writeups)
+    return page.board(out) + par_script_note(lbx, t) + board_table_html(lbx, t, here, rel_link, writeups)
+
+
+def par_script_note(lbx, t):
+    """Beside "× par", when par declares its own ABC script (2026-12-02: par is scored at the best script a stated
+    search finds) while an entry without a declared one is scored at the pinned script: said plainly, with how many
+    entries declare one, so that an entry's × par is not read as the whole gap. "" when par declares none."""
+    par = lbx.par_entry(t.board)
+    if not par or not lbx.abc_script_of(par):
+        return ""
+    others = [e for e in t.board["entries"] if not e.get("par")]
+    own = sum(1 for e in others if lbx.abc_script_of(e))
+    who = ("none has yet" if not own else f"{own} of the {len(others)} do" if own > 1 else
+           f"1 of the {len(others)} does")
+    return (f'<p class="fine" id="par-script">× par: par is scored at its own ABC script, the best a stated search '
+            f'found for it; an entry that declares no script is scored at the pinned one. Any entry may declare its '
+            f'own (<a href="#the-abc-script">the rule</a>); {who}. So an entry\'s × par compares a design mapped at '
+            f'the pinned script with par mapped at its best, not the whole gap between the two designs.</p>')
 
 
 def board_table_html(lbx, t, here, rel_link, writeups=()):
@@ -290,14 +330,13 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
                 + (" " + page.badge("par", "par") if e.get("par") else ""))
         title = page.link(rel_link(here, entry_page_path(t, e)), esc(e["title"]))
         by = (f" · by {esc(e['player'])}" if "player" in e else "") + abc_mark(lbx, e)
-        if stale(lbx, t, e):
-            by += f" · {STALE_MARK}"
+        by += stale_mark(lbx, t, e) + unranked_mark(lbx, e)
         body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
                      f"<strong>{score_text(lbx, e)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
                      fmt_int(s["period_ps"])])
     return page.details("every column: score, × par, area, cycles per job, period", page.table(
         ["entry", "score, mm²·ms per job", "× par", "area, mm²", "cycles per job", "period, ps"], body,
-        numeric=(1, 2, 3, 4, 5), stack=True))
+        numeric=(1, 2, 3, 4, 5), stack=True) + par_script_note(lbx, t).replace(' id="par-script"', ""))
 
 # -- the score card at the top -------------------------------------------------------------------------------------
 
@@ -356,7 +395,8 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
     every mark a link, the legend. The words are the exploration's: the card's head says unproved and composed, the
     unit is the board's (mm²·ms per job), and the note under it (`score_note`) says that nothing here is proved,
     linking what the check does not show. "" for a task with no entry."""
-    entries = [e for e in t.board["entries"] if e["name"] in t.entered]
+    # an entry marked not ranked is left out: it is never the best score so far (its row on the board says why)
+    entries = [e for e in t.board["entries"] if e["name"] in t.entered and lbx.is_ranked(e)]
     if not entries:
         return ""
     par = lbx.par_entry(t.board)

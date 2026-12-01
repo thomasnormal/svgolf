@@ -120,8 +120,16 @@ class ExplorePages(unittest.TestCase):
                 with self.subTest(entry=name):
                     self.assertTrue(cells[0].startswith(name), cells[0])
                     self.assertEqual("par" in cells[0].split(), bool(e.get("par")))
-                    self.assertEqual("checked under the earlier memory rule" in cells[0],
-                                     xb.is_stale(e, xb.task_memory(t)))          # the memory in time, 2026-11-30
+                    why = xb.stale_reason(e, xb.task_memory(t), xb.task_scoring(t).get("version"))
+                    self.assertEqual("checked under the earlier" in cells[0], why is not None)   # 2026-11-30, 12-02
+                    if why:
+                        self.assertIn(xb.STALE_MARKS[why], cells[0])
+                    # not ranked (2026-12-01): marked, with the measured number against the bound, after the ranked
+                    self.assertEqual("not ranked" in cells[0], not xb.is_ranked(e))
+                    if not xb.is_ranked(e):
+                        self.assertIn(e["unranked"]["why"], cells[0])
+                        if xb.unranked_count(e):
+                            self.assertIn(f"not ranked ({xb.unranked_count(e)})", cells[0])
                     self.assertEqual(cells[1], f"{xb.mm2ms(e):.2f}")
                     self.assertEqual(cells[3], f"{e['score']['area_um2'] / 1e6:.3f}")
                     self.assertEqual(int(re.sub(r"\D", "", cells[4])), e["score"]["cycles"])
@@ -131,6 +139,13 @@ class ExplorePages(unittest.TestCase):
             self.assertIsNotNone(par)
             par_row = next(r for r, n in zip(rows, order) if n == par["name"])
             self.assertEqual(text_of(re.findall(r"<td[^>]*>(.*?)</td>", par_row, re.S)[2]), "1.000")
+            # beside × par (2026-12-02): par at its own searched script, an entry without one at the pinned script
+            note = re.search(r'<p class="fine" id="par-script">(.*?)</p>', page, re.S)
+            self.assertEqual(note is not None, xb.abc_script_of(par) is not None)
+            if note:
+                own = sum(1 for e in board["entries"] if not e.get("par") and xb.abc_script_of(e))
+                self.assertIn("par is scored at its own ABC script", text_of(note.group(1)))
+                self.assertIn("none has yet" if not own else f"{own} of the", text_of(note.group(1)))
 
     def test_the_task_page_opens_with_the_score_card_of_its_entries(self):
         """Decided 2026-11-30 (the owner: the exploration page "should show a plot at the top, like the other tasks"):
@@ -184,7 +199,8 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn(f"{xb.mm2ms(par):.2f} · unproved</text>", wide)       # par's margin note
                 marks = re.findall(r'<a href="([^"]+)" aria-label="[^"]*"><g class="mark([^"]*)" data-kind="(\w+)" '
                                    r'data-entry="([^"]+)"[^>]*data-tip="([^"]*)"', wide)
-                self.assertEqual(sorted(x[3] for x in marks), sorted(e["name"] for e in board["entries"]))
+                self.assertEqual(sorted(x[3] for x in marks),                     # an entry not ranked: no mark
+                                 sorted(e["name"] for e in board["entries"] if xb.is_ranked(e)))
                 best = xb.ordered(board)[0]["name"]
                 for href, cls, kind, name, tip in marks:
                     e = next(x for x in board["entries"] if x["name"] == name)
@@ -240,13 +256,19 @@ class ExplorePages(unittest.TestCase):
                 entries = xb.ordered(xb.load(t))
                 self.assertEqual(len(rows), len(entries))
                 self.assertEqual(rows.count("par"), 1)
-                self.assertEqual(rows[0], "lead")                                  # the best entry beats par
+                first, par = entries[0], xb.par_entry(xb.load(t))                   # the best ranked entry: par, or
+                self.assertEqual(rows[0], "par" if first.get("par") else            # one that beats par ("lead")
+                                 "lead" if xb.score_value(first) < xb.score_value(par) else "")
                 self.assertIn("every column: score, × par, area, cycles per job, period", text_of(board))
                 # an entry checked under the earlier memory rule says so in its row and as the best entry (2026-12-01)
                 items = re.findall(r'<li(?: class="(?:lead|par)")?><span class="board-rank">(.*?)</li>', board, re.S)
+                scoring = xb.task_scoring(t)
                 for item, e in zip(items, entries):
-                    self.assertEqual(explorepage.STALE_MARK in text_of(item), xb.is_stale(e, xb.task_memory(t)))
-                self.assertEqual(explorepage.STALE_MARK in text_of(head), xb.is_stale(entries[0], xb.task_memory(t)))
+                    why = xb.stale_reason(e, scoring.get("memory"), scoring.get("version"))
+                    self.assertEqual(why is not None and xb.STALE_MARKS[why] in text_of(item), why is not None)
+                    self.assertEqual("checked under the earlier" in text_of(item), why is not None)
+                why = xb.stale_reason(entries[0], scoring.get("memory"), scoring.get("version"))
+                self.assertEqual("checked under the earlier" in text_of(head), why is not None)
                 for card_id in ("submit", "explore", "baselines", "leaderboard", "plot"):  # DIFFERENCES: none of them
                     self.assertNotIn(f'id="{card_id}"', page)
                 self.assertEqual(len(explorepage.DIFFERENCES), 10)
@@ -424,19 +446,21 @@ class ExplorePages(unittest.TestCase):
     def test_the_field_is_the_other_players_entries(self):
         """The beats and matches line is a record page's (`beats_html`), computed over the board's entries exactly as a
         record page's over the ranked records: each other player once, at their best; never par or the maintainers'
-        entries. With one player on the board the line waits for the second (the note says so once)."""
+        entries, nor an entry marked not ranked (2026-12-01). With one player on the board the line waits for the second
+        (the note says so once)."""
         import explorepage
         board = xb.load("gemm")
-        players = {e["player"] for e in board["entries"] if "player" in e}
+        players = {e["player"] for e in board["entries"] if "player" in e and xb.is_ranked(e)}
         for e in board["entries"]:
             page = self.entry_html("gemm", e)
             others = players - {e.get("player")}
             with self.subTest(entry=e["name"]):
-                self.assertEqual("No other player has an entry on gemm yet" in text_of(page), not others)
+                self.assertEqual("No other player has a ranked entry on gemm yet" in text_of(page), not others)
         # one other player: the record page's line, over the field (the board's own other players left out)
         mine = next(e for e in board["entries"] if "player" in e)
         other = json.loads(json.dumps(mine))
         other.update(name="rival", player="someone-else")
+        other.pop("unranked", None)                                     # a ranked rival, whatever `mine` is
         other["score"]["area_e5um2"] += 1
         alone = [e for e in board["entries"] if e.get("player") in (None, mine["player"])]   # this player's and par
         t = explorepage.ExploreTask("gemm", gemm_task(), {}, {"entries": alone + [other]}, xb.entered("gemm"))
@@ -448,7 +472,7 @@ class ExplorePages(unittest.TestCase):
         dash = text_of(build.entry_dashboard_html(s, t, mine, st, xb.par_entry(t.board)))
         self.assertIn("1 of 1 other player beaten, 0 equal.", dash)
         self.assertIn("0 of 1 other player beaten, 1 equal.", dash)
-        self.assertNotIn("No other player has an entry", dash)
+        self.assertNotIn("No other player has a ranked entry", dash)
 
     def test_the_source_tab_opens_with_the_unproved_banner(self):
         """Where a record page says PROVED with the statement, the same banner says that the entry is UNPROVED, checked
@@ -495,13 +519,17 @@ class ExplorePages(unittest.TestCase):
         the rank among every entry but par; the entries just better and just worse, par) and the area-time plot of
         every entry, this one ringed, par's score curve, the Pareto front."""
         board = xb.load("gemm")
-        ranked = [e for e in xb.ordered(board) if not e.get("par")]
+        ranked = [e for e in xb.ordered(board) if not e.get("par") and xb.is_ranked(e)]   # 2026-12-01: ranked only
         for e in board["entries"]:
             page = self.entry_html("gemm", e)
             with self.subTest(entry=e["name"]):
                 compare = re.search(r'id="compare">(.*?)</section>', page, re.S).group(1)
                 if e.get("par"):
                     self.assertIn("par , the bar to beat: never ranked", text_of(compare))
+                elif not xb.is_ranked(e):                 # no rank of its own; its neighbours are ranked entries
+                    self.assertIn(f"not ranked ({xb.unranked_count(e)}): it fails", text_of(compare))
+                    self.assertNotIn("by score on the exploration board Pareto", text_of(compare))
+                    self.assertIn("this entry, not ranked", text_of(compare))
                 else:
                     rank = 1 + sum(1 for x in ranked if xb.score_value(x) < xb.score_value(e))
                     self.assertIn(f"rank {rank} of {len(ranked)} by score on the exploration board", text_of(compare))

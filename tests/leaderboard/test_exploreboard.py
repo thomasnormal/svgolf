@@ -259,6 +259,58 @@ class Board(unittest.TestCase):
         self.assertTrue(any("is not the file" in p for p in xb.problems("gemm", self.boards, self.root)))
         self.assertEqual(len(xb.stale("gemm", self.boards, self.root)), 1)
 
+    def test_an_entry_made_under_another_composition_is_stale(self):
+        """The task's `scoring.version` (composed_asap7_v3, 2026-12-02: every module in a Yosys of its own): an entry
+        made under another composed version keeps its record, listed as checked under the earlier composition (a
+        declaration that no longer holds under the current one leaves it there); the memory's rule is said first."""
+        os.makedirs(os.path.join(self.root, "tasks", "gemm"))
+        memory = {"tlat_ps": 40000, "tbeat_ps": 1875}
+        with open(os.path.join(self.root, "tasks", "gemm", "task.json"), "w") as fh:
+            json.dump({"scoring": {"memory": memory, "version": "composed_asap7_v3"}}, fh)
+        r = copy.deepcopy(self.result)
+        r["score"].update(memory=memory, version="composed_asap7_v2")
+        xb.add("gemm", self.entry(result=r, par=True), self.boards)
+        e = xb.load("gemm", self.boards)["entries"][0]
+        self.assertEqual(xb.stale_reason(e, memory, "composed_asap7_v3"), "composition")
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        (said,) = xb.stale("gemm", self.boards, self.root)
+        self.assertIn("checked under the earlier composition", said)
+        r["score"]["version"] = "composed_asap7_v3"
+        xb.add("gemm", self.entry(result=r, par=True), self.boards)
+        self.assertEqual(xb.stale("gemm", self.boards, self.root), [])
+        r["score"].pop("memory")
+        r["score"]["version"] = "composed_asap7_v1"
+        self.assertEqual(xb.stale_reason(self.entry(result=r), memory, "composed_asap7_v3"), "memory")
+
+    def test_an_entry_that_fails_an_enforced_rule_is_listed_not_ranked(self):
+        """`unrank` (2026-12-01; the first rule: the memory buffers nothing): the entry keeps its record and its row,
+        after every ranked one, never the best; with the measured number and the bound beside the mark; par refused."""
+        xb.add("gemm", self.entry("a", par=True), self.boards)
+        fast = copy.deepcopy(self.result)
+        fast["score"].update(cycles=4000000, cycles_measured=4000000)
+        xb.add("gemm", self.entry("b", fast), self.boards)
+        with self.assertRaises(xb.BoardError):
+            xb.unrank("gemm", "a", "the hold bound", "x", board_dir=self.boards)
+        with self.assertRaises(xb.BoardError):                       # the count without its bound
+            xb.unrank("gemm", "b", "the hold bound", "x", board_dir=self.boards, count=41)
+        xb.unrank("gemm", "b", "the memory's hold bound", "41 beats due and not taken at the scored point",
+                  since="2026-12-01", board_dir=self.boards, count=41, bound=2)
+        board = xb.load("gemm", self.boards)
+        b = next(e for e in board["entries"] if e["name"] == "b")
+        self.assertEqual(b["unranked"], {"rule": "the memory's hold bound", "since": "2026-12-01", "count": 41,
+                                         "bound": 2, "why": "41 beats due and not taken at the scored point"})
+        self.assertFalse(xb.is_ranked(b))
+        self.assertEqual([e["name"] for e in xb.ordered(board)], ["a", "b"])          # b scores better, listed after
+        self.assertEqual([e["name"] for e in xb.ranked(board)], ["a"])
+        self.assertEqual(xb.unranked_count(b), "41 against a bound of 2")
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        b["unranked"]["count"] = "41"
+        with open(xb.board_path("gemm", self.boards), "w") as fh:
+            json.dump(board, fh)
+        self.assertTrue(any("`unranked` is" in p for p in xb.problems("gemm", self.boards, self.root)))
+        xb.add("gemm", self.entry("b", fast), self.boards)                           # made again: ranked again
+        self.assertTrue(all(xb.is_ranked(e) for e in xb.load("gemm", self.boards)["entries"]))
+
     def test_an_empty_board(self):
         self.assertEqual(xb.load("gemm", self.boards)["entries"], [])
         self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
@@ -287,7 +339,7 @@ class Repository(unittest.TestCase):
                     self.assertIn((os.path.relpath(e["sv"], f"tasks/{t}"), os.path.relpath(e["declare"], f"tasks/{t}")),
                                   listed)
                     memory = task["scoring"].get("memory")
-                    if memory and not xb.is_stale(e, memory):       # the memory in time: LAT follows the period
+                    if memory and not xb.is_stale(e, memory, task["scoring"].get("version")):  # LAT follows the period
                         want = dict(task["scoring"]["params"], LAT=-(-memory["tlat_ps"] // e["score"]["period_ps"]))
                         self.assertEqual(e["score"]["params"], want)
                         self.assertEqual(e["score"]["period_ps"], max(e["score"]["module_period_ps"],

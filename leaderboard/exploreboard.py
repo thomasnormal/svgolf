@@ -13,6 +13,7 @@ reference point (the plain design), shown first.
     python3.12 leaderboard/exploreboard.py verify [--task gemm]      # the files are the ones the entries were checked on
     python3.12 leaderboard/exploreboard.py show --task gemm
     python3.12 leaderboard/exploreboard.py dates [--check]           # the date each entry entered its board
+    python3.12 leaderboard/exploreboard.py unrank --task gemm --name N --rule "..." --why "..."   # not ranked
 
 `add` takes the result JSON of `python3.12 check.py tasks/<task> DESIGN.sv --unproved --declare DECLARE.json
 --json RESULT.json` and refuses anything but a clean exploration run (stage `unproved`, `exploration`, a composed
@@ -268,9 +269,50 @@ def mm2ms(entry):
     return score_value(entry) / 1e5 / 1e6 / 1e9
 
 
+def is_ranked(entry):
+    """Whether an entry is ranked: every entry but one marked `unranked` (`unrank`)."""
+    return not entry.get("unranked")
+
+
 def ordered(board):
-    """The entries by score, best first (ties by name)."""
-    return sorted(board["entries"], key=lambda e: (score_value(e), e["name"]))
+    """The entries by score, best first (ties by name): the ranked ones, then the unranked ones (`unrank`), each by
+    score."""
+    return sorted(board["entries"], key=lambda e: (not is_ranked(e), score_value(e), e["name"]))
+
+
+def ranked(board):
+    """The ranked entries by score, best first (`ordered` without the unranked)."""
+    return [e for e in ordered(board) if is_ranked(e)]
+
+
+# NOT RANKED (2026-12-01): an entry whose design fails a rule that its record was made before, and that the check now
+# enforces, stays on its board with its record, but is not ranked: no rank, never the best entry, not in the field
+# of the others, its row and page marked with the reason. The first such rule: the memory buffers nothing (the
+# entry left more beats due and not taken than the memory holds). A stronger state than `stale` (checked under an
+# earlier rule, still ranked). Set by `unrank`; an entry made again from a clean run (`add`) is ranked again. With
+# the measured number and the rule's bound (`count`, `bound`: whole numbers, both or neither), the board shows them
+# beside the mark, so that a reader sees how far over the bound an entry is (one beat or tens of thousands).
+UNRANK_KEYS = ("rule", "why", "since")
+UNRANK_COUNTS = ("count", "bound")
+
+
+def unrank(task, name, rule, why, since=None, board_dir=None, count=None, bound=None):
+    """Mark the entry `name` of `task`'s board not ranked: {"rule": the rule it fails, "why": in words, "since":
+    YYYY-MM-DD, and with `count` and `bound` the measured number against the rule's bound}. Its record stays."""
+    if (count is None) != (bound is None):
+        raise BoardError(f"{task}: entry {name}: give both the measured count and the bound, or neither")
+    board = load(task, board_dir)
+    e = next((x for x in board["entries"] if x["name"] == name), None)
+    if e is None:
+        raise BoardError(f"{task}: no entry {name}")
+    if e.get("par"):
+        raise BoardError(f"{task}: par is the board's reference point and is always ranked: make it again instead")
+    e["unranked"] = {"rule": rule, "why": why, "since": since or utc_now()[:10]}
+    if count is not None:
+        e["unranked"].update(count=int(count), bound=int(bound))
+    with open(board_path(task, board_dir), "w") as fh:
+        fh.write(json.dumps(board, indent=1, sort_keys=True) + "\n")
+    return board
 
 
 def par_entry(board):
@@ -394,7 +436,7 @@ def problems(task, board_dir=None, root=None):
         board = load(task, board_dir)
     except (BoardError, ValueError) as e:
         return [str(e)]
-    memory = task_memory(task, root)
+    memory, version = task_memory(task, root), task_scoring(task, root).get("version")
     bad, seen = [], set()
     try:
         when = entered(task, board_dir)
@@ -416,11 +458,20 @@ def problems(task, board_dir=None, root=None):
             path = os.path.join(root, e[key])
             if not os.path.isfile(path):
                 bad.append(f"{task}: entry {e['name']}: no file {e[key]}")
-            elif key == "declare" and is_stale(e, memory):
+            elif key == "declare" and is_stale(e, memory, version):
                 pass                         # re-declared for the current rule and not checked again yet: `stale`
             elif sha256_file(path) != e[f"{key}_sha256"]:
                 bad.append(f"{task}: entry {e['name']}: {e[key]} is not the file the entry was checked on "
                            "(check it again and `add` the new result)")
+        u = e.get("unranked")
+        if u is not None and not (isinstance(u, dict) and set(u) in (set(UNRANK_KEYS),
+                                                                     set(UNRANK_KEYS) | set(UNRANK_COUNTS))
+                                  and all(isinstance(u[k], str) and u[k] for k in UNRANK_KEYS)
+                                  and all(type(u.get(k, 0)) is int and u.get(k, 0) >= 0 for k in UNRANK_COUNTS)):
+            bad.append(f"{task}: entry {e['name']}: `unranked` is {{{', '.join(UNRANK_KEYS)}}}, each a text, and "
+                       f"optionally {{{', '.join(UNRANK_COUNTS)}}}, whole numbers")
+        if u is not None and e.get("par"):
+            bad.append(f"{task}: entry {e['name']}: par is always ranked")
         if e.get("par") and "player" in e:
             bad.append(f"{task}: entry {e['name']}: par is the maintainers' plain design, never a player's entry")
         bad += player_problems(task, e, board_dir, root)
@@ -444,32 +495,69 @@ def problems(task, board_dir=None, root=None):
     return bad
 
 
-def task_memory(task, root=None):
-    """The task's memory timing (task.json `scoring.memory`), or None."""
+def task_scoring(task, root=None):
+    """The task's `scoring` (task.json), or {}."""
     path = os.path.join(root or SVGOLF, "tasks", task, "task.json")
     if not os.path.isfile(path):
-        return None
+        return {}
     with open(path) as fh:
-        return (json.load(fh).get("scoring") or {}).get("memory")
+        return json.load(fh).get("scoring") or {}
 
 
-def is_stale(entry, memory):
-    """Whether `entry` was checked under an earlier rule than the task's: under another memory timing than the task's
-    `memory` (the memory timed in picoseconds, decided 2026-11-30; an entry made before has none)."""
-    return memory is not None and (entry.get("score") or {}).get("memory") != memory
+def task_memory(task, root=None):
+    """The task's memory timing (task.json `scoring.memory`), or None."""
+    return task_scoring(task, root).get("memory")
+
+
+# why an entry was checked under an earlier rule than its task's (`stale_reason`): the short mark the site shows
+STALE_MARKS = {"memory": "checked under the earlier memory rule",
+               "composition": "checked under the earlier composition"}
+STALE_WORDS = {"memory": "checked under the earlier memory rule (the memory in cycles)",
+               "composition": "checked under the earlier composition (every module of a design synthesized in one "
+                              "Yosys run, so that a module's netlist depended on its neighbours)"}
+
+
+def stale_reason(entry, memory, version=None):
+    """Why `entry` was checked under an earlier rule than the task's, or None: "memory", under another memory timing
+    than the task's `memory` (the memory timed in picoseconds, decided 2026-11-30; an entry made before has none);
+    "composition", under another composed score's version than the task's `version` (task.json `scoring.version`;
+    composed_asap7_v3, 2026-12-02: every module in a Yosys of its own). Such an entry keeps its record until it is
+    checked again under the current rule; one whose declaration does not hold there keeps it, marked."""
+    sc = entry.get("score") or {}
+    if memory is not None and sc.get("memory") != memory:
+        return "memory"
+    if version is not None and sc.get("version") != version:
+        return "composition"
+    return None
+
+
+def unranked_count(entry):
+    """The measured number against the rule's bound of a not-ranked entry, in words ("41 against a bound of 2"), or
+    None (ranked, or marked without the numbers)."""
+    u = entry.get("unranked") or {}
+    return f"{u['count']:,} against a bound of {u['bound']:,}" if "count" in u else None
+
+
+def is_stale(entry, memory, version=None):
+    """Whether `entry` was checked under an earlier rule than the task's (`stale_reason`)."""
+    return stale_reason(entry, memory, version) is not None
 
 
 def stale(task, board_dir=None, root=None):
     """The entries of `task`'s board checked under an earlier rule, in words: they keep their record, the site marks
     them, and they are checked again when their files are re-declared."""
-    memory, out = task_memory(task, root), []
+    memory, version, out = task_memory(task, root), task_scoring(task, root).get("version"), []
     for e in load(task, board_dir)["entries"]:
-        if is_stale(e, memory):
+        if e.get("unranked"):
+            n = unranked_count(e)
+            out.append(f"{task}: entry {e['name']}: NOT RANKED{f' ({n})' if n else ''}: it fails {e['unranked']['rule']} "
+                       f"({e['unranked']['why']}); its record stays, marked")
+        why = stale_reason(e, memory, version)
+        if why:
             path = os.path.join(root or SVGOLF, e["declare"])
             again = os.path.isfile(path) and sha256_file(path) != e["declare_sha256"]
-            out.append(f"{task}: entry {e['name']}: checked under the earlier memory rule (the memory in cycles); its "
-                       "record stands until it is checked again" + ("; its declaration has been re-declared for the "
-                                                                   "current rule since" if again else ""))
+            out.append(f"{task}: entry {e['name']}: {STALE_WORDS[why]}; its record stands until it is checked again"
+                       + ("; its declaration has been re-declared for the current rule since" if again else ""))
     return out
 
 
@@ -491,6 +579,14 @@ def main(argv=None):
     v.add_argument("--task")
     s = sub.add_parser("show")
     s.add_argument("--task", required=True)
+    u = sub.add_parser("unrank", help="mark an entry not ranked: it fails a rule the check now enforces")
+    u.add_argument("--task", required=True)
+    u.add_argument("--name", required=True)
+    u.add_argument("--rule", required=True, help="the rule, in words")
+    u.add_argument("--why", required=True, help="what the entry does against it, the measured number included")
+    u.add_argument("--since", help="YYYY-MM-DD (default today, UTC)")
+    u.add_argument("--count", type=int, help="the measured number (with --bound)")
+    u.add_argument("--bound", type=int, help="the rule's bound for that number (with --count)")
     d = sub.add_parser("dates", help="date the entries that have no date from the git history")
     d.add_argument("--check", action="store_true", help="only report: an entry without a date, a date the history "
                    "contradicts")
@@ -511,6 +607,10 @@ def main(argv=None):
             save_dates(new)
             print(f"[ok] wrote {os.path.relpath(dates_path(), SVGOLF)}: "
                   f"{sum(len(v) for v in new.values())} entries")
+            return 0
+        if args.cmd == "unrank":
+            unrank(args.task, args.name, args.rule, args.why, args.since, count=args.count, bound=args.bound)
+            print(f"[ok] {args.task}: {args.name}: not ranked ({args.rule})")
             return 0
         if args.cmd == "add":
             with open(args.result) as fh:
@@ -541,7 +641,8 @@ def main(argv=None):
         board = load(args.task)
         par = par_entry(board)
         for e in ordered(board):
-            rel = f"  {score_value(e) / score_value(par):.3f} x par" if par else ""
+            rel = (f"  {score_value(e) / score_value(par):.3f} x par" if par else "") + (
+                f"  NOT RANKED ({unranked_count(e) or e['unranked']['why']})" if not is_ranked(e) else "")
             print(f"{e['name']:10s} {e['score']['area_um2'] / 1e6:8.4f} mm2  {e['score']['cycles']:>9d} cycles  "
                   f"{e['score']['period_ps']:5d} ps  {mm2ms(e):8.3f} mm2*ms{rel}{'  (par)' if e.get('par') else ''}"
                   + (f"  by {e['player']}" if "player" in e else ""))

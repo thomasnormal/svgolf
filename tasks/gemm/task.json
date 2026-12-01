@@ -158,6 +158,8 @@
     },
     "course": "asap7",
     "label": "composed",
+    "version": "composed_asap7_v3",
+    "_version_comment": "The composed score's version (score/hier.py VERSION; a test holds them equal). An entry made under another version keeps its record, marked as checked under an earlier composition, until it is checked again (leaderboard/exploreboard.py `stale_reason`). v3 (since 2026-12-02): every module synthesized in a Yosys of its own, its children as black boxes, its netlist checked equivalent to it before the ABC script.",
     "_comment": "The composed ASAP7 score (score/hier.py, cells only): area = sum over the distinct modules of instances x own cells, plus the SRAM catalogue blocks by table; the composed period = the slowest module's own register-to-register period at these parameters (each module alone, its child instances cut at their pins, a catalogue block's pins timed with its own clock-to-output and setup; the hierarchy rule makes that meaningful); the EFFECTIVE period P = the larger of the entry's declared period_ps and the composed period; cycles = the entry's declared steady-state cycles per job at the scored job (N = 4096, batch 4096) and P, a formula the simulations confirm at every simulated point, at drawn jobs and on the scored job itself (run twice with identity weights). Score = area x cycles x P, lower is better; shown as mm2*ms per job. No sky130 column: this task is scored on ASAP7.",
     "memory": {
       "tlat_ps": 40000,

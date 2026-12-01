@@ -6936,8 +6936,12 @@ def entry_standing(xt, e):
     pts = [entry_point(x) for x in xt.board["entries"]]
     me = next(p for p in pts if p["id"] == e["name"])
     par = next((p for p in pts if p["kind"] == "reference"), None)
-    st = standing.standing(me, [p for p in pts if p["kind"] == "record" and p["player"] is not None], par, pts)
-    st["position"] = standing.board_position(me, [p for p in pts if p["kind"] == "record"])
+    # an entry marked not ranked (exploreboard `unrank`) is in nobody's field and has no board position of its own
+    ranked = {x["name"] for x in xt.board["entries"] if lbx.is_ranked(x)}
+    field = [p for p in pts if p["kind"] == "record" and p["player"] is not None and p["id"] in ranked]
+    st = standing.standing(me, field, par, pts)
+    st["position"] = standing.board_position(me, [p for p in pts if p["kind"] == "record"
+                                                  and (p["id"] in ranked or p["id"] == me["id"])])
     return st, me, par, pts
 
 
@@ -7018,8 +7022,8 @@ def entry_dashboard_html(s, xt, e, st, par_e):
              + facts_group("Score", score_facts + entry_more_facts(sc, used)) + "</div>")
     field = st["field_players"] > 0
     n_p, n_r = st["field_players"], st["field_records"]
-    empty = (f'<p class="fine">No other player has an entry on {code(xt.name)} yet: the beats and matches lines come '
-             "with the first one.</p>" if not field else "")
+    empty = (f'<p class="fine">No other player has a ranked entry on {code(xt.name)} yet: the beats and matches lines '
+             "come with the first one.</p>" if not field else "")
     entries = xt.board["entries"]
     among = (f"“On this page” and “Pareto” compare with the {len(entries)} entries of the area-time plot (par and "
              f"{len(entries) - 1} other{'' if len(entries) == 2 else 's'}): not a ranking." if len(entries) > 1 else
@@ -7114,7 +7118,10 @@ def entry_charts_html(s, xt, e, st, me, par, pts):
     here, entries = s.here, {x["name"]: x for x in xt.board["entries"]}
     sid = e["name"]
     unit = ENTRY_UNIT
-    ranked = sorted((p for p in pts if p["kind"] == "record"), key=lambda p: (standing.score(p), p["id"]))
+    # the ranks and the neighbours are the RANKED entries' (an entry marked not ranked, exploreboard `unrank`, has none)
+    is_ranked = {x["name"]: lbx.is_ranked(x) for x in xt.board["entries"]}
+    ranked = sorted((p for p in pts if p["kind"] == "record" and is_ranked[p["id"]]),
+                    key=lambda p: (standing.score(p), p["id"]))
     ranks, prev, rank = {}, None, 0
     for k, p in enumerate(ranked, 1):
         if standing.score(p) != prev:
@@ -7132,7 +7139,8 @@ def entry_charts_html(s, xt, e, st, me, par, pts):
     shown.sort(key=lambda x: (standing.score(x), x["id"] != sid, x["id"]))
     rows = []
     for x in shown:
-        role = "par" if x["kind"] == "reference" else f"rank {ranks[x['id']]}"
+        role = ("par" if x["kind"] == "reference" else f"rank {ranks[x['id']]}" if x["id"] in ranks else
+                "not ranked")
         ent = entries[x["id"]]
         name = esc(ent["player"]) if "player" in ent else code(x["id"])
         title = f'<span class="board-title">{esc(ent["title"])}</span>'
@@ -7148,15 +7156,18 @@ def entry_charts_html(s, xt, e, st, me, par, pts):
         rows.append(page.Row([cell, esc(entry_mm2(x["area"])), esc(entry_ms(x["time"])),
                               esc(entry_mm2ms(standing.score(x))), vs], cls="is-subject" if x["id"] == sid else None))
     pos = st["position"]
+    n = lbx.unranked_count(e)
     where = ("<strong>par</strong>, the bar to beat: never ranked" if e.get("par") else
+             f"<strong>not ranked</strong>{f' ({esc(n)})' if n else ''}: it fails {esc(e['unranked']['rule'])}"
+             if not lbx.is_ranked(e) else
              f"layer {pos['layer']}, rank {pos['rank']} of {pos['of']} by score on the exploration board")
     others = [p for p in pts if p["id"] != sid and standing.dominates(p, me)]
     front = (page.link("#area-time", "on the front") if not others else
              f'dominated {page.link("#area-time", "on this page")} by '
              + and_list([link(o, code(o["id"])) for o in sorted(others, key=lambda o: o["id"])]))
     lead = (f'<p class="small">This entry, par and its neighbours by score on the exploration board of '
-            f"{code(xt.name)}: the entries just better and just worse. The last column is this entry's score against "
-            "each, as the cards' “vs par”.</p>")
+            f"{code(xt.name)}: the ranked entries just better and just worse. The last column is this entry's score "
+            "against each, as the cards' “vs par”.</p>")
     compare = page.card(page.dl([("board", where), ("Pareto", front)]) + lead + page.table(
         ["entry", "area (mm²)", "time per job (ms)", f"score ({unit})", "this entry vs it"], rows,
         numeric=(1, 2, 3, 4), stack=True, cls="compare"), tag="section", id_="compare",
@@ -7315,6 +7326,9 @@ def entry_page(site, xt, e):
     when = xt.entered.get(e["name"], "")[:10]
     if e.get("par"):
         status = page.badge("par, the plain design", "par")
+    elif not lbx.is_ranked(e):
+        n = lbx.unranked_count(e)
+        status = page.badge(explorepage.UNRANKED_MARK + (f": {n}" if n else ""), "draft")
     else:
         pos = st["position"]
         status = (page.badge("on the Pareto frontier", "frontier") if pos["layer"] == 1 else
@@ -7323,7 +7337,7 @@ def entry_page(site, xt, e):
              page.badge("ASAP7 · composed score", "plain")]
     stale = explorepage.stale(lbx, xt, e)                          # checked under an earlier rule: its record stands
     if stale:
-        chips.append(page.badge(explorepage.STALE_MARK, "draft"))
+        chips.append(page.badge(lbx.STALE_MARKS[stale], "draft"))
     # par's page says what par is, as a record page of par's design does (`record_page`'s lead)
     lead = (f"<p>The maintainers' plain design, {code(e['name'])}: par, the bar to beat. It is unproved like every "
             "entry, and it is not ranked among the entries ("
@@ -7356,8 +7370,12 @@ def entry_page(site, xt, e):
             ("assisted by", esc("; ".join(e.get("assisted_by") or [])) or '<span class="muted">none</span>'),
             ("entered", esc(xt.entered.get(e["name"], "")) or '<span class="muted">not dated</span>'),
             ("note", esc(e.get("note") or "") or '<span class="muted">none</span>'),
-            *([("checked", "under the earlier memory rule (the memory in cycles); its record stands until the entry "
-                "is checked again under the memory timed in picoseconds")] if stale else []),
+            *([("ranked", f"no: it fails {esc(e['unranked']['rule'])} ({esc(e['unranked']['why'])}"
+                          + (f"; {esc(lbx.unranked_count(e))}" if lbx.unranked_count(e) else "")
+                          + f", since {esc(e['unranked']['since'])}); its record stands, listed and marked, until the "
+                          "entry is made again")] if not lbx.is_ranked(e) else []),
+            *([("checked", esc(lbx.STALE_WORDS[stale].replace("checked ", "", 1)) + "; its record stands until "
+                "the entry is checked again under the current rule")] if stale else []),
             ("scoring point", esc(point_text(s.t.point))),
             ("downloads", " ".join(page.link(rel_link(here, base + ext), code(e["name"] + ext))
                                    for ext in (".sv", ".json")))]

@@ -305,6 +305,14 @@ class Files(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_the_tasks_composed_version_is_the_scores(self):
+        """task.json `scoring.version` is score/hier.py's VERSION: the board marks an entry made under another as
+        checked under an earlier composition (leaderboard/exploreboard.py `stale_reason`)."""
+        with open(os.path.join(TASK_DIR, "task.json")) as fh:
+            version = json.load(fh)["scoring"]["version"]
+        with open(os.path.join(SVGOLF, "score", "hier.py")) as fh:
+            self.assertIn(f'VERSION = "{version}"', fh.read())
+
     def test_the_sram_models_are_the_catalogues(self):
         self.assertEqual(read("tasks/gemm/env/sram_asap7.sv"), explore.sram_models("sim"))
         table = explore.sram_table()

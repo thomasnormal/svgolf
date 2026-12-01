@@ -741,10 +741,19 @@ python3.12 leaderboard/exploreboard.py dates --check  # every entry has the date
 
 `add` takes only a clean exploration run with a composed score, of exactly these files. An entry holds the files'
 hashes, the composed columns (area, the effective period it was made with, the composed period, the declared one if
-any, cycles; README.md, "Exploration tasks"), the memory's timing it ran under (`memory`) and where it was
+any, cycles; README.md, "Exploration tasks"), the memory's timing it ran under (`memory`), the ABC script it was
+mapped with when it declares one (`abc_script` and its sha256; none: the pinned script), the summary of the check
+that every module's netlist is equivalent to the module before the script (`checked.equivalence`) and where it was
 simulated. Its cycles are the count measured by running the scored job (`cycles_measured`, equal to the declared
 formula there); `add` and `verify` refuse an entry without it, and `verify` reports an entry checked under another
-memory than the task's `scoring.memory` (the memory timed in picoseconds since 2026-11-30) as one to check again. It says `proved: false`, and the site shows it apart from every
+memory than the task's `scoring.memory` (the memory timed in picoseconds since 2026-11-30), or under another composed
+score's version than the task's `scoring.version` (`composed_asap7_v3` since 2026-12-02), as one to check again: its
+record stands, and the site marks it. An entry whose design fails a rule its record was made before, and that the
+check now enforces, is NOT RANKED (2026-12-01; the first such rule: the memory buffers nothing): `exploreboard.py
+unrank --task T --name N --rule ... --why ... [--count C --bound B]` marks it; it stays listed with its record, after
+every ranked entry, never the best, out of the other entries' field, its row and page marked with the reason and the
+measured number against the rule's bound; par is never marked (it is made again instead), and an entry added again
+from a clean run is ranked again. It says `proved: false`, and the site shows it apart from every
 proved record. A player's entry (2026-11-26) names its `player` and what helped (`assisted_by`, as a record does),
 and keeps the records' rules: a note of at most 300 characters and a writeup,
 `leaderboard/explore/writeups/<task>/<name>.html`, of a record's writeup's form, which the site shows on the entry's
