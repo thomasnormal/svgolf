@@ -150,7 +150,8 @@ holds valid and its payload until then. Every output is a register.
 - On-chip memory as flip-flops or as blocks of the open ASAP7 SRAM catalogue
   ([`score/sram_asap7.json`](../../score/sram_asap7.json): 36 blocks, 256 to 1024 words, 16 to 80 bits),
   instantiated by name with the ports `clk, ADDRESS, wd, banksel, read, write, dataout`. A block has one port and
-  a one-cycle read; it must not be read and written in the same cycle. Its table area is counted.
+  a one-cycle read; it must not be read and written in the same cycle. Its table area is counted, and its own
+  clock-to-output and setup times count in the period ([Scoring](#scoring)): a read takes time inside its cycle.
 - Run-time `/ % **` are banned, as in every task. Weights in a transformed basis, a reduced activation range and
   rounded block sums are not the task: the sums are exact.
 - The design text must be legal at every `LGE` from 2 to 7 and every `LAT` from 1 to 1024: the check runs it at
@@ -364,10 +365,12 @@ $T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, on the ASAP7 cell
 - **area**: every distinct module is synthesized once by the pinned passes, hierarchy kept; the area is the sum of
   instances times each module's own cells, plus the catalogue blocks at their table areas.
 - **period** $P$, the **effective period**: the **composed period**, the longest of the modules' own
-  register-to-register periods at the scored parameters (each module alone, its child instances cut at their pins),
-  or the declaration's `period_ps` when that is longer: a design may run its clock slower than its critical path,
-  never faster. $P$ is the period everywhere: the memory's timing in cycles follows from it (`LAT` too), the cycle
-  formula is evaluated at it, and the score multiplies by it. The record keeps the $P$ it was made with.
+  register-to-register periods at the scored parameters (each module alone, its child instances cut at their pins; a
+  catalogue block's dataout starts at the block's clock-to-output and its inputs end with their setups, from the
+  catalogue's own timing files, decided 2026-11-30), or the declaration's `period_ps` when that is longer: a design
+  may run its clock slower than its critical path, never faster. $P$ is the period everywhere: the memory's timing
+  in cycles follows from it (`LAT` too), the cycle formula is evaluated at it, and the score multiplies by it. The
+  record keeps the $P$ it was made with.
 - **cycles**: the declared formula at the scored job and $P$, which the check confirms by running that job with the
   memory at $P$.
 
@@ -387,10 +390,10 @@ No combinational path then crosses a module boundary inside logic.
 
 What the composed score leaves out: wires, the clock tree, the delay of nets that fan out across module
 boundaries (their buffers are counted as area), the clock-to-output time of a register whose path continues in
-another module (a module's inputs are timed from 0), and a catalogue block's own clock-to-output and setup times.
-The memory's beat is as wide as the activation and result beats (`16*E` bits), so a design cannot widen its port
-to read faster than a beat per cycle; and the memory has one channel. A placed-and-routed score of hardened blocks
-is the next stage.
+another module (a module's inputs are timed from 0; a catalogue block's dataout is the exception). The memory's
+beat is as wide as the activation and result beats (`16*E` bits), so a design cannot widen its port to read faster
+than a beat per cycle; and the memory has one channel. A placed-and-routed score of hardened blocks is the next
+stage.
 
 A module's netlist is not yet a function of its own text alone. The pinned passes synthesize all of a design's
 modules in one run, and the order in which that run creates and names logic reaches the gate mapper, so the same

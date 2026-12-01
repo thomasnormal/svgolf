@@ -12,8 +12,14 @@ flattened by the pinned WebAssembly Yosys (4 GiB). This file measures every DIST
             is sum(instances x own area) over the modules, plus sum(instances x table area) over the catalogue
             blocks.
   period    max over the modules of each module's own register-to-register period at the scored parameters (the view's
-            period of the cut module: paths from its inputs and registers to its registers and outputs). `--flat`
-            (a tool, not part of the score) gives the period of a WHOLE design flattened at a small point, to compare.
+            period of the cut module: paths from its inputs and registers to its registers and outputs): the COMPOSED
+            period. A catalogue block's pins are timed with the block's own times (decided 2026-11-30;
+            score/sram_asap7.json `timing_sets`, from the pinned Liberty files): a net that carries a block's dataout
+            (in the block's module, through outputs that pass it on, into the inputs of the modules that read it)
+            starts at the block's clock-to-dataout at the net's load in that module, and a block's input ends with its
+            setup. An exploration task scores the effective period, this one or a longer declared one (check.py,
+            decided 2026-11-30). `--flat` (a tool, not part of the score) gives the period of a WHOLE design flattened
+            at a small point, to compare.
   rule      the composition is meaningful because of the HIERARCHY RULE, checked here on the netlist: in every
             module below the top each output is a register output, a child's output, or a module input passed
             through, and each input of a child instance is driven by a register, a child output, a module input or a
@@ -21,9 +27,9 @@ flattened by the pinned WebAssembly Yosys (4 GiB). This file measures every DIST
             inside logic.
 
 What the composed score leaves out, by construction: wires, the clock tree, the delay of nets that fan out across module
-boundaries (their buffers are counted as area in the module that drives them), and a catalogue block's own
-clock-to-output and setup times (a block's port is timed as a module boundary). It is labelled `composed`, never ranked
-against a flat score.
+boundaries (their buffers are counted as area in the module that drives them; a block's dataout is read at its load
+in each module separately), and the clock-to-output time of a register whose path continues in another module. It is
+labelled `composed`, never ranked against a flat score.
 
     python3.12 score/hier.py DESIGN.sv --top gemm --param LGE=7 --param LAT=32 [--json OUT] [--work DIR]
     python3.12 score/hier.py DESIGN.sv --top gemm --param LGE=2 --param LAT=3 --flat     # the flat check-point run
@@ -32,6 +38,7 @@ against a flat score.
 Exit status 0 weighed (and the rule holds), 1 refused (the rule, an illegal netlist, a failed synthesis), 2 usage.
 """
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -48,7 +55,7 @@ if HERE not in sys.path:
 import ppa  # noqa: E402
 import score  # noqa: E402
 
-VERSION = "composed_asap7_v1"
+VERSION = "composed_asap7_v2"          # v2 (2026-11-30): a catalogue block's pins are timed with its own times
 CANON_HIER = os.path.join(HERE, "canon_hier.ys")
 SEQ_HIER = os.path.join(HERE, "svgolf_seq_hier.ys")
 SRAM_TABLE = os.path.join(HERE, "sram_asap7.json")
@@ -388,26 +395,205 @@ def cut_text(mod, mods, table, clocks):
             + "\n".join(g.strip("\n") for g in mod.gate_text) + "\n" + "\n".join(assigns) + "\nendmodule\n")
 
 
+# ------------------------------------------------------------------------------- the catalogue blocks' own timing
+def _view_table(t, transpose=False):
+    """A table of sram_asap7.json `timing_sets` as the view's Table (index_1 the clock's transition in ns; index_2 the
+    load in pF, or the constrained input's transition when `transpose` turns a setup table round)."""
+    tb = object.__new__(ppa.Table)
+    tb.i1 = [float(x) for x in t["index_1"].split(",")]
+    tb.i2 = [float(x) for x in t["index_2"].split(",")]
+    tb.v = [[float(x) for x in row.split(",")] for row in t["values"]]
+    if transpose:
+        tb.i1, tb.i2 = tb.i2, tb.i1
+        tb.v = [list(col) for col in zip(*tb.v)]
+    return tb
+
+
+class BlockTiming:
+    """One catalogue block's timing: the clock-to-dataout tables and its inputs' setup tables (score/sram_asap7.json,
+    read from the pinned Liberty files by score/sram_asap7_timing.py)."""
+
+    def __init__(self, name, tm):
+        self.name = name
+        cq = tm["clk_to_dataout"]
+        if cq["cell_rise"]["variables"] != ["input_net_transition", "total_output_net_capacitance"]:
+            raise HierError(f"sram_asap7.json: {name}: the clock-to-dataout tables are not over (clock transition, load)")
+        self.cq = {k: _view_table(cq[k]) for k in ("cell_rise", "cell_fall", "rise_transition", "fall_transition")}
+        self.setup = {}
+        for pin, tabs in tm["setup"].items():
+            for k, t in tabs.items():
+                if t["variables"] != ["constrained_pin_transition", "related_pin_transition"]:
+                    raise HierError(f"sram_asap7.json: {name} {pin} {k}: not over (the input's, the clock's transition)")
+                self.setup.setdefault(pin, {})[k] = _view_table(t, transpose=True)
+
+    def start(self, design, net, slew, po, audit):
+        """{edge: (arrival, transition)} of a dataout net at its load in `design`, the clock edge at 0."""
+        where = ("block dataout", net, self.name)
+        return {e: (ppa._read(self.cq["cell_" + w], slew, design.load_edge_pf(net, po, e), audit, where),
+                    ppa._read(self.cq[w + "_transition"], slew, design.load_edge_pf(net, po, e), audit, where))
+                for e, w in (("r", "rise"), ("f", "fall"))}
+
+    def setup_fn(self, pin, slew, audit, net):
+        """setup(edge, transition) of input `pin` driven by `net`, in ns (0 for an edge the file states no constraint
+        for). A transition past the table is the driving net's, as at a flop's D (the view's repair buffers it)."""
+        tabs = self.setup.get(pin, {})
+
+        def setup(e, tr):
+            t = tabs.get("rise_constraint" if e == "r" else "fall_constraint")
+            return 0.0 if t is None else ppa._read(t, slew, tr, audit, ("D", net, f"{self.name} {pin}"))
+        return setup
+
+
+def block_timings(full):
+    """{block name: BlockTiming} of the catalogue table `full` (sram_asap7.json as read): every block must have one."""
+    sets = full.get("timing_sets") or {}
+    missing = [b["name"] for b in full["blocks"] if b.get("timing") not in sets]
+    if missing:
+        raise HierError(f"sram_asap7.json: no timing for {missing[0]} (and {len(missing) - 1} more)")
+    return {b["name"]: BlockTiming(b["name"], sets[b["timing"]]) for b in full["blocks"]}
+
+
+def block_reads(mods, table, order):
+    """Where a catalogue block's dataout arrives: ({(module, input bit): block}, {(module, output bit): block}), the
+    nets that carry a block's dataout through pass-through outputs into a parent and into the inputs of the modules
+    that read them, to a fixed point."""
+    late_in, late_out = {}, {}
+
+    def bits(name, port):
+        return ppa._bits(port, mods[name].widths)
+
+    def carried(name):
+        mod, out = mods[name], {}
+        for n, d, _ in mod.ports:
+            if d == "input":
+                for b in bits(name, n):
+                    if (name, b) in late_in:
+                        out[mod.resolve(b)] = late_in[(name, b)]
+        for kind, _, pins in mod.children:
+            if kind in table:
+                for b in pins.get("dataout", []):
+                    out[mod.resolve(b)] = kind
+                continue
+            ports = {x for x, _, _ in mods[kind].ports}
+            for p, bs in pins.items():
+                cb = bits(kind, p) if p in ports else []
+                for i, b in enumerate(bs):
+                    if i < len(cb) and (kind, cb[i]) in late_out:
+                        out[mod.resolve(b)] = late_out[(kind, cb[i])]
+        return out
+
+    for _ in range(len(order) + 1):
+        before = (len(late_in), len(late_out))
+        for name in order:                               # children first: what each module passes out
+            mod, c = mods[name], carried(name)
+            for n, d, _ in mod.ports:
+                if d == "output":
+                    for b in bits(name, n):
+                        if mod.resolve(b) in c:
+                            late_out[(name, b)] = c[mod.resolve(b)]
+        for name in reversed(order):                     # parents first: what each child receives
+            mod, c = mods[name], carried(name)
+            for kind, _, pins in mod.children:
+                if kind in table:
+                    continue
+                dirs = pin_dirs(mods, table, kind)
+                for p, bs in pins.items():
+                    if dirs.get(p) != "input":
+                        continue
+                    cb = bits(kind, p)
+                    for i, b in enumerate(bs):
+                        if i < len(cb) and mod.resolve(b) in c:
+                            late_in[(kind, cb[i])] = c[mod.resolve(b)]
+        if (len(late_in), len(late_out)) == before:
+            break
+    return late_in, late_out
+
+
+def cut_block_pins(mod, name, mods, table, clocks, late_in, late_out):
+    """The cut module's ports that a catalogue block times (cut_text's names): ({input port: block}, {output port:
+    (block, its input pin)})."""
+    starts, ends, k = {}, {}, 0
+    for n, d, _ in mod.ports:
+        if d == "input":
+            for b in ppa._bits(n, mod.widths):
+                if (name, b) in late_in:
+                    starts[b] = late_in[(name, b)]
+    for kind, inst, pins in mod.children:
+        dirs = pin_dirs(mods, table, kind)
+        cks = {"clk"} if kind in table else clocks[kind]
+        ports = None if kind in table else {x for x, _, _ in mods[kind].ports}
+        for p, bits in sorted(pins.items()):
+            if p in cks or p not in dirs:
+                continue
+            cb = None if kind in table or p not in ports else ppa._bits(p, mods[kind].widths)
+            for i, b in enumerate(bits):
+                if b in ("0", "1", ppa.XBIT):
+                    continue
+                port = f"hcut{k}"
+                k += 1
+                if dirs[p] == "output":
+                    if kind in table:
+                        starts[port] = kind
+                    elif cb and i < len(cb) and (kind, cb[i]) in late_out:
+                        starts[port] = late_out[(kind, cb[i])]
+                elif kind in table:
+                    ends[port] = (kind, p)
+    return starts, ends
+
+
+@contextlib.contextmanager
+def timed_blocks(starts, ends, timings):
+    """Within the block, the view's STA (ppa.Design.sta) starts every cut input in `starts` at its block's
+    clock-to-dataout (at the net's load in the module, the clock's transition the view's) and ends every cut output in
+    `ends` with the block input's setup. Nothing else of the view changes."""
+    if not starts and not ends:
+        yield
+        return
+    orig = ppa.Design.sta
+
+    def sta(self, pi_slew_ns, po_load_pf, st=None, en=(), drive=None, audit=None):
+        st = dict(st or {})
+        for n in self.nl.pi:
+            if n in starts:
+                st[n] = timings[starts[n]].start(self, n, pi_slew_ns, po_load_pf, audit)
+        en = list(en)
+        for port, bit, net in self.nl.po:
+            hit = ends.get(self.nl.port_bit(port, bit)) or ends.get(port)
+            if hit:
+                r = self.nl.resolve(net)
+                en.append((r, timings[hit[0]].setup_fn(hit[1], pi_slew_ns, audit, r)))
+        return orig(self, pi_slew_ns, po_load_pf, st, en, drive, audit)
+    ppa.Design.sta = sta
+    try:
+        yield
+    finally:
+        ppa.Design.sta = orig
+
+
 # ---------------------------------------------------------------------------------------------------- weighing
 def open_asap7():
     pins = ppa.Pins(ppa.pdk_paths(PDK)[0])
     return ppa.Liberty(ppa.find_liberty(None, pins), pins), pins
 
 
-def weigh_module(mod, mods, table, clocks, lib, pins):
+def weigh_module(mod, mods, table, clocks, lib, pins, blocks=None):
     """The own cells of one module on the ASAP7 view: area (1e-5 um^2), period (ps), cells, flops. A module without
-    a cell of its own (wiring only) weighs nothing unless its nets need buffers."""
+    a cell of its own (wiring only) weighs nothing unless its nets need buffers. `blocks`: (starts, ends, timings) of
+    the catalogue blocks' pins in this module (cut_block_pins, block_timings), timed with the blocks' own times."""
     text = cut_text(mod, mods, table, clocks)
     if not mod.gates:
         return {"area_e5um2": 0, "period_ps": 0, "cells": 0, "flops": 0, "gates": 0, "wiring_only": True}
+    starts, ends, timings = blocks or ({}, {}, {})
     try:
-        a = ppa.analyze(text, lib, pins)
+        with timed_blocks(starts, ends, timings):
+            a = ppa.analyze(text, lib, pins)
     except ppa.IllegalNetlist as e:
         raise HierError(f"module {show(mod.name)}: {' '.join(str(e).split())}")
     except ppa.PpaError as e:
         raise HierError(f"module {show(mod.name)}: the ASAP7 view cannot weigh it: {' '.join(str(e).split())}")
     return {"area_e5um2": a.area_e4, "period_ps": round(a.t_ns * 1000), "cells": a.cells, "flops": a.flops or 0,
-            "gates": a.scored_gates, "critical": {"output": a.crit_output, "cells": a.crit_cells}}
+            "gates": a.scored_gates, "critical": {"output": a.crit_output, "cells": a.crit_cells},
+            "block_pins": {"starts": len(starts), "ends": len(ends)}}
 
 
 def area_e5(text):
@@ -416,11 +602,13 @@ def area_e5(text):
 
 def compose(netlist_text, top, lib=None, pins=None, check_rule=True, progress=None):
     """The composed columns of a hierarchical netlist: per module and in total. Raises RuleError / HierError."""
-    table, _ = sram_table()
+    table, full = sram_table()
+    timings = block_timings(full)
     mods = read_netlist(netlist_text)
     if top not in mods:
         raise HierError(f"netlist: no module `{top}`")
     clocks = clock_ports(mods, table)
+    late_in, late_out = block_reads(mods, table, topo_order(mods, table))
     if check_rule:
         bad = rule_findings(mods, table, top, clocks)
         if bad:
@@ -433,7 +621,8 @@ def compose(netlist_text, top, lib=None, pins=None, check_rule=True, progress=No
         if not counts[name]:
             continue
         t0 = time.time()
-        w = weigh_module(mods[name], mods, table, clocks, lib, pins)
+        pins_timed = (*cut_block_pins(mods[name], name, mods, table, clocks, late_in, late_out), timings)
+        w = weigh_module(mods[name], mods, table, clocks, lib, pins, pins_timed)
         if progress:
             progress(f"hier: {show(name)}: {w['cells']} cells, {w['period_ps']} ps [{time.time() - t0:.1f} s]")
         rows.append({"module": show(name), "name": name, "instances": counts[name], **w})
@@ -459,13 +648,15 @@ def compose(netlist_text, top, lib=None, pins=None, check_rule=True, progress=No
 
 def flat_period(netlist_text, top, lib=None, pins=None):
     """The period of a FLAT netlist (the whole design at a small point), catalogue blocks cut at their pins."""
-    table, _ = sram_table()
+    table, full = sram_table()
     mods = read_netlist(netlist_text)
     if list(mods) != [top]:
         raise HierError(f"netlist: expected the one flat module `{top}`, found {sorted(mods)}")
     if lib is None:
         lib, pins = open_asap7()
-    w = weigh_module(mods[top], mods, table, clock_ports(mods, table), lib, pins)
+    clocks = clock_ports(mods, table)
+    blocks = (*cut_block_pins(mods[top], top, mods, table, clocks, {}, {}), block_timings(full))
+    w = weigh_module(mods[top], mods, table, clocks, lib, pins, blocks)
     return {"period_ps": w["period_ps"], "cells": w["cells"], "flops": w["flops"], "critical": w.get("critical")}
 
 

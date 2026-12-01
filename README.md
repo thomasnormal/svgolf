@@ -2940,8 +2940,9 @@ is checked on the netlist: below the top, every module output is a register outp
 input, and every child input is driven by a register, a child output, a module input or a constant (a catalogue
 block's inputs are exempt). The composed score leaves out wires, the clock tree, the delay of nets that fan out
 across module boundaries (a module without cells of its own weighs nothing), the clock-to-output time of a register
-whose path continues in another module, and a catalogue block's own clock-to-output and setup times. It is labelled `composed` everywhere and is never compared with a flat or routed
-score.
+whose path continues in another module. A catalogue block's pins are timed with the block's own clock-to-output and
+setup times (decided 2026-11-30; score/sram_asap7.json carries them from the pinned Liberty files). It is labelled
+`composed` everywhere and is never compared with a flat or routed score.
 
 **The exploration board** is `leaderboard/explore/<task>.json` ([leaderboard/exploreboard.py](leaderboard/exploreboard.py):
 `add` a clean run's result, `verify`, `show`). It is not a leaderboard: its entries are unproved, ordered by composed
