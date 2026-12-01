@@ -28,13 +28,19 @@ critical path and is the useful change here; the declaration correction makes
 the actual post-synthesis schedule explicit rather than claiming the optimistic
 formula.</p>
 
-<p>For completeness, the measured sequence was: frozen fip_row_off17_csa3 at
-3,179,966.19066 um2 / 4,573,825 cycles / 1,664 ps / 24.20222914636;
-FIFO4-high at 3,163,358.94372 um2 / 4,735,105 cycles / 1,664 ps /
-24.92478435400 (lost to queue backpressure); FIFO8-high at
-3,169,083.75156 um2 / 4,589,697 cycles / 1,664 ps / 24.20310328764;
-and FIFO8-high plus 44-bit writeback at 3,168,641.10276 um2 / 4,589,697
-cycles / 1,652 ps / 24.02520543476. The corrected declaration is the
+<p>For completeness, the measured sequence was:</p>
+
+<table>
+<thead><tr><th>step</th><th class="num">area, µm²</th><th class="num">cycles</th><th class="num">period, ps</th><th class="num">score, mm²·ms</th><th>note</th></tr></thead>
+<tbody>
+<tr><td>frozen fip_row_off17_csa3</td><td class="num">3,179,966.19066</td><td class="num">4,573,825</td><td class="num">1,664</td><td class="num">24.20222914636</td><td></td></tr>
+<tr><td>FIFO4-high</td><td class="num">3,163,358.94372</td><td class="num">4,735,105</td><td class="num">1,664</td><td class="num">24.92478435400</td><td>lost to queue backpressure</td></tr>
+<tr><td>FIFO8-high</td><td class="num">3,169,083.75156</td><td class="num">4,589,697</td><td class="num">1,664</td><td class="num">24.20310328764</td><td></td></tr>
+<tr><td>FIFO8-high plus 44-bit writeback</td><td class="num">3,168,641.10276</td><td class="num">4,589,697</td><td class="num">1,652</td><td class="num">24.02520543476</td><td></td></tr>
+</tbody>
+</table>
+
+<p>The corrected declaration is the
 measured scored schedule, not an unmeasured claim.</p>
 
 <p>The local published par score is 40.34397289739361 mm2*ms, so the candidate
