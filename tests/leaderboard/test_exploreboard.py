@@ -66,6 +66,17 @@ class Board(unittest.TestCase):
         self.assertEqual(e["checked"]["netlist_points"], [{"LGE": 2, "LAT": 3}])
         self.assertEqual(xb.score_value(e), 400000050000 * 4600000 * 2100)
         self.assertAlmostEqual(xb.mm2ms(e), 4.0000005 * 4600000 * 2100e-9, places=6)
+        self.assertNotIn("modules", e["checked"])
+
+    def test_an_entry_keeps_the_hierarchy_columns_of_each_module(self):
+        """2026-12-01 (the entry page's Schematics tab, its Cells table): the check's per-module rows, the keys of
+        MODULE_KEYS (the critical path and the gate count stay out)."""
+        row = {"module": "gemm_rowf", "name": "gemm_rowf$1", "instances": 128, "cells": 900, "flops": 99,
+               "area_e5um2": 12444000, "period_ps": 1617, "gates": 1, "critical": {"output": "q", "cells": 9}}
+        self.result["stages"]["hier"]["modules"] = [row]
+        e = self.entry()
+        self.assertEqual(e["checked"]["modules"], [{"module": "gemm_rowf", "instances": 128, "cells": 900,
+                                                    "flops": 99, "area_e5um2": 12444000, "period_ps": 1617}])
 
     def test_what_add_refuses(self):
         def bad(change):

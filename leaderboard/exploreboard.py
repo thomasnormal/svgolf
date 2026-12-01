@@ -54,6 +54,9 @@ SCORE_KEYS = ("label", "version", "area_um2", "area_e5um2", "period_ps", "cycles
               "params", "job",
               "module_period_ps", "slowest_module", "flat_period_ps", "flat_period_at", "sram_area_um2", "sram_bits",
               "flops", "cells")
+# a module's row of the check's hierarchy columns that an entry keeps (2026-12-01; site/build.py `entry_page`, the
+# Schematics tab's Cells table): its name, instances, own cells and flip-flops, own area (1e-5 µm²) and own period
+MODULE_KEYS = ("module", "instances", "cells", "flops", "area_e5um2", "period_ps")
 
 
 class BoardError(Exception):
@@ -254,7 +257,8 @@ def entry_from_result(task, name, sv, declare, result, title, note, par=False, r
                       assisted_by=()):
     """The board entry of a clean exploration run `result` (check.py's JSON) on the files `sv` and `declare`
     (paths relative to the svGolf root `root`); with `player`, a player's entry, which also names `assisted_by`.
-    Raises BoardError when the run is not one."""
+    The entry keeps the check's facts under `checked`, the hierarchy columns of each module among them (`modules`,
+    MODULE_KEYS, since 2026-12-01). Raises BoardError when the run is not one."""
     root = root or SVGOLF
     if player is None and assisted_by:
         raise BoardError("`assisted_by` belongs to a player's entry: name the player")
@@ -277,6 +281,7 @@ def entry_from_result(task, name, sv, declare, result, title, note, par=False, r
     if sc.get("cycles_measured") != sc.get("cycles"):
         raise BoardError("the result's cycles are not a measured count of the scored job (a run of an older check)")
     who = {} if player is None else {"player": player, "assisted_by": list(assisted_by)}
+    hier = st.get("hier") or {}
     return {
         **who,
         "name": name, "title": title, "note": note, "par": bool(par), "proved": False,
@@ -290,7 +295,10 @@ def entry_from_result(task, name, sv, declare, result, title, note, par=False, r
                     "flow": {k: (st.get("hier") or {}).get("flow", {}).get(k)
                              for k in ("yosys_version", "rating_build", "canon_script_sha256", "script_sha256")},
                     "hier_script_sha256": (st.get("hier") or {}).get("hier_script_sha256"),
-                    "ppa_version": (st.get("hier") or {}).get("ppa_version")},
+                    "ppa_version": (st.get("hier") or {}).get("ppa_version"),
+                    # the hierarchy columns per module (score/hier.py `modules`: the entry page's Cells table)
+                    **({"modules": [{k: m[k] for k in MODULE_KEYS if k in m} for m in hier["modules"]]}
+                       if hier.get("modules") else {})},
     }
 
 

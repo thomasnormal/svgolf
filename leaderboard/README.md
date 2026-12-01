@@ -746,7 +746,9 @@ cycles are the count measured by running the scored job (`cycles_measured`, equa
 proved record. A player's entry (2026-11-26) names its `player` and what helped (`assisted_by`, as a record does),
 and keeps the records' rules: a note of at most 300 characters and a writeup,
 `leaderboard/explore/writeups/<task>/<name>.html`, of a record's writeup's form, which the site shows on the entry's
-own page. Its files sit in the task's `reference/` beside the maintainers' entries, marked `player` in `task.json`,
+own page (every entry has one, drawn as a record's page). Since 2026-12-01 `add` also keeps the check's hierarchy
+columns of each module (`checked.modules`: module, instances, own cells and flip-flops, own area, own period), the
+entry page's per-module table. Its files sit in the task's `reference/` beside the maintainers' entries, marked `player` in `task.json`,
 as submitted (the generators leave them alone). Tests: `tests/leaderboard/test_exploreboard.py`.
 
 When each entry entered its board (2026-11-30; the site's Score card on the task's page plots the entries by it) is
