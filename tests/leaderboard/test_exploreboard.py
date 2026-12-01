@@ -297,6 +297,44 @@ class Repository(unittest.TestCase):
                         self.assertTrue(os.path.isfile(xb.writeup_path(t, e["name"])))
 
 
+    def test_a_shallow_copy_boundary_commit_does_not_date_an_entry(self):
+        """In a shallow copy git shows the boundary commit as adding the whole board file. `first_added` must not
+        read an entry's date from it: with the history cut after the commit that added the entry there is no date
+        (None), also when the boundary commit is the one that added it, and with that commit inside the copy the
+        date is that commit's."""
+        import subprocess
+        work = tempfile.mkdtemp(prefix="svgolf-xb-shallow-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src, env = os.path.join(work, "src"), dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+
+        def git(cwd, *args, date=None):
+            e = dict(env, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+                     GIT_COMMITTER_EMAIL="t@example.invalid")
+            if date:
+                e.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+            subprocess.run(["git", "-C", cwd, *args], check=True, capture_output=True, env=e)
+
+        os.makedirs(os.path.join(src, "boards"))
+        git(src, "init", "-q")
+        board = os.path.join("boards", "t.json")
+        steps = [('{"entries": []}', "2026-01-01T00:00:00Z"),
+                 ('{"entries": [], "note": 1}', "2026-01-02T00:00:00Z"),
+                 ('{"entries": [{"name": "a"}], "note": 1}', "2026-01-03T00:00:00Z"),
+                 ('{"entries": [{"name": "a"}], "note": 2}', "2026-01-04T00:00:00Z")]
+        for text, date in steps:
+            with open(os.path.join(src, board), "w", encoding="utf-8") as f:
+                f.write(text)
+            git(src, "add", board)
+            git(src, "commit", "-q", "-m", "step", date=date)
+        full = xb.first_added("t", "a", board_dir=os.path.join(src, "boards"), root=src)
+        self.assertEqual(full, "2026-01-03T00:00:00Z")
+        for depth, want in ((1, None), (2, None), (3, "2026-01-03T00:00:00Z")):
+            dst = os.path.join(work, f"d{depth}")
+            subprocess.run(["git", "clone", "-q", "--depth", str(depth), "file://" + src, dst], check=True,
+                           capture_output=True, env=env)
+            got = xb.first_added("t", "a", board_dir=os.path.join(dst, "boards"), root=dst)
+            self.assertEqual(got, want, f"a copy of depth {depth}")
+
     def test_the_entry_dates_match_the_git_history(self):
         """leaderboard/explore/entered.json against the repository's history (`exploreboard.py dates --check`): a date
         read from the history is the commit date of the commit that first added the entry to its board file; a date

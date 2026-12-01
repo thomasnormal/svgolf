@@ -125,15 +125,29 @@ def utc_now():
 def first_added(task, name, board_dir=None, root=None):
     """The commit date (UTC) of the oldest commit whose diff adds or removes `"name": "<name>"` in `task`'s board
     file, from the git history of the repository the file is in; None without such a commit (no history, or a
-    shallow copy without it)."""
+    shallow copy without it). A shallow copy's boundary commits are not counted: git shows such a commit as adding
+    every line of the file, whatever the commits cut away before it did."""
     root = root or SVGOLF
     path = os.path.relpath(board_path(task, board_dir), root)
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
     try:
-        out = subprocess.run(["git", "-C", root, "log", "--format=%ct", f'-S"name": "{name}"', "--", path],
-                             capture_output=True, text=True, timeout=120, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+        out = subprocess.run(["git", "-C", root, "log", "--format=%ct %H", f'-S"name": "{name}"', "--", path],
+                             capture_output=True, text=True, timeout=120, env=env)
+        cut = subprocess.run(["git", "-C", root, "rev-parse", "--git-path", "shallow"],
+                             capture_output=True, text=True, timeout=30, env=env)
     except (OSError, subprocess.SubprocessError):
         return None
-    stamps = out.stdout.split() if out.returncode == 0 else []
+    boundary = set()
+    if cut.returncode == 0 and cut.stdout.strip():
+        shallow = cut.stdout.strip()
+        shallow = shallow if os.path.isabs(shallow) else os.path.join(root, shallow)
+        try:
+            with open(shallow, encoding="utf-8") as f:
+                boundary = set(f.read().split())
+        except OSError:
+            pass
+    rows = [line.split() for line in out.stdout.splitlines()] if out.returncode == 0 else []
+    stamps = [r[0] for r in rows if len(r) == 2 and r[1] not in boundary]
     if not stamps:
         return None
     when = datetime.datetime.fromtimestamp(int(stamps[-1]), tz=datetime.timezone.utc)
