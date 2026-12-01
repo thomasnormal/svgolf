@@ -1867,23 +1867,22 @@ def lifted_sentence(lifted, unproved=False):
 #   fourstate      no x or z value can arise, at the check points Yosys can flatten (not the scored parameters)
 #   clocked_rules  the Python twins of the clocked statements' rules, at the check points
 #   hier           (with the score) the pinned passes on every module at the SCORED parameters, hierarchy kept
-#                  (score/hier.py): the hierarchy rule, then the composed ASAP7 area and the modules' periods; and
-#                  the same passes at the check points marked `netlist`, for the netlist the simulations run
-#   explore        the simulations (check/explore.py): results against the oracle from random power-up states under
-#                  random pauses, data-independence of the schedule, the declared cycle formula, at every check point;
+#                  (score/hier.py): the hierarchy rule, then the composed ASAP7 area and the modules' periods; the
+#                  EFFECTIVE period is the larger of the declared `period_ps` and the composed period, and the scored
+#                  parameters' LAT = ceil(T_LAT / effective period) (synthesized again when that moves LAT); and the
+#                  same passes at the check points marked `netlist`, for the netlist the simulations run
+#   explore        the simulations (check/explore.py), the memory timed in picoseconds: results against the oracle
+#                  from random power-up states under random pauses, data-independence of the schedule, the declared
+#                  cycle formula at every check point and memory timing, and at jobs drawn from the salted source;
 #                  the same result runs on the gate NETLIST the pinned passes write (hierarchy kept, as scored) at
 #                  the points marked `netlist`; and at the scored parameters the SCORED JOB itself, twice, with
 #                  identity weights: its results, and its measured cycles against the declared formula
-#   score          the composed score: area x cycles x period (labelled `composed`)
+#   score          the composed score: area x cycles x the effective period (labelled `composed`)
 # NOT run for this kind: the Lean stages (trusted, design, solution, verify, axioms). ls-sv has not loaded the design.
 EXPLORE_KINDS = ("explore-stream",)
 EXPLORE_NOTE = ("--unproved: every check of an exploration task passed (source, declare, extract, banlist, fourstate, "
                 "clocked_rules{score}); the task has no statement yet, so nothing is proved and the design is not "
                 "accepted")
-
-
-def explore_points(task):
-    return [dict(p["params"]) for p in task["explore"]["points"]]
 
 
 def explore_ports_task(task, point):
@@ -1895,7 +1894,41 @@ def explore_ports_task(task, point):
     return {"ports": {"inputs": at(task["ports"]["inputs"]), "outputs": at(task["ports"]["outputs"])}}
 
 
-def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, keep, declare_path, ps_work):
+def scored_hier(task, sv, top, declared, work, log):
+    """The composed columns at the scored parameters, whose LAT depends on the effective period, which depends on the
+    composed period those parameters give: synthesize at LAT = ceil(T_LAT / P0) (P0 the declared period, else T_BEAT),
+    take P = max(declared, composed); when P gives another LAT, synthesize again there and require the same LAT back
+    (a fixed point). Returns (cols, params, P). Raises Reject."""
+    import explore
+    import hier
+    first = declared or explore.notional_period(task)
+    params = explore.scored_params(task, first)
+    tried = []
+    for k in range(2):
+        stage_start("hier", "the pinned passes on every module at " + point_str(params) + ", hierarchy kept "
+                    "(minutes)")
+        try:
+            cols = hier.score_design([sv], top, params, os.path.join(work, f"hier{k or ''}"), progress=log)
+        except hier.RuleError as e:
+            raise Reject("hier", str(e) + " (README.md, \"Exploration tasks\": the hierarchy rule)", findings=e.findings)
+        except hier.HierError as e:
+            raise Reject("hier", str(e))
+        period = max(declared or 0, cols["module_period_ps"])
+        tried.append((params["LAT"], cols["module_period_ps"]))
+        try:
+            again = explore.scored_params(task, period)
+        except ValueError as e:
+            raise Reject("hier", f"the effective period {period} ps: {e}")
+        if again == params:
+            return cols, params, period
+        params = again
+    raise Reject("hier", "the composed period depends on LAT without a fixed point: "
+                 + "; ".join(f"at LAT {lat} the composed period is {p} ps" for lat, p in tried)
+                 + f", which gives LAT {params['LAT']}")
+
+
+def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, keep, declare_path, ps_work,
+                  period_ps=None):
     """Check one design of an exploration task (above). Fills `res`; raises Reject (the design) or RuntimeError."""
     import explore
     import hier
@@ -1926,21 +1959,31 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     declare, why = explore.load_declare(declare_path, oracle)
     if declare is None:
         raise Reject("declare", why)
+    declared = declare.get("period_ps")
     st["declare"] = {"sha256": sha256_file(declare_path) if declare_path else None, "cycles": declare["cycles"],
-                     "layout": "declared" if declare["layout"] else "canonical"}
+                     "layout": "declared" if declare["layout"] else "canonical", "period_ps": declared}
     if do_score and declare["cycles"] is None:
         raise Reject("declare", "no cycle formula is declared (`--declare FILE` with \"cycles\": the steady-state cycles "
-                     "per job in n, batch, e, lat); the score needs it. Without a score (--no-score) the simulations "
-                     "report the measured cycles")
+                     "per job in n, batch, e, lat, period, tlat, tbeat); the score needs it. Without a score "
+                     "(--no-score) the simulations report the measured cycles")
+    if do_score and period_ps is not None:
+        raise RuntimeError("--period-ps is for a --no-score run: a scored run measures the composed period (declare "
+                           "period_ps to run the clock slower)")
+    # the clock period of the scored parameters before the score measures one: declared, given, or T_BEAT (a preview)
+    provisional = declared or period_ps or explore.notional_period(task)
+    try:
+        points = explore.points_at(task, provisional)
+    except ValueError as e:
+        raise Reject("declare", f"the declared period: {e}")
     sram = os.path.join(stage, "sram_blackbox.sv")
     with open(sram, "w") as fh:
         fh.write(explore.sram_models("blackbox"))
-    points = explore_points(task)
     # extract, ports, clocked rules: at every check point
     st["extract"] = {"extractor": os.path.relpath(EXTRACTOR, LS_ROOT), "extractor_sha256": envelope.extractor_sha256(),
-                     "points": [point_str(p) for p in points]}
+                     "points": []}
     st["clocked_rules"] = {"passed": True, "points": []}
-    for k, pt in enumerate(points):
+
+    def extract_at(k, pt):
         env_path = os.path.join(stage, f"design_{k}.sv.json")
         stage_start("extract", "the pinned extractor at " + point_str(pt))
         try:
@@ -1954,6 +1997,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         mods = [m for m in envl["design"]["modules"] if m.get("name") == top]
         got = [p.get("name") for p in mods[0].get("params", []) if p.get("kind") == "ParameterDecl"] if mods else None
         st["extract"]["parameters"] = got
+        st["extract"]["points"].append(point_str(pt))
         if got != pnames:
             raise Reject("extract", f"top module `{top}` must have exactly the parameters {pnames}; it has {got}")
         bad, _ = port_problems(explore_ports_task(task, pt), top, envl, envelope.sidecar_path(env_path))
@@ -1967,6 +2011,8 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
             st["clocked_rules"]["passed"] = False
             raise Reject("clocked_rules", f"refused by a twin of the clocked statements' rules at {point_str(pt)}:\n"
                          + "\n".join(cr["findings"][:8]))
+    for k, pt in enumerate(points):
+        extract_at(k, pt)
     # banlist and fourstate (Yosys: the rating build)
     if score.is_rating_build(score.yosys_bin()):
         try:
@@ -1998,18 +2044,20 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     ps_work["dir"] = work = tempfile.mkdtemp(prefix="svgolf-explore-")
     netlists = {}
     if do_score:
-        # the scored parameters, hierarchy kept: the rule, the composed area and the modules' periods
-        sparams = dict(task["scoring"]["params"])
-        stage_start("hier", "the pinned passes on every module at " + point_str(sparams) + ", hierarchy kept "
-                    "(minutes)")
+        # the scored parameters, hierarchy kept: the rule, the composed area and the modules' periods; LAT follows
+        # from the effective period, the larger of the declared one and the composed one (decided 2026-11-30)
         try:
-            cols = hier.score_design([sv], top, sparams, os.path.join(work, "hier"), progress=log)
-        except hier.RuleError as e:
-            st["hier"] = {"rule": "fails", "findings": e.findings[:20]}
-            raise Reject("hier", str(e) + " (README.md, \"Exploration tasks\": the hierarchy rule)")
-        except hier.HierError as e:
-            raise Reject("hier", str(e))
-        st["hier"] = dict(cols, rule="holds")
+            cols, sparams, period = scored_hier(task, sv, top, declared, work, log)
+        except Reject as r:
+            if r.info.get("findings") is not None:
+                st["hier"] = {"rule": "fails", "findings": r.info["findings"][:20]}
+            raise
+        source = "declared" if declared and declared >= cols["module_period_ps"] else "measured"
+        st["hier"] = dict(cols, rule="holds", effective_period_ps=period, period_source=source)
+        scored_k = [k for k, pt in enumerate(task["explore"]["points"]) if pt.get("memory") == "scored"]
+        if scored_k and points[scored_k[0]] != sparams:          # the scored parameters' LAT moved: extract there too
+            points[scored_k[0]] = sparams
+            extract_at(len(points) + scored_k[0], sparams)
         # the netlists of the check points marked `netlist` (the same passes, hierarchy kept): simulated below
         st["hier"]["netlists"] = []
         for k, pt in enumerate(task["explore"]["points"]):
@@ -2023,34 +2071,41 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
                 raise Reject("hier", f"at {point_str(p)}: {e}")
             netlists[explore.point_text(p)] = nl
             st["hier"]["netlists"].append({"params": p, "netlist_sha256": facts["netlist_sha256"]})
+    else:
+        period = provisional
+        source = "declared" if declared else "argument" if period_ps else "notional"
     # the simulations
     stage_start("explore", f"simulation against the oracle at {len(points)} point(s)")
     try:
         st["explore"] = explore.run(task_dir, task, sv, declare, work, netlists if do_score else None, log=log,
-                                    scored_job=do_score)
+                                    scored_job=do_score, period=period, period_source=source)
     except explore.Reject as r:
         st["explore"] = r.record
         raise Reject("explore", r.msg)
     except (explore.InfraError, postsynth.InfraError) as e:
         raise RuntimeError(f"explore: {e}")
+    if source == "notional":
+        res.setdefault("notes", []).append(st["explore"]["scored_period"]["note"])
     if do_score:
         marked = [p for p, pt in zip(st["explore"]["points"], task["explore"]["points"]) if pt.get("netlist")]
         if not marked or any("seeds" not in (p.get("netlist") or {}) for p in marked):
             raise RuntimeError("explore: a point marked `netlist` was not simulated on its netlist (infrastructure)")
         job = task["scoring"]["job"]
-        cycles = explore.cycles_at(declare, sparams, job["lgn"], job["batch"])
+        memory = explore.scored_memory(task, period)
+        cycles = explore.cycles_at(declare, sparams, job["lgn"], job["batch"], memory)
         # the scored job itself was simulated at the point marked `scored_job` (explore.scored_job_run refuses a
         # formula that is not the measured count there): the score's cycles are a measured number
         ran = [p["scored_job"] for p in st["explore"]["points"] if "measured" in (p.get("scored_job") or {})]
         if (len(ran) != 1 or ran[0].get("measured") != [cycles]
-                or (ran[0]["lgn"], ran[0]["batch"]) != (job["lgn"], job["batch"])):
+                or (ran[0]["lgn"], ran[0]["batch"]) != (job["lgn"], job["batch"]) or ran[0].get("memory") != memory):
             raise RuntimeError("explore: the scored job was not simulated at the scored parameters (task.json: one "
                                "point of `explore.points` is marked `scored_job`), or its measured cycles are not the "
                                "score's (infrastructure)")
-        period = cols["module_period_ps"]
         res["score"] = {"label": "composed", "version": hier.VERSION, "area_um2": cols["area_um2"],
                         "area_e5um2": cols["area_e5um2"], "period_ps": period, "cycles": cycles,
-                        "cycles_measured": ran[0]["measured"][0], "time_ps": cycles * period, "params": sparams, "job": dict(job),
+                        "cycles_measured": ran[0]["measured"][0], "time_ps": cycles * period, "params": sparams,
+                        "job": dict(job), "memory": {"tlat_ps": memory["tlat"], "tbeat_ps": memory["tbeat"]},
+                        "declared_period_ps": declared, "period_source": source,
                         "module_period_ps": cols["module_period_ps"], "slowest_module": cols["slowest_module"],
                         "sram_area_um2": cols["sram_area_e5um2"] / 100000, "sram_bits": cols["sram_bits"],
                         "flops": cols["flops"], "cells": cols["cells"],
@@ -2074,7 +2129,7 @@ def explore_headline(res):
 
 def check(task_dir, sv_path, lean_path, stage, wrap, time_limit=None, do_score=True,
           build_trusted=True, unproved=False, keep=False, tactics=False, postsynth_mode=None,
-          ppa_mode="auto", latency=None, latency_at=None, lift_banlist=False, declare=None):
+          ppa_mode="auto", latency=None, latency_at=None, lift_banlist=False, declare=None, period_ps=None):
     """Check one submission. With `unproved` (and `lean_path` None), run every
     stage that needs no proof and stop at the pseudo-stage `unproved`, never
     accepting; with `tactics` (only then), also run the advisory fragment
@@ -2129,9 +2184,10 @@ def check(task_dir, sv_path, lean_path, stage, wrap, time_limit=None, do_score=T
         vlimit = task.get("verify_time_limit_s", VERIFY_TIME_LIMIT_S)
         kind = task_kind(task)
         if kind in EXPLORE_KINDS:      # no statement yet: its own stages (check_explore), never the Lean ones
-            return check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, keep, declare, ps_work)
-        if declare is not None:
-            raise RuntimeError("--declare is for an exploration task (kind explore-stream)")
+            return check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, keep, declare, ps_work,
+                                 period_ps)
+        if declare is not None or period_ps is not None:
+            raise RuntimeError("--declare and --period-ps are for an exploration task (kind explore-stream)")
         st["task"] = {"top": top, "parameters": pnames, "time_limit_s": limit,
                       "verify_time_limit_s": vlimit,
                       "statement": task["statement"]["constant"]}
@@ -3281,7 +3337,11 @@ def main(argv=None):
     ap.add_argument("--no-score", action="store_true")
     ap.add_argument("--declare", metavar="FILE",
                     help="an exploration task's entry (with --unproved): the JSON declaration beside the design, "
-                    "{\"cycles\": formula, \"layout\": null or the memory layout} (README.md, \"Exploration tasks\")")
+                    "{\"cycles\": formula, \"layout\": null or the memory layout, \"period_ps\": optional} "
+                    "(README.md, \"Exploration tasks\")")
+    ap.add_argument("--period-ps", type=int, metavar="P",
+                    help="an exploration task with --no-score: the clock period (ps) the scored parameters' jobs run "
+                    "at when the declaration names none (without either, T_BEAT, and the cycle counts are a preview)")
     ap.add_argument("--no-trusted-build", action="store_true",
                     help="skip `lake build SvGolf tasks svgolf-eval` (when it is known to be "
                     "up to date)")
@@ -3349,7 +3409,7 @@ def main(argv=None):
                     wrap, args.time_limit, not args.no_score,
                     not args.no_trusted_build, args.unproved, args.keep or bool(args.stage_dir),
                     args.tactics, pmode, args.ppa, args.latency, latency_at, args.lift_banlist,
-                    args.declare and os.path.abspath(args.declare))
+                    args.declare and os.path.abspath(args.declare), args.period_ps)
     except RuntimeError as e:
         print(json.dumps({"accepted": False, "stage": "infrastructure", "errors": [str(e)]},
                          indent=2))

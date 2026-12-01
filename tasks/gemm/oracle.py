@@ -9,13 +9,16 @@ The task's OWN evaluator, Python integers only. It states, and the exploration c
 - the stimulus: `jobs(point, seed, shape, rng, data_rng, data_shift)`, a deterministic job list with corner cases
   (and the `sweep` list: one job per shift 0..63, each with data and a multiplier under which that shift's results
   are inside the clamp), and `stalls(seed, n, rng, nominal)`, the environment's pauses on every channel;
-- the protocol's legal timings and the results: `check_trace(point, jobs, images, events)`, which reads the
+- the memory's timing (decided 2026-11-30: in picoseconds): `memory_times(point, memory)`, `beat_edge(memory, k)`,
+  the first clock edge after a request at which beat k of its burst may be valid;
+- the protocol's legal timings and the results: `check_trace(point, jobs, images, events, memory)`, which reads the
   events the environment (env/tb.sv) records and returns what is wrong in words, or nothing;
 - the steady-state cycle count: `job_period(events)`; and `control_trace(events)`, what two runs on different
   data must agree on (data-independence).
 
-A point is {"LGE": log2 of the entries per beat, "LAT": the burst latency}. E = 2^LGE; a beat is 16*E bits,
-entry k in bits [16k+15:16k].
+A point is {"LGE": log2 of the entries per beat, "LAT": the first beat's latency in whole cycles}. E = 2^LGE; a beat
+is 16*E bits, entry k in bits [16k+15:16k]. A memory timing is {"period", "tlat", "tbeat"} in ps: the clock's period,
+a request's latency to its first beat, the least spacing of a burst's beats; LAT = ceil(tlat / period).
 
 A job is a dict: "lgn" (N = 2^lgn, LGE <= lgn <= LGE+5), "batch" (>= 1), "mul" (M, 0..65535), "shift"
 (s, 0..63), "zp", "lo", "hi" (0..65535, lo <= hi), and for the stimulus "W" (N rows of N signed 16-bit ints),
@@ -294,6 +297,79 @@ def shift_job(rng, s, lgn, seed):
     return kind, {"mul": mul, "shift": s, "zp": zp, "lo": 0, "hi": 65535}
 
 
+# THE BOUNDARY ROWS (decided 2026-12-01): an output stage decides on the high bits of sum*M (does r fit, which way
+# does it clamp, does it round up), and a stage that drops a group of those bits fails only where every lower
+# decision bit is quiet, a set that data of natural shape never reaches (an independent attack found such a design
+# that passed every extreme and the sweep). A boundary job sets every row's exact sum: one vector X = [1, 32768,
+# 65535, ...], and row i's weights chosen so that its sum is the target t_i, as far as N columns reach; the targets
+# put r on and around every power of two (all lower bits zero, and all lower bits one), on the half-way points of
+# the rounding, and on the clamp's edges, under the settings below, which carry those bits through every part of
+# sum*M: M = 1 and M = 2^15 at shift 0, the rounding through a short and a long shift, M = 65535, a tight clamp.
+BOUNDARY = "boundary"
+BOUNDARY_SETTINGS = (                 # (M, s, zp, lo, hi, the kind of target)
+    (1, 0, 0, 0, 65535, "pow"), (32768, 0, 32768, 0, 65535, "pow"), (65535, 0, 0, 0, 65535, "pow"),
+    (1, 1, 1, 0, 65535, "half"), (32768, 16, 100, 0, 65535, "half"), (32768, 40, 32768, 0, 65535, "half40"),
+    (1, 0, 1000, 500, 60000, "clamp"))
+BOUNDARY_X = (1, 32768)               # the vector's first entries; every other entry is 65535
+
+
+def boundary_reach(n):
+    """The largest |sum| a boundary row of n >= 3 columns reaches: 32767 x 65535 per column after the first two, and
+    the remainder in the first."""
+    return 32767 * 65535 * (n - 2) + 32767
+
+
+def boundary_row(t, n):
+    """Weights of one row whose sum against the boundary vector is exactly t (|t| <= boundary_reach(n))."""
+    q = (t + 32767) // 65535 if t >= 0 else -((-t + 32767) // 65535)
+    r = t - 65535 * q                                    # |r| <= 32767: the first column's weight
+    row = [r, 0] + [0] * (n - 2)
+    k = 2
+    while q:
+        w = max(-32768, min(32767, q))
+        row[k], q, k = w, q - w, k + 1
+    assert sum(w * x for w, x in zip(row, BOUNDARY_X + (65535,) * (n - 2))) == t
+    return row
+
+
+def boundary_targets(setting, reach):
+    """The sums a setting's rows are set to: r on and around every power of two its sums reach."""
+    mul, shift, zp, lo, hi, kind = setting
+    out = []
+    for g in range(64):
+        if kind == "pow":                                 # r = sum*M = +-2^g*M, +-(2^g - 1)*M
+            ts = (1 << g, -(1 << g), (1 << g) - 1, 1 - (1 << g))
+        elif kind == "half":                              # sum*M/2^s exactly halfway, and one either side
+            unit = (1 << shift) // mul                    # the sum of one step of r (2^s / M, a power of two)
+            half = unit // 2
+            ts = tuple(sg * ((1 << g) * unit + d) for sg in (1, -1) for d in (half - 1, half, half + 1))
+        elif kind == "half40":                            # the same at a long shift: r's halves at sums of 2^24 x odd
+            ts = tuple(sg * ((1 << (g + 25)) + d) for sg in (1, -1) for d in ((1 << 24) - 1, 1 << 24, (1 << 24) + 1))
+        else:                                             # r + zp on and around lo and hi, and r around 0 and 65535
+            ts = tuple(v - zp + d for v in (lo, hi, 0, 65535) for d in (-1, 0, 1)) if g == 0 else ()
+        out += [t for t in ts if abs(t) <= reach and t not in out]
+    return out
+
+
+def boundary_jobs(point, q):
+    """The shape `boundary` at scale q: the boundary settings' jobs of one vector, N = 2^(LGE+q) rows each, every row
+    set to a target (a setting with more targets than rows takes several jobs; spare rows repeat its targets)."""
+    lge = point["LGE"]
+    n = 1 << (lge + q)
+    x = list(BOUNDARY_X) + [65535] * (n - 2)
+    out = []
+    for k, setting in enumerate(BOUNDARY_SETTINGS):
+        ts = boundary_targets(setting, boundary_reach(n))
+        for c in range(0, len(ts), n):
+            part = ts[c:c + n]
+            part += [part[i % len(part)] for i in range(n - len(part))]
+            mul, shift, zp, lo, hi, kind = setting
+            out.append({"lgn": lge + q, "batch": 1, "mul": mul, "shift": shift, "zp": zp, "lo": lo, "hi": hi,
+                        "tag": f"boundary-{kind}-m{mul}-s{shift}-q{q}-{c // n}",
+                        "W": [boundary_row(t, n) for t in part], "X": [list(x)]})
+    return out
+
+
 def jobs(point, seed, shape=None, rng=None, data_rng=None, data_shift=0):
     """A deterministic list of jobs at `point`.
 
@@ -398,15 +474,28 @@ def parse_trace(text):
     return out
 
 
-def check_trace(point, job_list, images, events):
+def memory_times(point, memory=None):
+    """The memory's timing of a run: {"period", "tlat", "tbeat"} in ps (the clock's period, the first beat's latency,
+    the least spacing of a burst's beats). None: LAT cycles and full rate (period 1, tlat LAT, tbeat 1)."""
+    return dict(memory) if memory else {"period": 1, "tlat": point["LAT"], "tbeat": 1}
+
+
+def beat_edge(memory, k):
+    """The first edge, counted from the request's, at which beat k of a burst may be valid: the least d with
+    d * period >= tlat + k * tbeat (the port then takes at most one beat per cycle)."""
+    return -(-(memory["tlat"] + k * memory["tbeat"]) // memory["period"])
+
+
+def check_trace(point, job_list, images, events, memory=None):
     """What is wrong with a run, in words (an empty list: nothing).
 
     The results: every (vector, beat) of every job exactly once, job after job, with the reference's data. The
     design's side of the protocol: every requested beat inside the current job's image, a length of at least 1
     (the environment also reports a valid or a payload dropped before its transfer, as `E` events). The
-    environment's side (a check of the testbench itself): the first beat of a burst no earlier than LAT cycles
-    after its request, one burst at a time."""
-    lge, lat = point["LGE"], point["LAT"]
+    environment's side (a check of the testbench itself): beat k of a burst no earlier than `beat_edge(memory, k)`
+    edges after its request (`memory_times`), one burst at a time."""
+    lge = point["LGE"]
+    mem = memory_times(point, memory)
     bad = [f"cycle {e[1]}: {e[2]}" for e in events if e[0] == "E"]
     if any(e[0] == "T" for e in events):
         bad.append(f"timeout at cycle {[e[1] for e in events if e[0] == 'T'][0]}: not every result arrived")
@@ -427,16 +516,16 @@ def check_trace(point, job_list, images, events):
             elif length < 1 or addr + length > len(images[cur_job]):
                 bad.append(f"cycle {cyc}: request of {length} beats at {addr} leaves job {cur_job}'s image "
                            f"({len(images[cur_job])} beats)")
-            burst = [cyc, length, True]
+            burst = [cyc, length, 0]
         elif e[0] == "D":
             if burst is None or burst[1] <= 0:
                 bad.append(f"cycle {e[1]}: testbench: a memory beat without a burst")
             else:
-                if burst[2] and e[1] < burst[0] + lat:
-                    bad.append(f"cycle {e[1]}: testbench: first beat {e[1] - burst[0]} cycles after the request "
-                               f"(LAT = {lat})")
+                if e[1] < burst[0] + beat_edge(mem, burst[2]):
+                    bad.append(f"cycle {e[1]}: testbench: beat {burst[2]} of a burst {e[1] - burst[0]} cycles after "
+                               f"the request, before its time ({mem})")
                 burst[1] -= 1
-                burst[2] = False
+                burst[2] += 1
         elif e[0] == "Y":
             _, cyc, vec, row, data = e
             while out_job < len(job_list) and len(got[out_job]) == len(want[out_job]):
@@ -555,6 +644,25 @@ def _selftest():
     assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], [("J", 5, 0), ("Q", 6, 1, 2)] + ev[2:])
     assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev[:2] + [("D", 7)] + ev[3:])
     assert sum(stalls(3)) > 0 and sum(stalls(3, nominal=True)) == 0
+    # the memory in time: beat k at the first edge at or after tlat + k * tbeat; a beat per cycle is LAT cycles, then
+    # full rate; a later beat before its time is the environment's fault and is reported
+    slow = {"period": 1000, "tlat": 2700, "tbeat": 1500}
+    assert [beat_edge(slow, k) for k in range(4)] == [3, 5, 6, 8]
+    assert memory_times(pt) == {"period": 1, "tlat": 2, "tbeat": 1} and [beat_edge(memory_times(pt), k) for k in range(3)] == [2, 3, 4]
+    assert [beat_edge({"period": 1000, "tlat": 2000, "tbeat": 400}, k) for k in range(3)] == [2, 3, 3]   # the port caps it
+    ev2 = [("J", 5, 0), ("Q", 6, 0, 2), ("D", 9), ("D", 10)] + ev[4:]
+    assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev2, {"period": 1000, "tlat": 2700, "tbeat": 1000}) == []
+    late = check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev2, slow)
+    assert len(late) == 1 and "beat 1 of a burst 4 cycles after the request" in late[0], late
+    # the boundary rows: every row's sum is its target; at LGE 4 and N = 32E the sums reach 2^39, so sum*M at M = 2^15
+    # reaches 2^54 with every lower bit zero; every job is legal and its results are in range
+    p4 = {"LGE": 4, "LAT": 5}
+    bj = boundary_jobs(p4, 5)
+    assert all(legal_job(p4, j) is None for j in bj)
+    for j in bj:
+        assert all(0 <= y < 65536 for vec in reference(j) for y in vec)
+    pw = [t for j in bj if j["mul"] == 32768 and j["shift"] == 0 for vec in sums(j["W"], j["X"]) for t in vec]
+    assert {1 << 39, -(1 << 39), (1 << 39) - 1} <= set(pw) and boundary_reach(512) < 1 << 40
     print("oracle self-test: ok")
 
 

@@ -758,7 +758,7 @@ def handshake_figure():
 # ---- the exploration task gemm: the inner-product machine (fip and the entries built on it) beside its memory
 
 GEMM_LGE = 7
-GEMM_SCORED = "LGE = 7, LAT = 32"
+GEMM_SCORED = "LGE = 7"          # LAT follows each entry's period (the memory timed in picoseconds, 2026-11-30)
 # the entries drawn: their design's sha256, the entry each is built on, the modules whose text differs from that
 # entry's (tests/site/test_figures.py checks the last against the two files), and the result FIFO's log2 depth at
 # the scored LGE (the FIFO_LGD of fip_row_off17_fifo8hi_add44_csa3_fix1000.sv, 4 in the others' text)

@@ -16,10 +16,10 @@
     },
     {
       "name": "LAT",
-      "range": "1 <= LAT <= 64"
+      "range": "1 <= LAT <= 1024"
     }
   ],
-  "_range_comment": "E = 2^LGE entries per stream beat (a beat is 16*E bits; 2048 bits at LGE = 7); LAT is the memory's burst latency. The layer size N is a run-time value, E <= N <= 32*E (128..4096 at LGE = 7), and so is the batch, 1..65535.",
+  "_range_comment": "E = 2^LGE entries per stream beat (a beat is 16*E bits; 2048 bits at LGE = 7); LAT is the memory's first-beat latency in whole cycles. At the scored parameters LAT = ceil(T_LAT / P) follows from the entry's clock period (decided 2026-11-30: the memory is timed in picoseconds), so the range is wide enough for every period the ASAP7 view allows; no published design reads LAT. The layer size N is a run-time value, E <= N <= 32*E (128..4096 at LGE = 7), and so is the batch, 1..65535.",
   "ports": {
     "inputs": [
       {
@@ -138,7 +138,7 @@
   "_clock_comment": "One clock (rising edge) and a synchronous, active-high reset held at least one cycle. Every output is a register (Moore).",
   "protocol": {
     "contract": "streams with valid/ready",
-    "_comment": "README.md, \"The interface\": the job channel (the layer's size, batch and output-stage parameters), the memory request and data channels (sequential bursts, one at a time, first beat LAT cycles after the request), the activation channel, the result channel with its position tag. A transfer happens where valid and ready are both 1; a sender holds valid and payload until then."
+    "_comment": "README.md, \"The interface\": the job channel (the layer's size, batch and output-stage parameters), the memory request and data channels (sequential bursts, one at a time; the memory timed in picoseconds: beat k of a burst no earlier than the first clock edge at or after the request's time + T_LAT + k T_BEAT, at most one beat per cycle), the activation channel, the result channel with its position tag (both timed in cycles: on-chip neighbours). A transfer happens where valid and ready are both 1; a sender holds valid and payload until then."
   },
   "banlist": {
     "operators": [
@@ -150,8 +150,7 @@
   },
   "scoring": {
     "params": {
-      "LGE": 7,
-      "LAT": 32
+      "LGE": 7
     },
     "job": {
       "lgn": 12,
@@ -159,7 +158,12 @@
     },
     "course": "asap7",
     "label": "composed",
-    "_comment": "The composed ASAP7 score (score/hier.py, cells only): area = sum over the distinct modules of instances x own cells, plus the SRAM catalogue blocks by table; period = the slowest module's own register-to-register period at these parameters (each module alone, its child instances cut at their pins; the hierarchy rule makes that meaningful); cycles = the entry's declared steady-state cycles per job at the scored job (N = 4096, batch 4096), a formula the simulations confirm at every simulated point and on the scored job itself (run twice with identity weights). Score = area x cycles x period, lower is better; shown as mm2*ms per job. No sky130 column: this task is scored on ASAP7."
+    "_comment": "The composed ASAP7 score (score/hier.py, cells only): area = sum over the distinct modules of instances x own cells, plus the SRAM catalogue blocks by table; the composed period = the slowest module's own register-to-register period at these parameters (each module alone, its child instances cut at their pins, a catalogue block's pins timed with its own clock-to-output and setup; the hierarchy rule makes that meaningful); the EFFECTIVE period P = the larger of the entry's declared period_ps and the composed period; cycles = the entry's declared steady-state cycles per job at the scored job (N = 4096, batch 4096) and P, a formula the simulations confirm at every simulated point, at drawn jobs and on the scored job itself (run twice with identity weights). Score = area x cycles x P, lower is better; shown as mm2*ms per job. No sky130 column: this task is scored on ASAP7.",
+    "memory": {
+      "tlat_ps": 40000,
+      "tbeat_ps": 1875
+    },
+    "_memory_comment": "The external memory in time (decided 2026-11-30): tlat_ps from a request's transfer to its first beat, tbeat_ps between consecutive beats of a burst (a beat of the scored width, 2,048 bits): 40,000 and 1,875 ps (the constants decided 2026-12-01). At the scored parameters LAT = ceil(tlat_ps / P), P the entry's EFFECTIVE period: the larger of its declared period_ps (optional) and its measured composed period."
   },
   "explore": {
     "env": "env/tb.sv",
@@ -171,6 +175,9 @@
           "LAT": 3
         },
         "seeds": 7,
+        "boundary": [
+          5
+        ],
         "netlist": true,
         "netlist_seeds": 2
       },
@@ -179,21 +186,59 @@
           "LGE": 2,
           "LAT": 1
         },
-        "seeds": 2
+        "seeds": 2,
+        "identity_shapes": [
+          [
+            0,
+            4097
+          ],
+          [
+            0,
+            65535
+          ]
+        ],
+        "x_beats": 131072
       },
       {
         "params": {
           "LGE": 3,
           "LAT": 2
         },
-        "seeds": 2
+        "seeds": 2,
+        "boundary": [
+          5
+        ]
       },
       {
         "params": {
-          "LGE": 7,
-          "LAT": 32
+          "LGE": 4,
+          "LAT": 5
         },
         "seeds": 2,
+        "boundary": [
+          5
+        ],
+        "identity_shapes": [
+          [
+            5,
+            512
+          ],
+          [
+            4,
+            300
+          ]
+        ],
+        "x_beats": 65536
+      },
+      {
+        "params": {
+          "LGE": 7
+        },
+        "memory": "scored",
+        "seeds": 2,
+        "boundary": [
+          3
+        ],
         "shapes": [
           [
             [
@@ -234,6 +279,10 @@
             2
           ]
         ],
+        "draws": {
+          "count": 3,
+          "work": 65536
+        },
         "static": false,
         "scored_job": true,
         "mem_beats": 1048576,
@@ -337,7 +386,33 @@
       ]
     ],
     "stall_words": 4096,
-    "_comment": "The simulated points (check/explore.py): at each, `seeds` runs of a job list (`shapes`: [log2(N/E), batch] per job, or the word `sweep`: the oracle's 64 jobs, one per shift of the output stage; the seed picks the list) from a random power-up state under random pauses, each repeated on data of another kind (the schedule must not change), and the cycle check at `cycle_shapes` (four identical jobs back to back, nominal timing). At the point marked `netlist` the result runs are repeated on the gate netlist the pinned passes write with the hierarchy kept, as for the score. Batches above 2*E exercise more than one chunk of a design that buffers 2*E vectors. The last point is the SCORED parameters: the design text as it is scored, on its own job lists (`shapes`, `cycle_shapes`: N = 128 and 256 with a few vectors, and the largest layer, N = 4096, with one vector), and, marked `scored_job`, the scored job itself twice back to back at nominal timing with identity weights, whose measured cycles must equal the declared formula there (`mem_beats`, `x_beats`: the environment's memory depths, here and for every point; a declared layout stores more beats than the canonical one, and a job list that needs more than the depth is reported as the task's fault). It is marked `static: false`: the stages that flatten the design in Yosys (the banlist's backstop, the 4-state rules) run at the other points, which the rating build can flatten.",
+    "timings": [
+      [
+        1000,
+        0,
+        1000
+      ],
+      [
+        1000,
+        0,
+        1500
+      ],
+      [
+        1000,
+        300,
+        2500
+      ],
+      [
+        1652,
+        100,
+        1875
+      ]
+    ],
+    "draws": {
+      "count": 3,
+      "work_per_entry": 65536
+    },
+    "_comment": "The simulated points (check/explore.py): at each, `seeds` runs of a job list (`shapes`: [log2(N/E), batch] per job, or the word `sweep`: the oracle's 64 jobs, one per shift of the output stage; the seed picks the list) from a random power-up state under random pauses, each repeated on data of another kind (the schedule must not change), the cycle check at `cycle_shapes` (four identical jobs back to back, nominal timing), and `draws`: `count` jobs drawn from the run's salted random source (the scale uniform, the batch uniform from 1 to the most that keeps batch x (N/E)^2 within `work`, or within work_per_entry x E at a point that names no `work`), each run twice with identity weights, whose cycles the formula must give too (decided 2026-11-30: a formula describes the design at every legal job, not only at the checked shapes); `identity_shapes` are fixed jobs run the same way. The MEMORY is timed in picoseconds (decided 2026-11-30): a small point has no clock period of its own and runs under the notional `timings`, [period, ps short of LAT whole periods, tbeat] (a beat per cycle as before; a beat per 1.5 cycles; a beat per 2.5 cycles with the first beat 0.3 of a cycle short of LAT; and the task's tbeat_ps at a clock near the board's fastest), the result runs taking them in turn and the cycle check at all of them. At the point marked `netlist` the result runs are repeated on the gate netlist the pinned passes write with the hierarchy kept, as for the score. Batches above 2*E exercise more than one chunk of a design that buffers 2*E vectors. `boundary` (decided 2026-12-01): at each listed scale q, one run of the oracle's boundary jobs (N = 2^(LGE+q), one vector), whose every row's exact sum sits on a decision edge of the output stage: sum*M on and around every power of two with all lower bits zero or one, the rounding's half-way points, the clamp's edges; at LGE 4 and 7 the sums reach the top bits of sum*M. The point (LGE, LAT) = (2, 1) runs two jobs of N = E with the first batch a 12-bit vector index cannot hold (4,097) and the largest legal batch (65,535), so that a design that cuts the vector index short returns results at the wrong vectors and is refused (decided 2026-12-01: no check point ran a batch above the scored job's 4,096 before). The point at LGE = 4 runs a design's text at a size between the small points and the scored one (a `generate` on LGE >= 4 is simulated there too), with two jobs of N = 32*E and 16*E and hundreds of vectors. The last point is the SCORED parameters (`memory`: `scored`): LAT = ceil(T_LAT / P) and the memory at the entry's effective period P, its random sources keyed on LGE alone so that every entry sees the same jobs: the design text as it is scored, on its own job lists (`shapes`, `cycle_shapes`: N = 128 and 256 with a few vectors, and the largest layer, N = 4096, with one vector), drawn jobs, and, marked `scored_job`, the scored job itself twice back to back at nominal timing with identity weights, whose measured cycles must equal the declared formula there (`mem_beats`, `x_beats`: the environment's memory depths, here and for every point; a declared layout stores more beats than the canonical one, and a job list that needs more than the depth is reported as the task's fault). It is marked `static: false`: the stages that flatten the design in Yosys (the banlist's backstop, the 4-state rules) run at the other points, which the rating build can flatten.",
     "mem_beats": 524288,
     "x_beats": 16384
   },

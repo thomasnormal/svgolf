@@ -51,7 +51,7 @@ KIND = "explore-stream"
 VERSION = 1
 NOTES_MAX = 300                       # characters, a player's entry (leaderboard.py NOTES_SHORT_MAX, the records' rule)
 SCORE_KEYS = ("label", "version", "area_um2", "area_e5um2", "period_ps", "cycles", "cycles_measured", "time_ps",
-              "params", "job",
+              "params", "job", "memory", "declared_period_ps", "period_source",
               "module_period_ps", "slowest_module", "flat_period_ps", "flat_period_at", "sram_area_um2", "sram_bits",
               "flops", "cells")
 # a module's row of the check's hierarchy columns that an entry keeps (2026-12-01; site/build.py `entry_page`, the
@@ -350,12 +350,14 @@ def problems(task, board_dir=None, root=None):
     a name twice, an entry that claims a proof, an entry whose cycle count was not measured on the scored job, a
     player's entry that breaks the records' rules (`player_problems`), the writeup of one of the maintainers' entries
     (which have none), a file among the writeups that is no writeup, a pending entry's writeup of the wrong form. A
-    writeup without its row is a pending entry (`pending`), not a problem."""
+    writeup without its row is a pending entry (`pending`), not a problem. An entry checked under an earlier rule is
+    not wrong, nor is its declaration re-declared for the current rule since: `stale` lists it."""
     root = root or SVGOLF
     try:
         board = load(task, board_dir)
     except (BoardError, ValueError) as e:
         return [str(e)]
+    memory = task_memory(task, root)
     bad, seen = [], set()
     try:
         when = entered(task, board_dir)
@@ -377,6 +379,8 @@ def problems(task, board_dir=None, root=None):
             path = os.path.join(root, e[key])
             if not os.path.isfile(path):
                 bad.append(f"{task}: entry {e['name']}: no file {e[key]}")
+            elif key == "declare" and is_stale(e, memory):
+                pass                         # re-declared for the current rule and not checked again yet: `stale`
             elif sha256_file(path) != e[f"{key}_sha256"]:
                 bad.append(f"{task}: entry {e['name']}: {e[key]} is not the file the entry was checked on "
                            "(check it again and `add` the new result)")
@@ -401,6 +405,35 @@ def problems(task, board_dir=None, root=None):
             elif "player" not in rows[name]:
                 bad.append(f"{task}: writeups/{task}/{f} is the writeup of no player's entry")
     return bad
+
+
+def task_memory(task, root=None):
+    """The task's memory timing (task.json `scoring.memory`), or None."""
+    path = os.path.join(root or SVGOLF, "tasks", task, "task.json")
+    if not os.path.isfile(path):
+        return None
+    with open(path) as fh:
+        return (json.load(fh).get("scoring") or {}).get("memory")
+
+
+def is_stale(entry, memory):
+    """Whether `entry` was checked under an earlier rule than the task's: under another memory timing than the task's
+    `memory` (the memory timed in picoseconds, decided 2026-11-30; an entry made before has none)."""
+    return memory is not None and (entry.get("score") or {}).get("memory") != memory
+
+
+def stale(task, board_dir=None, root=None):
+    """The entries of `task`'s board checked under an earlier rule, in words: they keep their record, the site marks
+    them, and they are checked again when their files are re-declared."""
+    memory, out = task_memory(task, root), []
+    for e in load(task, board_dir)["entries"]:
+        if is_stale(e, memory):
+            path = os.path.join(root or SVGOLF, e["declare"])
+            again = os.path.isfile(path) and sha256_file(path) != e["declare_sha256"]
+            out.append(f"{task}: entry {e['name']}: checked under the earlier memory rule (the memory in cycles); its "
+                       "record stands until it is checked again" + ("; its declaration has been re-declared for the "
+                                                                   "current rule since" if again else ""))
+    return out
 
 
 def main(argv=None):
@@ -462,6 +495,9 @@ def main(argv=None):
                 for n in pending(t):
                     print(f"[pending] {t}: {n}: writeups/{t}/{n}.html has no row on the board yet (a maintainer adds "
                           "it from the scored run: `exploreboard.py add`); not listed, no page")
+            for t in names:
+                for s in stale(t):
+                    print(f"[stale] {s}")
             if not bad:
                 print(f"[ok] exploration boards: {', '.join(f'{t} ({len(load(t)['entries'])} entries)' for t in names) or 'none'}")
             return 1 if bad else 0

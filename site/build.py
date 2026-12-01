@@ -6913,16 +6913,31 @@ def entry_dashboard_html(s, xt, e, st, par_e):
         area_facts.append(("on-chip memory", esc(grouped(lb.fmt_um2_e5(round(sram * 100000)))) + " µm²"
                            + (esc(f", {thin(sc['sram_bits'])} bits") if "sram_bits" in sc else "")))
         area_facts.append(("cells only", esc(grouped(lb.fmt_um2_e5(area - round(sram * 100000)))) + " µm²"))
-    time_facts = [("cycles per job", esc(f"{thin(sc['cycles'])}, measured on the scored job")),
-                  ("period", f"{esc(thin(sc['period_ps']))} ps, the slowest module's"
-                   + (f" ({code(sc['slowest_module'])})" if sc.get("slowest_module") else ""))]
+    slowest = f" ({code(sc['slowest_module'])})" if sc.get("slowest_module") else ""
+    if sc.get("period_source") == "declared" and sc.get("module_period_ps") not in (None, sc["period_ps"]):
+        # the effective period (decided 2026-11-30): a declared clock slower than the design's own
+        period = (f"{esc(thin(sc['period_ps']))} ps, declared; the composed period is "
+                  f"{esc(thin(sc['module_period_ps']))} ps, the slowest module's{slowest}")
+    else:
+        period = f"{esc(thin(sc['period_ps']))} ps, the slowest module's{slowest}"
+    time_facts = [("cycles per job", esc(f"{thin(sc['cycles'])}, measured on the scored job")), ("period", period)]
+    mem = sc.get("memory")
+    if mem:                                       # the external memory timed in picoseconds (decided 2026-11-30)
+        lat = (sc.get("params") or {}).get("LAT")
+        time_facts.append(("memory", esc(f"{thin(mem['tlat_ps'])} ps to a burst's first beat, {thin(mem['tbeat_ps'])} "
+                                         "ps a beat") + (esc(f"; LAT = {lat} at this period") if lat else "")))
+    else:
+        time_facts.append(("memory", "in cycles, under the earlier memory rule"))
     used = {"area_e5um2", "area_um2", "cells", "flops", "sram_area_um2", "sram_bits", "cycles", "cycles_measured",
-            "period_ps", "time_ps", "module_period_ps"}
+            "period_ps", "time_ps", "module_period_ps", "declared_period_ps"}
     score_facts = [("score", esc(f"{exact} µm² × {thin(sc['cycles'])} cycles × {thin(sc['period_ps'])} ps"))]
+    if sc.get("version"):
+        score_facts.append(("composed by", code(sc["version"])))
     facts = ('<div class="dash-facts">' + facts_group("Area", area_facts)
              + facts_group("Time", time_facts, '<p class="fine">the cycles the scored job takes, measured with '
-                                               "identity weights, times the longest of the modules' own "
-                                               "register-to-register periods</p>")
+                                               "identity weights, times the effective period: the longest of the "
+                                               "modules' own register-to-register periods, or a declared slower "
+                                               "clock</p>")
              + facts_group("Score", score_facts + entry_more_facts(sc, used)) + "</div>")
     field = st["field_players"] > 0
     n_p, n_r = st["field_players"], st["field_records"]
@@ -6943,7 +6958,8 @@ def entry_dashboard_html(s, xt, e, st, par_e):
     measured = ("Area: the ASAP7 cells-only view, composed (score/hier.py): every distinct module synthesized once, "
                 "the sum of its instances times its own cells, plus the memory blocks at their table areas. Time: the "
                 "cycles the declared formula gives for the scored job, equal to the measured count, times the "
-                "longest of the modules' own register-to-register periods. Left out: wires, the clock tree and the "
+                "effective period: the longest of the modules' own register-to-register periods, or the "
+                "declaration's slower clock, with the external memory timed at it. Left out: wires, the clock tree and the "
                 "paths across module boundaries (" + page.link(rel_link(s.here, xt.page + "#scoring"), "Scoring") + ").")
     ranked = ("Nothing here is ranked: every entry is unproved and its score composed (the board orders by the "
               "score, a number tagged extra is shown, never ordered by).")
@@ -7216,6 +7232,9 @@ def entry_page(site, xt, e):
                   page.badge(f"layer {pos['layer']}", "layer"))
     chips = [explorepage.status_badge(), page.badge(f"entry {e['name']}", "plain"),
              page.badge("ASAP7 · composed score", "plain")]
+    stale = explorepage.stale(lbx, xt, e)                          # checked under an earlier rule: its record stands
+    if stale:
+        chips.append(page.badge(explorepage.STALE_MARK, "draft"))
     # par's page says what par is, as a record page of par's design does (`record_page`'s lead)
     lead = (f"<p>The maintainers' plain design, {code(e['name'])}: par, the bar to beat. It is unproved like every "
             "entry, and it is not ranked among the entries ("
@@ -7248,6 +7267,8 @@ def entry_page(site, xt, e):
             ("assisted by", esc("; ".join(e.get("assisted_by") or [])) or '<span class="muted">none</span>'),
             ("entered", esc(xt.entered.get(e["name"], "")) or '<span class="muted">not dated</span>'),
             ("note", esc(e.get("note") or "") or '<span class="muted">none</span>'),
+            *([("checked", "under the earlier memory rule (the memory in cycles); its record stands until the entry "
+                "is checked again under the memory timed in picoseconds")] if stale else []),
             ("scoring point", esc(point_text(s.t.point))),
             ("downloads", " ".join(page.link(rel_link(here, base + ext), code(e["name"] + ext))
                                    for ext in (".sv", ".json")))]

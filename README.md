@@ -2897,8 +2897,9 @@ latest records or the charts). `gemm` is the first ([tasks/gemm/README.md](tasks
 inference layer beside an external memory, scored as throughput per area on ASAP7). Its entries are UNPROVED and
 are shown on an exploration board, apart from every proved record.
 
-**The check** takes the design and its declaration (the steady-state cycle formula, and the memory layout when it is
-not the canonical one); a proof is refused, because there is nothing to prove it against:
+**The check** takes the design and its declaration (the steady-state cycle formula, the memory layout when it is
+not the canonical one, and optionally a clock period slower than the design's own); a proof is refused, because
+there is nothing to prove it against:
 
 ```bash
 python3.12 check.py tasks/gemm design.sv --unproved --declare design.json
@@ -2911,7 +2912,7 @@ python3.12 check.py tasks/gemm design.sv --unproved --declare design.json
 | `extract` | the pinned extractor at every check point; the top's parameters and ports |
 | `banlist`, `fourstate`, `clocked_rules` | as for the clocked tasks, at the check points; the two stages that flatten the design in Yosys (the banlist's backstop, `fourstate`) at the small points only, not at the scored parameters |
 | `hier` | the pinned passes on every module at the scored parameters, hierarchy kept ([score/hier.py](score/hier.py)): the hierarchy rule, the composed area, the modules' periods; then the same passes at the check points marked `netlist`, for the simulated netlist |
-| `explore` | the simulations ([check/explore.py](check/explore.py)): results against the task's `oracle.py` from random power-up states under random pauses, the same schedule on data of another kind, the declared cycles, the result runs again on the gate netlist, and the scored job itself, run twice with identity weights: its results, and its measured cycles against the declared formula |
+| `explore` | the simulations ([check/explore.py](check/explore.py)), the external memory timed in picoseconds (decided 2026-11-30): results against the task's `oracle.py` from random power-up states under random pauses, the same schedule on data of another kind, the declared cycles at every memory timing and at jobs drawn at random from a salted source (a formula describes the design at every legal job), the result runs again on the gate netlist, and the scored job itself, run twice with identity weights: its results, and its measured cycles against the declared formula |
 | `score` | the composed score |
 
 A clean run stops at the pseudo-stage `unproved` (`unproved_ok`, `exploration`, exit status 0) and is never accepted.
@@ -2925,9 +2926,11 @@ flattened by the rating build, so every distinct module is synthesized once and 
 
 - area = sum over the modules of instances x the module's own cells, plus the blocks of the SRAM catalogue
   ([score/sram_asap7.json](score/sram_asap7.json)) at their table areas;
-- period = the longest of the modules' own register-to-register periods at the scored parameters (each module
-  alone, its child instances cut at their pins);
-- cycles = the declared formula at the scored job, which must equal the count measured by running that job;
+- period = the effective period: the longest of the modules' own register-to-register periods at the scored
+  parameters (each module alone, its child instances cut at their pins), or the declared one when that is longer (a
+  design may run its clock slower, never faster); the external memory's timing in cycles follows from it;
+- cycles = the declared formula at the scored job and that period, which must equal the count measured by running
+  that job;
 - score = area x cycles x period, lower is better.
 
 The flow is the pinned one with two lines changed, each in a file of its own so that no pinned file moves:

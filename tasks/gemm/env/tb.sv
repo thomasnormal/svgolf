@@ -5,16 +5,19 @@
 //   +dir=DIR        the directory of the stimulus files and of the trace (trace.txt)
 //   +njobs=K        jobs in jobs.hex            +nstall=K   words in stall.hex (read cyclically)
 //   +nybeats=K      result beats to wait for    +maxcyc=K   give up after K cycles (`T` line)
+//   +period=PS +tlat=PS +tbeat=PS   the clock's period and the memory's two times in ps (below)
 // Compile with +define+GEMM_NETLIST around a gate netlist of the design (its parameters are fixed by the synthesis).
 //
 // Files (hex, one word per line): jobs.hex {x beats[32], image beats[32], image base[32], hi, lo, zp, shift[8],
 // mul, batch, lgn[8]}; mem.hex, the images back to back, one beat per line; x.hex, the activation beats;
 // stall.hex, bit k pauses channel k (job_valid, rq_ready, rd_valid, x_valid, y_ready) in that cycle.
 //
-// The memory: one burst at a time. A request is accepted only when no burst is outstanding; the first beat is
-// valid LAT cycles after the request's transfer (later when paused), the others follow at full rate; a burst reads
-// the image of the job that was current when its request was accepted (the image changes in the cycle after a job
-// is accepted). While rd_valid, x_valid or job_valid is 0 the lines of that channel carry garbage.
+// The memory lives in TIME (+period, +tlat, +tbeat, integers in ps): one burst at a time. A request is accepted only
+// when no burst is outstanding; a request accepted at clock edge c (time c*period) has its beat k valid at the first
+// edge at or after c*period + tlat + k*tbeat (later when paused, and at most one beat per cycle: the port); a beat
+// the design does not take waits. A burst reads the image of the job that was current when its request was accepted
+// (the image changes in the cycle after a job is accepted). While rd_valid, x_valid or job_valid is 0 the lines of
+// that channel carry garbage. Without the three arguments: period 1, tlat LAT, tbeat 1 (LAT cycles, full rate).
 module gemm_tb #(
   parameter int LGE = 2,
   parameter int LAT = 3,
@@ -59,7 +62,8 @@ module gemm_tb #(
   string  dir;
   integer fd, njobs, nstall, nybeats, maxcyc;
   integer cyc, jnext, jcur, xnext, xlimit, ygot, tail, done;
-  integer b_act, b_wait, b_left, b_ptr;          // the outstanding burst
+  integer b_act, b_req, b_k, b_left, b_ptr;      // the outstanding burst: its request's edge, beats taken, left
+  longint period_ps, tlat_ps, tbeat_ps;          // the clock's period and the memory's two times
   integer img_base, img_size, img_base_n, img_size_n;
   logic [63:0] lfsr;
   logic [7:0]  st;
@@ -90,13 +94,16 @@ module gemm_tb #(
     if (!$value$plusargs("nstall=%d", nstall)) nstall = 1;
     if (!$value$plusargs("nybeats=%d", nybeats)) nybeats = 0;
     if (!$value$plusargs("maxcyc=%d", maxcyc)) maxcyc = 100000;
+    if (!$value$plusargs("period=%d", period_ps)) period_ps = 1;
+    if (!$value$plusargs("tlat=%d", tlat_ps)) tlat_ps = LAT;
+    if (!$value$plusargs("tbeat=%d", tbeat_ps)) tbeat_ps = 1;
     $readmemh({dir, "/jobs.hex"}, jobs);
     $readmemh({dir, "/mem.hex"}, mem);
     $readmemh({dir, "/x.hex"}, xs);
     $readmemh({dir, "/stall.hex"}, stall);
     fd = $fopen({dir, "/trace.txt"}, "w");
     cyc = 0; jnext = 0; jcur = -1; xnext = 0; xlimit = 0; ygot = 0; tail = 0; done = 0;
-    b_act = 0; b_wait = 0; b_left = 0; b_ptr = 0;
+    b_act = 0; b_req = 0; b_k = 0; b_left = 0; b_ptr = 0;
     img_base = 0; img_size = 0; img_base_n = 0; img_size_n = 0;
     lfsr = 64'h1234_5678_9ABC_DEF1;
     rst = 1'b1;
@@ -148,13 +155,13 @@ module gemm_tb #(
             $fwrite(fd, "E %0d the request (%0d beats at %0d) leaves the job's image\n", cyc, rq_len, rq_addr);
             b_left = 0;                                     // not served: the run times out
           end else begin
-            b_act = 1; b_wait = LAT; b_left = int'(rq_len); b_ptr = img_base + int'(rq_addr);
+            b_act = 1; b_req = cyc; b_k = 0; b_left = int'(rq_len); b_ptr = img_base + int'(rq_addr);
           end
         end
         if (rd_valid && rd_ready) begin
           $fwrite(fd, "D %0d\n", cyc);
           e_rdv = 1'b0;
-          b_left = b_left - 1; b_ptr = b_ptr + 1;
+          b_left = b_left - 1; b_ptr = b_ptr + 1; b_k = b_k + 1;
           if (b_left == 0) b_act = 0;
         end
         if (x_valid && x_ready) begin
@@ -178,8 +185,9 @@ module gemm_tb #(
           e_lgn = lfsr[3:0]; e_batch = lfsr[19:4]; e_mul = lfsr[35:20]; e_shift = lfsr[41:36];
           e_zp = lfsr[57:42]; e_lo = lfsr[47:32]; e_hi = lfsr[63:48];
         end
-        if (b_act != 0 && b_wait > 0) b_wait = b_wait - 1;
-        if (b_act != 0 && b_wait == 0 && !e_rdv && !st[2]) begin
+        // beat b_k may be valid at the next edge, cyc + 1, when (cyc + 1 - b_req) * period >= tlat + b_k * tbeat
+        if (b_act != 0 && !e_rdv && !st[2]
+            && longint'(cyc + 1 - b_req) * period_ps >= tlat_ps + longint'(b_k) * tbeat_ps) begin
           e_rdv = 1'b1;
           e_rdd = mem[b_ptr];
         end

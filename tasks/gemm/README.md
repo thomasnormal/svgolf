@@ -122,12 +122,20 @@ holds valid and its payload until then. Every output is a register.
 - **Job.** `N = 2^job_lgn` with `E <= N <= 32*E` (128 to 4096 at the scored point), `1 <= batch`,
   `lo <= hi`. `round` is half up: $\operatorname{round}(\sigma M / 2^s) = \lfloor (\sigma M + 2^{s-1}) / 2^s \rfloor$
   for $s \ge 1,$ and $\sigma M$ for $s = 0.$
-- **Memory.** It is addressed in beats and holds the job's weights in the entry's
-  [declared layout](#the-memory-layout). Bursts are sequential: a request is accepted only when the previous
-  burst has ended, the first beat is valid no earlier than `LAT` cycles after the request's transfer, and the later
-  beats follow at full rate or slower. The image changes in the cycle after a job is accepted, and nothing of an
-  earlier job stays.
-- **Activations.** After its job is accepted, vector by vector, `N/E` beats per vector.
+- **Memory.** It is off chip, so it is timed in picoseconds, not in the design's cycles: it does not get faster or
+  slower with the design's clock (decided 2026-11-30). It is addressed in beats and holds the job's weights in the
+  entry's [declared layout](#the-memory-layout). Two constants of the task time it: $T_\mathit{LAT}$ = 40,000 ps from
+  a request's transfer to its first beat, and $T_\mathit{BEAT}$ = 1,875 ps between consecutive beats of a burst (a
+  beat of the scored width, 2,048 bits: about a bit per picosecond). Bursts are sequential: a request is accepted
+  only when the previous burst has ended. With the design's clock period $P$ ([Scoring](#scoring)), a request
+  transferred at the clock edge at time $cP$ has its beat $k$ valid no earlier than the first edge at or after
+  $cP + T_\mathit{LAT} + k\,T_\mathit{BEAT}$. The port moves at most one beat per cycle, and a beat the design has
+  not taken waits for it. The parameter `LAT` is the first beat's latency in whole cycles,
+  $\lceil T_\mathit{LAT} / P \rceil$: no beat comes earlier. The image changes in the cycle after a job is accepted,
+  and nothing of an earlier job stays.
+- **Activations.** After its job is accepted, vector by vector, `N/E` beats per vector. The activation source and the
+  result sink are the neighbouring layers on the same chip and share its clock, so these two streams are timed in
+  cycles. Off-chip resources are in time; on-chip neighbours are in cycles.
 - **Results.** Every `(y_vec, y_row)` of a job exactly once, in any order, all of a job before any of the next.
   A result beat is `E` consecutive rows of one vector, whatever the design's own tile.
 - **Timing.** The environment may pause any channel for any finite time and drives garbage on data lines whose
@@ -145,8 +153,9 @@ holds valid and its payload until then. Every output is a register.
   a one-cycle read; it must not be read and written in the same cycle. Its table area is counted.
 - Run-time `/ % **` are banned, as in every task. Weights in a transformed basis, a reduced activation range and
   rounded block sums are not the task: the sums are exact.
-- The design text must be legal at every `LGE` from 2 to 7 and every `LAT` from 1 to 64: the check runs it at
-  small `LGE`. A `generate` on the parameters is allowed.
+- The design text must be legal at every `LGE` from 2 to 7 and every `LAT` from 1 to 1024: the check runs it at
+  small `LGE`, and at the scored parameters `LAT` follows from the clock period, so the range covers every period the
+  ASAP7 view allows (no published design reads `LAT`). A `generate` on the parameters is allowed.
 
 ### The memory layout
 
@@ -218,11 +227,25 @@ stdout (and into the `--json` file). A pass exits with status 0 and its result s
 `"unproved_ok": true` and `"accepted": false`: `accepted` is false for every gemm entry, because the task has no
 statement yet and nothing is accepted without a proof. A scored run's last line on stderr is its composed score
 (`composed (asap7 cells only, unproved): ... mm2*ms per job`). A failure exits with status 1, its stage in `"stage"`
-and the reason in `"errors"`.
+and the reason in `"errors"`. A `--no-score` run measures no period: it runs the scored parameters' jobs at the
+declaration's `period_ps`, else at `--period-ps P`, else at a notional $T_\mathit{BEAT}$ = 1,875 ps, and then its
+result's `notes` say that those cycle counts are a preview.
 
-`design.json` is the entry's declaration: `{"cycles": "<formula>", "layout": null}`. `cycles` is the number of
-cycles from one job's last result beat to the next job's, identical jobs back to back at nominal timing, as a
-formula in `n`, `batch`, `e`, `lat` (integers, `+ - * // %`, `min`, `max`, `ceil_div`).
+`design.json` is the entry's declaration: `{"cycles": "<formula>", "layout": null}`, and optionally `"period_ps": P`
+([Scoring](#scoring): a clock slower than the design's own). `cycles` is the number of cycles from one job's last
+result beat to the next job's, identical jobs back to back at nominal timing, as a formula in `n`, `batch`, `e`,
+`period`, `tlat`, `tbeat` and `lat` (integers, `+ - * // %`, `min`, `max`, `ceil_div`, at most 4,000 characters;
+`period`, `tlat`, `tbeat` are $P$, $T_\mathit{LAT}$ and $T_\mathit{BEAT}$ in ps, and `lat` is
+`ceil_div(tlat, period)`).
+The formula describes the design at every legal `(n, batch, e)` and memory timing, not only at the checked jobs:
+the check also runs jobs drawn at random, and a formula fitted to the fixed ones fails there (decided 2026-11-30).
+
+A burst of $L$ beats requested at edge $c$, whose beats the design takes from edge $c + W$ on as soon as each is
+valid, ends at edge
+$$c + \max\bigl(\max(W, \mathit{lat}) + L - 1,\ \lceil (T_\mathit{LAT} + (L-1)\,T_\mathit{BEAT}) / P \rceil\bigr):$$
+the port's bound or the memory's, whichever is later. A formula written for a memory of a beat per cycle needs this
+one change for each burst that can be on its critical path; par's [`par.json`](reference/par.json) is an example
+(`ceil_div(tlat+(e-1)*tbeat,period)`, a tile's burst of `e` beats).
 
 | stage | what it checks | at |
 |---|---|---|
@@ -231,27 +254,39 @@ formula in `n`, `batch`, `e`, `lat` (integers, `+ - * // %`, `min`, `max`, `ceil
 | hier | the [hierarchy rule](#scoring); every module synthesized once | the scored parameters |
 | explore: results | every result beat once and right, requests inside the image, valid held, from random power-up states under random pauses; one job list has a job per shift 0 to 63 | every check point |
 | explore: independence | the same run on data of another kind has the same schedule, cycle for cycle | every check point |
-| explore: cycles | the declared formula equals the measured cycles per job | every check point |
+| explore: cycles | the declared formula equals the measured cycles per job, at every memory timing of the point | every check point |
+| explore: drawn jobs | three jobs drawn at random (the size, the batch, the memory timing; a rating run draws from a salt the submitter does not know), each run twice with identity weights: every result right, and the declared formula equals the measured cycles | every check point |
+| explore: boundary rows | jobs whose every row's exact sum sits on a decision edge of the output stage: `sum*M` on and around every power of two with all lower bits zero or one, the rounding's half-way points, the clamp's edges (decided 2026-12-01: a stage that drops a group of high bits fails only there) | `(2, 3)`, `(3, 2)`, `(4, 5)` and the scored parameters |
 | explore: the scored job | the scored job itself, twice back to back at nominal timing, with identity weights: every result right, and its measured cycles equal to the declared formula | the scored parameters |
 | explore: netlist | the result runs on the gate netlist of the pinned passes, hierarchy kept as for the score | `LGE = 2, LAT = 3` |
 
-The check points are `(LGE, LAT) = (2, 3), (2, 1), (3, 2)`, beats of 4 and 8 entries and layers of 4 to 128 rows,
-and the scored parameters `(7, 32)` themselves. There the design text as it is scored runs short jobs (`N = 128`,
-`256` and `4096`, one to three vectors) and then the scored job, `N = 4096` with a batch of 4096, twice. With
-identity weights the reference's sums are the activations, so that job can be judged; its cycle count is measured,
-and the declared formula must give the same number. `--no-score` leaves this run out, and with it the hierarchy rule
-(stage `hier`), the netlist run and the score.
+The check points are `(LGE, LAT) = (2, 3), (2, 1), (3, 2), (4, 5)`, beats of 4 to 16 entries and layers of 4 to 512
+rows, and the scored parameters, `LGE = 7` with `LAT` = $\lceil 40000 / P \rceil$. A small point has no clock period
+of its own, so it runs under four notional memory timings: a beat per cycle (`period` 1,000, `tlat` 1,000 `LAT`,
+`tbeat` 1,000 ps), a beat per 1.5 cycles, a beat per 2.5 cycles with the first beat 0.3 of a cycle short of `LAT`,
+and $T_\mathit{BEAT}$ at a clock near the board's fastest (`period` 1,652, `tlat` 1,652 `LAT` - 100, `tbeat` 1,875
+ps); the result runs take them in turn and the cycle formula must hold at all four. The point at `LGE = 4` also runs
+two jobs of 512 and 256 rows with hundreds of vectors (identity weights), so that a design's text at a size between
+the small points and the scored one is simulated too, and the point `(2, 1)` runs two jobs of 4 rows with 4,097
+vectors (the first batch a 12-bit vector index cannot hold) and with 65,535, the largest legal batch (decided
+2026-12-01). The boundary rows run at layers of 32 E rows and, at the scored parameters, of 1,024 rows, where a
+row's sum times `M` reaches the top bits of the output stage's product. At the scored parameters every run has the
+memory at the entry's period: the design text as it is scored runs short jobs (`N = 128`, `256` and `4096`, one to
+three vectors), the drawn jobs, and then the scored job, `N = 4096` with a batch of 4096, twice; every entry sees
+the same jobs there. With identity weights the reference's sums are the activations, so that job can be judged; its
+cycle count is measured, and the declared formula must give the same number. `--no-score` leaves this run out, and
+with it the hierarchy rule (stage `hier`), the netlist run and the score.
 
 ### What each step costs
 
-Measured on par, on a loaded shared Linux machine (64 cores at a load of about 100, every process at the lowest
+Measured on par, on a loaded shared Linux machine (64 cores at a load of 100 to 200, every process at the lowest
 priority); a laptop may well be faster. On Linux add `--sandbox off` to the two `check.py` lines.
 
 | step | time | memory |
 |---|---|---|
 | one module weighed alone | 2 to 3 min | under 0.3 GB |
 | the hierarchy rule alone | 2 to 2.5 min | under 0.3 GB |
-| the cheap check | 6 to 9 min | about 2 GB |
+| the cheap check | 11 to 16 min | about 2 GB |
 | the scored run | 45 to 60 min | 2 to 3 GB |
 
 ```bash
@@ -261,26 +296,31 @@ python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --no-s
 python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --json result.json   # the scored run
 ```
 
-Of the scored run, the scored job alone takes 30 to 35 minutes, and it prints nothing while it runs.
+Of the scored run, the scored job alone takes 30 to 35 minutes, and it prints nothing while it runs. Most of the
+cheap check's time is the scored parameters' point: its build, two job lists with the second data set, and three
+drawn jobs. A design that declares no `period_ps` is synthesized twice when its measured period moves `LAT` (par:
+from 22 at the notional 1,875 ps to 19 at its 2,122), a few minutes more.
 
 ## The golfing loop
 
 Change one module of your copy, then:
 
-1. weigh that module alone (`score/hier.py design.sv --top <module>`): its cells, area and own period. The board's
-   period is the slowest module's (par's is `gemm_row`'s, 2,119 ps), so a faster module moves the score only if it
-   was the slowest;
+1. weigh that module alone (`score/hier.py design.sv --top <module>`): its cells, area and own period, as an
+   estimate, since the same text can map differently inside the whole design ([Scoring](#scoring)). The board's
+   period is the slowest module's (par's is `gemm_row`'s, 2,119 ps) unless the declaration asks for a slower clock,
+   so a faster module moves the score only if it was the slowest;
 2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run reaches it only
    after five to eight minutes of synthesis;
 3. run the cheap check: every result right at every check point, the declared cycles, the same schedule on other data.
-   A change of schedule needs a new cycle formula in the declaration; par's is in
-   [`par.json`](reference/par.json);
+   A change of schedule needs a new cycle formula in the declaration, true at every legal job (the check draws jobs
+   at random) and at every memory timing; par's is in [`par.json`](reference/par.json);
 4. only then the scored run.
 
 ## Submitting an entry
 
 Open a pull request with three files: the design, `tasks/gemm/reference/<name>.sv`; its declaration,
-`tasks/gemm/reference/<name>.json` (the cycle formula and the layout, in the format above); and a writeup,
+`tasks/gemm/reference/<name>.json` (the cycle formula, the layout and, if the design runs its clock slower than its
+own period, `period_ps`, in the format above); and a writeup,
 `leaderboard/explore/writeups/gemm/<name>.html`, in a record writeup's form: a first line `<h1>title</h1>`, then what
 the idea is, why it scores as it does and what did not work (start from `leaderboard/writeups/TEMPLATE.html`;
 README.md, "Writeups"). Give your handle, a note of at most 300 characters and the tools or AI systems that helped in
@@ -302,7 +342,8 @@ No entry of this task is proved. The check is a simulation, and a wrong design c
 
 - At the scored parameters, dense weights run only on short jobs; the scored job runs with identity weights. A
   design that is wrong only for dense weights on a large layer with a large batch passes.
-- The stimulus is a fixed function of the task, the point and the seed, so a design can be fitted to it.
+- The stimulus of the result runs is a fixed function of the task, the point and the seed, so a design can be
+  fitted to it (the drawn jobs of a rating run are not known in advance, but they run with identity weights).
 - Data-independence is checked on two data sets per run, not for every data set.
 - The gate netlist is simulated at `LGE = 2` only. At the scored parameters the source text is simulated and the
   netlist is weighed.
@@ -313,17 +354,31 @@ A proof closes the first four; a placed-and-routed score closes the last.
 ## Scoring
 
 $$
-\text{score} = \text{area} \times \text{cycles} \times \text{period}
+\text{score} = \text{area} \times \text{cycles} \times P
 $$
 
-in mm²·ms per job (lower is better), at the scored job `N = 4096`, `batch = 4096`, `LGE = 7`, `LAT = 32`, on the ASAP7 cells-only view. The score is
+in mm²·ms per job (lower is better), at the scored job `N = 4096`, `batch = 4096`, `LGE = 7`, with the memory at
+$T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, on the ASAP7 cells-only view. The score is
 **composed** ([`score/hier.py`](../../score/hier.py)), because a design of this size cannot be flattened:
 
 - **area**: every distinct module is synthesized once by the pinned passes, hierarchy kept; the area is the sum of
   instances times each module's own cells, plus the catalogue blocks at their table areas.
-- **period**: the longest of the modules' own register-to-register periods at the scored parameters (each
-  module alone, its child instances cut at their pins).
-- **cycles**: the declared formula at the scored job.
+- **period** $P$, the **effective period**: the **composed period**, the longest of the modules' own
+  register-to-register periods at the scored parameters (each module alone, its child instances cut at their pins),
+  or the declaration's `period_ps` when that is longer: a design may run its clock slower than its critical path,
+  never faster. $P$ is the period everywhere: the memory's timing in cycles follows from it (`LAT` too), the cycle
+  formula is evaluated at it, and the score multiplies by it. The record keeps the $P$ it was made with.
+- **cycles**: the declared formula at the scored job and $P$, which the check confirms by running that job with the
+  memory at $P$.
+
+Why the memory is timed in picoseconds (decided 2026-11-30). The score is the time of a job, cycles times period. A
+memory specified in cycles would speed up with the design's clock: a design that shortened its period got a faster
+memory for nothing, although an off-chip memory does not change with the chip's clock. With the two constants above
+the memory delivers a beat per 1,875 ps: faster than par's clock, and a little slower than the fastest entries'.
+Most designs published so far hide their weight loads behind compute, so their cycle counts do not depend on the
+memory at today's periods; they start waiting on it only at periods well below today's (s2, which waits for each
+burst's first beat, is the exception). A design whose period is longer than $T_\mathit{BEAT}$ cannot use the
+memory's full rate through a port of one beat per cycle: that is a limit of its own port.
 
 The composition is meaningful because of the **hierarchy rule**: in every module below the top, each output is a
 register output, a child instance's output or a module input passed through, and each input of a child instance is
@@ -333,13 +388,22 @@ No combinational path then crosses a module boundary inside logic.
 What the composed score leaves out: wires, the clock tree, the delay of nets that fan out across module
 boundaries (their buffers are counted as area), the clock-to-output time of a register whose path continues in
 another module (a module's inputs are timed from 0), and a catalogue block's own clock-to-output and setup times.
-A placed-and-routed score of hardened blocks is the next stage.
+The memory's beat is as wide as the activation and result beats (`16*E` bits), so a design cannot widen its port
+to read faster than a beat per cycle; and the memory has one channel. A placed-and-routed score of hardened blocks
+is the next stage.
+
+A module's netlist is not yet a function of its own text alone. The pinned passes synthesize all of a design's
+modules in one run, and the order in which that run creates and names logic reaches the gate mapper, so the same
+module text can map faster or slower beside other modules or in another module order: measured 2026-12-01, one cell
+module at 1,652 ps in one entry's file, 1,716 ps in another's (the same text, and the same text after the first
+stage) and 1,879 ps weighed alone as in step 1 of [the golfing loop](#the-golfing-loop).
 
 ## What a proof will have to show
 
 The statement is not written yet. It will say, for every `LGE` and `LAT` in range, from every power-up state, for
 every sequence of legal jobs and every legal timing of the environment, with the memory holding the declared
-layout of each job's weights:
+layout of each job's weights (the memory's timing in picoseconds decides the cycle count, not correctness: every
+timing it allows is a legal timing at `LAT` = $\lceil T_\mathit{LAT} / P \rceil$):
 
 1. the result stream of every job is the reference's: each position once, with `oracle.py`'s value;
 2. every requested beat lies in the job's image;

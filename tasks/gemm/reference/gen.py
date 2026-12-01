@@ -608,18 +608,23 @@ module gemm #(parameter int LGE = 2, parameter int LAT = 3) (
 endmodule
 """
 
+LAST_BEAT = "ceil_div(tlat+(e-1)*tbeat,period)"     # the edge, after its request, of a tile burst's last beat's time
+
+
 def par_cycles():
-    """par's steady-state cycles per job, as the declaration's formula (names n, batch, e, lat).
+    """par's steady-state cycles per job, as the declaration's formula (names n, batch, e, lat, period, tlat, tbeat).
 
     A job runs in chunks of c <= 2 e vectors. A chunk: the activations in (c beats per vector block, or the first
     tile's load when that is longer); per row block its n/e passes, one per `slot` cycles (the c vectors and an idle
     cycle, or the next tile's load: lat, then e beats that must wait for the swap to cross the array); between row
-    blocks the array drains and the c sums are read out; a few cycles of pipeline at the end."""
+    blocks the array drains and the c sums are read out; a few cycles of pipeline at the end. The memory is timed in
+    picoseconds (decided 2026-11-30): a tile's burst of e beats ends no earlier than LAST_BEAT edges after its request,
+    so each load term is the larger of the port's bound and that one (the task README's lemma)."""
     nb = "(n//e)"
-    load = "(e+max(lat+2,4,e))"
+    load = f"max(e+max(lat+2,4,e),{LAST_BEAT}+3)"
 
     def chunk(c):
-        return (f"(max({c}*{nb},max(lat+1,3)+e)+{nb}*({nb}-1)*max({c}+1,{load})"
+        return (f"(max({c}*{nb},max(lat+1,3)+e,{LAST_BEAT}+2)+{nb}*({nb}-1)*max({c}+1,{load})"
                 f"+({nb}-1)*max(2*{c}+2*e+5,{load})+2*{c}+2*e+13)")
     return f"(batch//(2*e))*{chunk('(2*e)')}+min(batch%(2*e),1)*{chunk('(batch%(2*e))')}+1"
 

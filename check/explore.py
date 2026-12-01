@@ -4,21 +4,31 @@
 For a task of kind `explore-stream` (tasks/gemm) there is no trusted statement yet, so nothing here is a proof.
 What the stage does, for each point of task.json `explore.points` (a point is the top module's parameters):
 
+  memory       the external memory is timed in picoseconds (decided 2026-11-30): a request accepted at clock edge c
+               has its beat k valid at the first edge at or after c*period + tlat + k*tbeat, at most one beat per
+               cycle (the environment's run-time arguments +period, +tlat, +tbeat). A small point runs under the
+               task's notional timings (`explore.timings`); the point marked `"memory": "scored"` is the scored
+               parameters at the clock period given (the effective period, check.py), LAT = ceil(tlat / period),
+               its random sources keyed on LGE alone so that every entry sees the same jobs there.
   build        Verilator compiles the design with the task's environment (tasks/<t>/env/tb.sv: the external
                memory, the activation source, the result sink) and the behavioural models of the SRAM catalogue;
                every register and memory word starts at a random value (`--x-initial unique`, a seed per run).
-  results      per seed, a job list from the oracle with random pauses on every channel: every result beat
-               exactly once with the reference's data, every request inside the job's image, no valid or payload
-               dropped before its transfer, no read and write of one SRAM block in a cycle (oracle `check_trace`).
-               A job list may be the oracle's `sweep`: one job per shift 0..63 of the output stage.
+  results      per seed, a job list from the oracle with random pauses on every channel, under one of the point's
+               memory timings in turn: every result beat exactly once with the reference's data, every request
+               inside the job's image, no valid or payload dropped before its transfer, no read and write of one
+               SRAM block in a cycle, every memory beat no earlier than its time (oracle `check_trace`). A job list
+               may be the oracle's `sweep`: one job per shift 0..63 of the output stage.
   independence the same run again on OTHER weights and activations, of another KIND for every job (the same jobs'
                sizes and layer parameters, the same pauses, the same power-up seed): the request stream, every
                valid and ready the design drives and the result positions must be equal cycle for cycle (oracle
                `control_trace`).
-  cycles       identical jobs back to back at nominal timing (no pause, first beat exactly LAT cycles after the
-               request): the cycles between consecutive jobs' last result beats must be steady and equal the
-               entry's declared formula (`cycles`, in n, batch, e, lat), which the score evaluates at the scored
-               job.
+  cycles       identical jobs back to back at nominal timing (no pause, every beat at its earliest time), at every
+               memory timing of the point: the cycles between consecutive jobs' last result beats must be steady
+               and equal the entry's declared formula (`cycles`), which the score evaluates at the scored job.
+  drawn jobs   a few jobs drawn at random at every point from the run's salted source (`draws`: the scale, the batch
+               within a work bound, one of the point's timings), each run twice with identity weights: the formula
+               must give their cycles too. A formula describes the design at every legal job, not only at the
+               checked shapes.
   scored job   at the point marked `scored_job` (the scored parameters): the SCORED JOB itself, twice back to back
                at nominal timing, with identity weights (the reference's sums are then the activations, so the
                job of 4096 x 4096 x 4096 can be judged): every result right, and the cycles from the first job's
@@ -30,11 +40,14 @@ text as it is scored (16,384 cells in the plain array) on short jobs up to the l
                write with the hierarchy kept, as for the score (SRAM blocks as their models): the scored cells'
                flow, not the source.
 
-The declaration (`--declare FILE`, JSON): {"cycles": "<formula>", "layout": null | {...}}; the layout is the
-oracle's (`check_layout`). A formula uses the names n, batch, e, lat, integers, + - * // %, parentheses, and
-min(...), max(...), ceil_div(a, b).
+The declaration (`--declare FILE`, JSON): {"cycles": "<formula>", "layout": null | {...}, "period_ps": P}; the layout
+is the oracle's (`check_layout`); `period_ps` is optional (a design may declare a clock slower than its composed
+period, never faster: check.py takes the larger). A formula uses the names n, batch, e, lat, period, tlat, tbeat
+(period, tlat, tbeat in ps; lat = ceil(tlat / period)), integers, + - * // %, parentheses, and min(...), max(...),
+ceil_div(a, b); at most 4,000 characters.
 
     python3.12 check/explore.py tasks/gemm design.sv --declare design.json [--work DIR] [--no-scored-job]
+        [--period-ps P]
 
 Exit status 0: every check passed; 1: a check failed; 3: infrastructure. The result JSON goes to stdout.
 """
@@ -45,6 +58,7 @@ import importlib.util
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -134,14 +148,18 @@ def sram_models(kind="sim", table=None):
 
 
 # ------------------------------------------------------------------------------------------- the declaration
-ALLOWED_NAMES = ("n", "batch", "e", "lat")
+ALLOWED_NAMES = ("n", "batch", "e", "lat", "period", "tlat", "tbeat")
 
 
 def _formula_fn(text):
-    """The cycle formula as a function of (n, batch, e, lat). Raises ValueError on anything outside the grammar."""
-    if not isinstance(text, str) or len(text) > 2000:
-        raise ValueError("the cycle formula is a string of at most 2000 characters")
-    tree = ast.parse(text, mode="eval")
+    """The cycle formula as a function of (n, batch, e, lat, period, tlat, tbeat). Raises ValueError on anything outside
+    the grammar."""
+    if not isinstance(text, str) or len(text) > 4000:
+        raise ValueError("the cycle formula is a string of at most 4000 characters")
+    try:
+        tree = ast.parse(text, mode="eval")
+    except (RecursionError, MemoryError):
+        raise ValueError("the cycle formula nests too deeply")
 
     def ev(node, env):
         if isinstance(node, ast.Expression):
@@ -173,10 +191,16 @@ def _formula_fn(text):
             if len(args) < 2:
                 raise ValueError(f"{node.func.id}(...) takes at least two arguments")
             return (min if node.func.id == "min" else max)(args)
-        raise ValueError("the cycle formula uses the names n, batch, e, lat, integers, + - * // %, parentheses, "
+        raise ValueError("the cycle formula uses the names n, batch, e, lat, period, tlat, tbeat, integers, + - * // %, "
+                         "parentheses, "
                          "min(...), max(...) and ceil_div(a, b); not `" + ast.unparse(node)[:60] + "`")
-    ev(tree, dict.fromkeys(ALLOWED_NAMES, 8))       # every node is checked once, before any use
-    return lambda n, batch, e, lat: ev(tree, {"n": n, "batch": batch, "e": e, "lat": lat})
+    try:
+        ev(tree, dict.fromkeys(ALLOWED_NAMES, 8))   # every node is checked once, before any use
+    except RecursionError:
+        raise ValueError("the cycle formula nests too deeply (write long sums with fewer levels, e.g. in max(...))")
+    return lambda n, batch, e, lat, period=1, tlat=None, tbeat=1: ev(
+        tree, {"n": n, "batch": batch, "e": e, "lat": lat, "period": period, "tlat": lat * period if tlat is None else tlat,
+               "tbeat": tbeat})
 
 
 def load_declare(path, oracle):
@@ -188,8 +212,11 @@ def load_declare(path, oracle):
             d = json.load(fh)
     except (OSError, ValueError) as e:
         return None, f"cannot read the declaration {os.path.basename(path)}: {e}"
-    if not isinstance(d, dict) or set(d) - {"cycles", "layout", "note"}:
-        return None, "the declaration is an object with the keys cycles, layout (and note)"
+    if not isinstance(d, dict) or set(d) - {"cycles", "layout", "note", "period_ps"}:
+        return None, "the declaration is an object with the keys cycles, layout, period_ps (and note)"
+    if d.get("period_ps") is not None and not (isinstance(d["period_ps"], int) and not isinstance(d["period_ps"], bool)
+                                               and 1 <= d["period_ps"] <= 1000000):
+        return None, "the declared period (period_ps) is an integer number of ps, 1 to 1,000,000"
     if d.get("layout") is not None:
         why = oracle.check_layout(d["layout"])
         if why:
@@ -199,7 +226,7 @@ def load_declare(path, oracle):
             _formula_fn(d["cycles"])
         except (ValueError, SyntaxError) as e:
             return None, f"the declared cycle formula: {e}"
-    return {"cycles": d.get("cycles"), "layout": d.get("layout")}, None
+    return {"cycles": d.get("cycles"), "layout": d.get("layout"), "period_ps": d.get("period_ps")}, None
 
 
 def width_at(expr, params):
@@ -221,8 +248,15 @@ def width_at(expr, params):
     return ev(ast.parse(str(expr), mode="eval"))
 
 
-def cycles_at(declare, point, lgn, batch):
-    return _formula_fn(declare["cycles"])(1 << lgn, batch, 1 << point["LGE"], point["LAT"])
+def memory_lat(memory):
+    """lat, the first beat's latency in whole cycles: ceil(tlat / period)."""
+    return -(-memory["tlat"] // memory["period"])
+
+
+def cycles_at(declare, point, lgn, batch, memory=None):
+    mem = memory or {"period": 1, "tlat": point["LAT"], "tbeat": 1}
+    return _formula_fn(declare["cycles"])(1 << lgn, batch, 1 << point["LGE"], memory_lat(mem), mem["period"],
+                                          mem["tlat"], mem["tbeat"])
 
 
 # ---------------------------------------------------------------------------------------------- the stimulus
@@ -335,10 +369,13 @@ def model_spec(exe, d):
     return sandbox.exec_spec(exe, read=read, write=[d], label="model"), env
 
 
-def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=900):
-    """Run the model on the stimulus in `d`: (events, SRAM rule violations)."""
+def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=900, memory=None):
+    """Run the model on the stimulus in `d`: (events, SRAM rule violations). `memory`: the memory's timing
+    ({"period", "tlat", "tbeat"}, ps); None: the environment's default (LAT cycles, full rate)."""
     cmd = [exe, f"+dir={d}", f"+njobs={njobs}", f"+nstall={nstall}", f"+nybeats={nybeats}", f"+maxcyc={maxcyc}",
            "+verilator+rand+reset+2", f"+verilator+seed+{seed % 2147483646 + 1}"]
+    if memory:
+        cmd += [f"+period={memory['period']}", f"+tlat={memory['tlat']}", f"+tbeat={memory['tbeat']}"]
     spec = None
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
     if sandbox.policy().active:
@@ -364,11 +401,13 @@ def seed_rng(task, point, seed, what, salt=None):
     return random.Random(int.from_bytes(hashlib.sha256(text.encode()).digest(), "big"))
 
 
-def max_cycles(job_list, point, cfg):
+def max_cycles(job_list, point, cfg, memory=None):
     """A generous bound on a run's length (a design slower than this times out); the environment counts cycles in a
-    32-bit integer."""
+    32-bit integer. A slow memory (a beat every tbeat/period cycles) stretches it."""
     work = sum((j["batch"] + 4) * (1 << 2 * (j["lgn"] - point["LGE"])) for j in job_list)
-    return min(int(cfg.get("slack", 200)) * (work + 64) * (point["LAT"] + (1 << point["LGE"]) + 8), (1 << 31) - 1)
+    lat = memory_lat(memory) if memory else point["LAT"]
+    spread = -(-memory["tbeat"] // memory["period"]) if memory else 1
+    return min(int(cfg.get("slack", 200)) * (work + 64) * (lat + spread * (1 << point["LGE"]) + 8), (1 << 31) - 1)
 
 
 def shape_of(entry):
@@ -376,37 +415,46 @@ def shape_of(entry):
     return entry if isinstance(entry, str) else [tuple(s) for s in entry]
 
 
-def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, independence=True, shapes=None):
+def memory_text(memory):
+    return (f"memory {memory['tlat']} ps to the first beat, {memory['tbeat']} ps a beat, clock {memory['period']} ps"
+            if memory else "memory of LAT cycles, a beat per cycle")
+
+
+def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, independence=True, shapes=None,
+                 timings=None, seedpt=None):
     """The `results` and `independence` checks of one build: a record, or Reject. `shapes`: the point's own job
-    lists (None: the task's)."""
+    lists (None: the task's). `timings`: the point's memory timings, seed s runs under timing s mod their number (None:
+    the environment's default). `seedpt`: what the random sources are keyed on (None: the point)."""
     name = task["name"]
+    seedpt = seedpt or point
     rec = {"seeds": [], "independence": independence}
     shapes = shapes or cfg["shapes"]
     for seed in seeds:
+        memory = timings[seed % len(timings)] if timings else None
         shape = shape_of(shapes[seed % len(shapes)])
-        ctl = lambda: seed_rng(name, point, seed, "ctl")                               # noqa: E731
-        job_list = oracle.jobs(point, seed, shape, ctl(), seed_rng(name, point, seed, "data"))
-        st = oracle.stalls(seed, cfg.get("stall_words", 4096), seed_rng(name, point, seed, "stall"))
+        ctl = lambda: seed_rng(name, seedpt, seed, "ctl")                              # noqa: E731
+        job_list = oracle.jobs(point, seed, shape, ctl(), seed_rng(name, seedpt, seed, "data"))
+        st = oracle.stalls(seed, cfg.get("stall_words", 4096), seed_rng(name, seedpt, seed, "stall"))
         d = os.path.join(work, f"{tag}_s{seed}")
         images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
-        maxc = max_cycles(job_list, point, cfg)
-        puseed = seed_rng(name, point, seed, "powerup").getrandbits(30)
-        events, rules = run_model(exe, d, len(job_list), len(st), nyb, maxc, puseed, oracle)
-        bad = oracle.check_trace(point, job_list, images, events) + rules
+        maxc = max_cycles(job_list, point, cfg, memory)
+        puseed = seed_rng(name, seedpt, seed, "powerup").getrandbits(30)
+        events, rules = run_model(exe, d, len(job_list), len(st), nyb, maxc, puseed, oracle, memory=memory)
+        bad = oracle.check_trace(point, job_list, images, events, memory) + rules
         srec = {"seed": seed, "jobs": [j["tag"] for j in job_list], "cycles": events[-1][1] if events else 0,
-                "result_beats": nyb}
+                "result_beats": nyb, "memory": memory}
         rec["seeds"].append(srec)
         if bad:
             tags = srec["jobs"]
             said = "jobs " + ", ".join(tags) if len(tags) <= 6 else f"{len(tags)} jobs, {tags[0]} to {tags[-1]}"
-            raise Reject(f"{tag}, seed {seed} ({said}): " + "; ".join(bad[:4])
+            raise Reject(f"{tag}, seed {seed} ({said}; {memory_text(memory)}): " + "; ".join(bad[:4])
                          + (f" (and {len(bad) - 4} more)" if len(bad) > 4 else ""), rec)
         if independence:
-            other = oracle.jobs(point, seed, shape, ctl(), seed_rng(name, point, seed, "data2"), data_shift=1)
+            other = oracle.jobs(point, seed, shape, ctl(), seed_rng(name, seedpt, seed, "data2"), data_shift=1)
             d2 = os.path.join(work, f"{tag}_s{seed}_b")
             images2, _, _, _ = write_stimulus(d2, point, other, declare["layout"], st, oracle, cfg.get("_depth"))
-            ev2, rules2 = run_model(exe, d2, len(other), len(st), nyb, maxc, puseed, oracle)
-            bad2 = oracle.check_trace(point, other, images2, ev2) + rules2
+            ev2, rules2 = run_model(exe, d2, len(other), len(st), nyb, maxc, puseed, oracle, memory=memory)
+            bad2 = oracle.check_trace(point, other, images2, ev2, memory) + rules2
             if bad2:
                 raise Reject(f"{tag}, seed {seed}, the second data set: " + "; ".join(bad2[:4]), rec)
             a, b = oracle.control_trace(events), oracle.control_trace(ev2)
@@ -419,78 +467,155 @@ def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, indep
     return rec
 
 
-def cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, shapes=None):
-    """The `cycles` check of one build: identical jobs back to back at nominal timing. `shapes`: the point's own
-    [scale, batch] list (None: the task's)."""
+def cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, shapes=None, timings=None, seedpt=None):
+    """The `cycles` check of one build: identical jobs back to back at nominal timing, at every memory timing of the
+    point (`timings`; None: the environment's default). `shapes`: the point's own [scale, batch] list (None: the
+    task's)."""
     name = task["name"]
+    seedpt = seedpt or point
     out = []
-    for k, (q, batch) in enumerate(shapes or cfg["cycle_shapes"]):
-        shape = [(q, batch)] * 4
-        job_list = oracle.jobs(point, 1000 + k, shape, seed_rng(name, point, k, "cyc-ctl"),
-                               seed_rng(name, point, k, "cyc-data"))
-        for j in job_list[1:]:                                       # identical jobs: the first one's parameters
-            for f in oracle.JOB_FIELDS:
-                j[f] = job_list[0][f]
-        st = oracle.stalls(0, 16, nominal=True)
-        d = os.path.join(work, f"{tag}_c{k}")
-        images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
-        events, rules = run_model(exe, d, len(job_list), len(st), nyb, max_cycles(job_list, point, cfg), 7 + k,
-                                  oracle)
-        bad = oracle.check_trace(point, job_list, images, events) + rules
-        if bad:
-            raise Reject(f"{tag}, nominal timing, 4 jobs of N = E*{1 << q}, batch {batch}: " + "; ".join(bad[:4]))
-        per = oracle.job_period(events, job_list, point["LGE"])
-        row = {"lgn": point["LGE"] + q, "batch": batch, "measured": per}
-        if len(per) != 3 or per[1] != per[2]:
-            raise Reject(f"{tag}: the cycles per job are not steady at N = E*{1 << q}, batch {batch}: consecutive "
-                         f"jobs' last result beats are {per} cycles apart")
-        if declare.get("cycles") is not None:
-            row["declared"] = cycles_at(declare, point, point["LGE"] + q, batch)
-            if row["declared"] != per[2]:
-                raise Reject(f"{tag}: the declared cycle formula gives {row['declared']} at N = {1 << row['lgn']}, "
-                             f"batch {batch}, E = {1 << point['LGE']}, LAT = {point['LAT']}; the simulation measures "
-                             f"{per[2]}")
-        out.append(row)
+    for t, memory in enumerate(timings or [None]):
+        for k, (q, batch) in enumerate(shapes or cfg["cycle_shapes"]):
+            shape = [(q, batch)] * 4
+            job_list = oracle.jobs(point, 1000 + k, shape, seed_rng(name, seedpt, k, "cyc-ctl"),
+                                   seed_rng(name, seedpt, k, "cyc-data"))
+            for j in job_list[1:]:                                   # identical jobs: the first one's parameters
+                for f in oracle.JOB_FIELDS:
+                    j[f] = job_list[0][f]
+            st = oracle.stalls(0, 16, nominal=True)
+            d = os.path.join(work, f"{tag}_t{t}_c{k}")
+            images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
+            events, rules = run_model(exe, d, len(job_list), len(st), nyb, max_cycles(job_list, point, cfg, memory),
+                                      7 + k, oracle, memory=memory)
+            bad = oracle.check_trace(point, job_list, images, events, memory) + rules
+            if bad:
+                raise Reject(f"{tag}, nominal timing, 4 jobs of N = E*{1 << q}, batch {batch} ({memory_text(memory)}): "
+                             + "; ".join(bad[:4]))
+            per = oracle.job_period(events, job_list, point["LGE"])
+            row = {"lgn": point["LGE"] + q, "batch": batch, "memory": memory, "measured": per}
+            if len(per) != 3 or per[1] != per[2]:
+                raise Reject(f"{tag}: the cycles per job are not steady at N = E*{1 << q}, batch {batch} "
+                             f"({memory_text(memory)}): consecutive jobs' last result beats are {per} cycles apart")
+            if declare.get("cycles") is not None:
+                row["declared"] = cycles_at(declare, point, point["LGE"] + q, batch, memory)
+                if row["declared"] != per[2]:
+                    raise Reject(f"{tag}: the declared cycle formula gives {row['declared']} at N = {1 << row['lgn']}, "
+                                 f"batch {batch}, E = {1 << point['LGE']}, LAT = {point['LAT']}, "
+                                 f"{memory_text(memory)}; the simulation measures {per[2]}")
+            out.append(row)
     return out
 
 
-def scored_job_run(task, point, exe, oracle, declare, cfg, work, tag, job=None, timeout=5400):
-    """The SCORED JOB itself (task.json `scoring.job`; `job` overrides it in tests), twice back to back at nominal
-    timing, with identity weights and random activations: every result right, and the cycles from the first job's
-    last result beat to the second's equal to the declared formula there. Identity weights make the reference
-    cheap (the sums are the activations), so the job the score is about is run, not extrapolated; what the run does
-    not show is the arithmetic on dense weights at this size (the other runs show it on smaller jobs)."""
+def identity_run(task, point, exe, oracle, declare, cfg, work, tag, job, memory=None, timeout=5400, seedpt=None,
+                 what="the scored job"):
+    """One job twice back to back at nominal timing, with identity weights and random activations (the reference's
+    sums are then the activations, so a job of any size is cheap to judge): every result right, and the cycles from
+    the first job's last result beat to the second's equal to the declared formula. A row, or Reject."""
     name = task["name"]
-    job = job or task["scoring"]["job"]
+    seedpt = seedpt or point
     q, batch = job["lgn"] - point["LGE"], job["batch"]
-    first = oracle.jobs(point, 0, [(q, batch, 15)], seed_rng(name, point, 0, "scored-ctl"),
-                        seed_rng(name, point, 0, "scored-data"))[0]
+    salt = "scored" if what == "the scored job" else f"draw-{job['lgn']}-{batch}"
+    first = oracle.jobs(point, 0, [(q, batch, 15)], seed_rng(name, seedpt, 0, f"{salt}-ctl"),
+                        seed_rng(name, seedpt, 0, f"{salt}-data"))[0]
     if first["tag"].split("-")[0] != "identity":
-        raise InfraError("the oracle's job at shift 15 is not an identity job (the scored-job run needs one)")
+        raise InfraError("the oracle's job at shift 15 is not an identity job (an identity-weight run needs one)")
     job_list = [first, dict(first)]                                  # the same job again: the same weights and vectors
     st = oracle.stalls(0, 16, nominal=True)
-    d = os.path.join(work, f"{tag}_scored")
+    d = os.path.join(work, tag)
     images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
-    declared = cycles_at(declare, point, job["lgn"], batch) if declare.get("cycles") is not None else None
+    declared = cycles_at(declare, point, job["lgn"], batch, memory) if declare.get("cycles") is not None else None
     # two jobs take about twice the declared count; a run that is not done after two and a half times it has failed
-    maxc = min(2 * declared + declared // 2 + 100000, (1 << 31) - 1) if declared else max_cycles(job_list, point, cfg)
-    events, rules = run_model(exe, d, len(job_list), len(st), nyb, maxc, 11, oracle, timeout=timeout)
-    bad = oracle.check_trace(point, job_list, images, events) + rules
+    maxc = (min(2 * declared + declared // 2 + 100000, (1 << 31) - 1) if declared
+            else max_cycles(job_list, point, cfg, memory))
+    events, rules = run_model(exe, d, len(job_list), len(st), nyb, maxc, 11, oracle, timeout=timeout, memory=memory)
+    said = (f"N = {1 << job['lgn']}, batch {batch}, E = {1 << point['LGE']}, LAT = {point['LAT']}, "
+            f"{memory_text(memory)}")
+    bad = oracle.check_trace(point, job_list, images, events, memory) + rules
     if bad:
-        raise Reject(f"{tag}, the scored job (N = {1 << job['lgn']}, batch {batch}, identity weights, nominal timing), "
-                     "twice: " + "; ".join(bad[:4]))
+        raise Reject(f"{tag}, {what} ({said}, identity weights, nominal timing), twice: " + "; ".join(bad[:4]))
     per = oracle.job_period(events, job_list, point["LGE"])
-    row = {"lgn": job["lgn"], "batch": batch, "weights": "identity", "measured": per,
+    row = {"lgn": job["lgn"], "batch": batch, "weights": "identity", "memory": memory, "measured": per,
            "run_cycles": events[-1][1] if events else 0}
     if len(per) != 1:
-        raise Reject(f"{tag}: the scored job's cycles could not be measured (two jobs, {len(per)} intervals)")
+        raise Reject(f"{tag}: the cycles of {what} could not be measured (two jobs, {len(per)} intervals)")
     if declared is not None:
         row["declared"] = declared
         if declared != per[0]:
-            raise Reject(f"{tag}: the declared cycle formula gives {declared} at the scored job (N = {1 << job['lgn']}, "
-                         f"batch {batch}, E = {1 << point['LGE']}, LAT = {point['LAT']}); the simulation of that job "
-                         f"measures {per[0]}")
+            raise Reject(f"{tag}: the declared cycle formula gives {declared} at {what} ({said}); the simulation of "
+                         f"that job measures {per[0]}" + ("" if what == "the scored job" else
+                                                          ". A formula describes the design at every legal job, not "
+                                                          "only at the checked shapes"))
     return row
+
+
+def scored_job_run(task, point, exe, oracle, declare, cfg, work, tag, job=None, timeout=5400, memory=None,
+                   seedpt=None):
+    """The SCORED JOB itself (task.json `scoring.job`; `job` overrides it in tests), twice back to back at nominal
+    timing, with identity weights: every result right, and its cycles equal to the declared formula there. The job the
+    score is about is run, not extrapolated; what the run does not show is the arithmetic on dense weights at this size
+    (the other runs show it on smaller jobs)."""
+    return identity_run(task, point, exe, oracle, declare, cfg, work, f"{tag}_scored", job or task["scoring"]["job"],
+                        memory, timeout, seedpt)
+
+
+def draws(task, point, cfg, pt, timings, seedpt):
+    """The jobs a point runs with identity weights besides its cycle shapes: its fixed `identity_shapes` ([scale,
+    batch]), then `count` jobs drawn from the run's salted source (`pt["draws"]`, else the task's `explore.draws`). A
+    drawn job's scale is uniform over the legal ones and its batch uniform from 1 to the most that keeps
+    batch x (N/E)^2 within the work bound (the point's `work`, else the task's `work_per_entry` x E) and two jobs'
+    activations within the environment's depth. Each job takes one of the point's memory timings. [(lgn, batch,
+    memory)]."""
+    lge, xdepth = point["LGE"], (cfg.get("_depth") or (1 << 18, 1 << 16))[1]
+    out = [(lge + q, b, timings[k % len(timings)] if timings else None)
+           for k, (q, b) in enumerate(pt.get("identity_shapes", []))]
+    spec = dict(cfg.get("draws") or {}, **(pt.get("draws") or {}))
+    count = int(spec.get("count", 0))
+    budget = int(spec["work"]) if "work" in spec else int(spec.get("work_per_entry", 0)) << lge
+    if not count or not budget:
+        return out
+    rng = seed_rng(task["name"], seedpt, 0, "draws")
+    for _ in range(count):
+        q = rng.getrandbits(8) % 6
+        top = max(1, min(65535, budget >> (2 * q), xdepth // (2 << q)))
+        batch = 1 + rng.getrandbits(32) % top
+        memory = timings[rng.getrandbits(8) % len(timings)] if timings else None
+        out.append((lge + q, batch, memory))
+    return out
+
+
+def boundary_runs(task, point, exe, oracle, declare, cfg, work, tag, pt, timings, seedpt, timeout=5400):
+    """The boundary rows (oracle.boundary_jobs, decided 2026-12-01) at each scale of the point's `boundary` list: one
+    run of the jobs back to back under random pauses, every result checked (`timeout`: the wall clock a run may take,
+    an identity run's; seven jobs of 1,024 rows at the scored parameters are long for a slow model). A list of rows,
+    or Reject."""
+    rows = []
+    for q in pt.get("boundary") or []:
+        job_list = oracle.boundary_jobs(point, q)
+        st = oracle.stalls(7, cfg.get("stall_words", 4096), seed_rng(task["name"], seedpt, 0, f"boundary-{q}"))
+        memory = timings[0] if timings else None
+        d = os.path.join(work, f"{tag}_bnd{q}")
+        images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
+        puseed = seed_rng(task["name"], seedpt, 0, f"boundary-powerup-{q}").getrandbits(30)
+        events, rules = run_model(exe, d, len(job_list), len(st), nyb, max_cycles(job_list, point, cfg, memory),
+                                 puseed, oracle, timeout=timeout, memory=memory)
+        bad = oracle.check_trace(point, job_list, images, events, memory) + rules
+        if bad:
+            raise Reject(f"{tag}, the boundary rows at N = {1 << (point['LGE'] + q)} ({len(job_list)} jobs, every "
+                         f"row's sum on a decision edge of the output stage; {memory_text(memory)}): "
+                         + "; ".join(bad[:4]) + (f" (and {len(bad) - 4} more)" if len(bad) > 4 else ""))
+        rows.append({"q": q, "jobs": [j["tag"] for j in job_list], "cycles": events[-1][1] if events else 0})
+    return rows
+
+
+def drawn_runs(task, point, exe, oracle, declare, cfg, work, tag, pt, timings, seedpt):
+    """The cycle formula against the measured cycles at the drawn jobs (`draws`), each run as two identical jobs with
+    identity weights (`identity_run`). A list of rows, or Reject."""
+    rows, fixed = [], len(pt.get("identity_shapes", []))
+    for k, (lgn, batch, memory) in enumerate(draws(task, point, cfg, pt, timings, seedpt)):
+        row = identity_run(task, point, exe, oracle, declare, cfg, work, f"{tag}_d{k}", {"lgn": lgn, "batch": batch},
+                           memory, seedpt=seedpt, what="a fixed identity job" if k < fixed else "a drawn job")
+        rows.append(dict(row, drawn=k >= fixed))
+    return rows
 
 
 def point_text(point):
@@ -512,22 +637,94 @@ def load_oracle(task_dir, task):
     return mod
 
 
-def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, scored_job=True):
+def lat_range(task):
+    """(least, largest) LAT of task.json `parameters` (a range written `1 <= LAT <= 1024`)."""
+    for p in task.get("parameters", []):
+        if p.get("name") == "LAT":
+            m = re.fullmatch(r"\s*(\d+)\s*<=\s*LAT\s*<=\s*(\d+)\s*", p.get("range", ""))
+            if m:
+                return int(m.group(1)), int(m.group(2))
+    raise InfraError("task.json `parameters` gives no range `lo <= LAT <= hi`")
+
+
+def scored_memory(task, period):
+    """The memory's timing at the scored parameters for clock period `period` (ps): task.json `scoring.memory`."""
+    m = task["scoring"]["memory"]
+    return {"period": int(period), "tlat": int(m["tlat_ps"]), "tbeat": int(m["tbeat_ps"])}
+
+
+def notional_period(task):
+    """The period a run without a measured or declared one uses for the scored parameters: T_BEAT (a preview)."""
+    return int(task["scoring"]["memory"]["tbeat_ps"])
+
+
+def scored_params(task, period):
+    """The scored parameters at clock period `period`: task.json `scoring.params` with LAT = ceil(T_LAT / period).
+    Raises ValueError when that LAT is outside the parameter's range."""
+    lat = memory_lat(scored_memory(task, period))
+    lo, hi = lat_range(task)
+    if not lo <= lat <= hi:
+        raise ValueError(f"at a clock period of {period} ps the memory's first beat is {lat} cycles away, outside the "
+                         f"parameter's range {lo} <= LAT <= {hi}")
+    return dict(task["scoring"]["params"], LAT=lat)
+
+
+def point_setup(task, pt, period):
+    """(parameters, memory timings, seed key) of one check point `pt`. A point marked `"memory": "scored"` is the scored
+    parameters at clock period `period`, with one timing (the memory at that period) and its random sources keyed on
+    LGE alone, so that every entry sees the same jobs there; any other point keeps its own LAT and runs under the
+    task's notional timings (`explore.timings`: [period, ps short of LAT whole periods, tbeat])."""
+    cfg = config(task)
+    if pt.get("memory") == "scored":
+        params = scored_params(task, period)
+        return params, [scored_memory(task, period)], {"LGE": params["LGE"]}
+    params = dict(pt["params"])
+    timings = []
+    for per, short, tbeat in pt.get("timings", cfg.get("timings", [])):
+        mem = {"period": int(per), "tlat": int(per) * params["LAT"] - int(short), "tbeat": int(tbeat)}
+        if memory_lat(mem) != params["LAT"]:
+            raise InfraError(f"task.json: the timing {[per, short, tbeat]} gives LAT {memory_lat(mem)} at a point of "
+                             f"LAT {params['LAT']}")
+        timings.append(mem)
+    return params, timings or None, params
+
+
+def points_at(task, period):
+    """The parameters of every check point, the scored ones at clock period `period`."""
+    return [point_setup(task, pt, period)[0] for pt in config(task)["points"]]
+
+
+def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, scored_job=True, period=None,
+        period_source=None):
     """Every simulation check of the design `sv` (the canonical text) under `declare`. `scored_job` False leaves out
     the run of the scored job (minutes; it belongs to the score: check.py --no-score), and the record says so.
+
+    `period`: the clock period (ps) the scored parameters run at, the EFFECTIVE period (check.py: the larger of the
+    declared and the measured composed one); None: the declared `period_ps`, else T_BEAT, said as a preview.
+    `period_source` says which, for the record.
 
     `netlists`: {point text: path of the netlist the pinned passes wrote at that point} for the points marked
     `netlist` (None: the netlist runs are skipped, and the record says so). Returns the record; raises Reject
     (the design's fault) or InfraError."""
     cfg = config(task)
     oracle = load_oracle(task_dir, task)
+    if period is None:
+        period, period_source = ((declare["period_ps"], "declared") if declare.get("period_ps")
+                                 else (notional_period(task), "notional"))
     tb = os.path.join(task_dir, cfg.get("env", "env/tb.sv"))
     sram = os.path.join(work, "sram_models.sv")
     with open(sram, "w") as fh:
         fh.write(sram_models("sim"))
-    rec = {"points": [], "verilator": postsynth.verilator_info()[1]}
+    rec = {"points": [], "verilator": postsynth.verilator_info()[1],
+           "scored_period": {"period_ps": int(period), "source": period_source or "given"}}
+    if period_source == "notional":
+        rec["scored_period"]["note"] = (f"no measured or declared period: the scored parameters ran at a notional "
+                                        f"{period} ps (T_BEAT), so their cycle counts are a preview")
     for k, pt in enumerate(cfg["points"]):
-        point = dict(pt["params"])
+        try:
+            point, timings, seedpt = point_setup(task, pt, period)
+        except ValueError as e:
+            raise Reject(str(e), rec)
         tag = f"p{k}"
         t0 = time.time()
         log(f"explore: {point_text(point)}: build")
@@ -537,19 +734,27 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
         exe, why = build(work, tag, point, [sv, sram], tb, depth)
         if exe is None:
             raise Reject(f"at {point_text(point)}: {why}", rec)
-        prec = {"params": point, "build_seconds": round(time.time() - t0, 1)}
+        prec = {"params": point, "timings": timings, "build_seconds": round(time.time() - t0, 1)}
         rec["points"].append(prec)
         seeds = list(range(int(pt.get("seeds", cfg.get("seeds", 4)))))
         try:
             prec["results"] = results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds,
-                                           shapes=pt.get("shapes"))
-            prec["cycles"] = cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, pt.get("cycle_shapes"))
+                                           shapes=pt.get("shapes"), timings=timings, seedpt=seedpt)
+            prec["cycles"] = cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, pt.get("cycle_shapes"),
+                                         timings=timings, seedpt=seedpt)
+            log(f"explore: {point_text(point)}: drawn jobs")
+            prec["draws"] = drawn_runs(task, point, exe, oracle, declare, cfg, work, tag, pt, timings, seedpt)
+            if pt.get("boundary"):
+                log(f"explore: {point_text(point)}: boundary rows")
+                prec["boundary"] = boundary_runs(task, point, exe, oracle, declare, cfg, work, tag, pt, timings,
+                                                 seedpt)
             if pt.get("scored_job") and not scored_job:
                 prec["scored_job"] = {"skipped": "the scored job's run comes with the score"}
             elif pt.get("scored_job"):
                 log(f"explore: {point_text(point)}: the scored job, twice (minutes)")
                 prec["scored_job"] = scored_job_run(task, point, exe, oracle, declare, cfg, work, tag,
-                                                    pt["scored_job"] if isinstance(pt["scored_job"], dict) else None)
+                                                    pt["scored_job"] if isinstance(pt["scored_job"], dict) else None,
+                                                    memory=timings[0] if timings else None, seedpt=seedpt)
         except Reject as r:
             raise Reject(f"at {point_text(point)}: {r.msg}", rec)
         if pt.get("netlist"):
@@ -566,7 +771,8 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
                 nseeds = seeds[:int(pt.get("netlist_seeds", 2))]
                 try:
                     prec["netlist"] = results_runs(task, point, nexe, oracle, declare, cfg, work, tag + "n", nseeds,
-                                                   independence=False, shapes=pt.get("shapes"))
+                                                   independence=False, shapes=pt.get("shapes"), timings=timings,
+                                                   seedpt=seedpt)
                 except Reject as r:
                     raise Reject(f"the scored netlist at {point_text(point)}: {r.msg}", rec)
                 prec["netlist"]["build_seconds"] = round(time.time() - t1, 1)
@@ -583,6 +789,8 @@ def main(argv=None):
     ap.add_argument("--work")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--no-scored-job", action="store_true", help="leave out the run of the scored job (minutes)")
+    ap.add_argument("--period-ps", type=int, help="the clock period the scored parameters run at (default: the "
+                    "declared period_ps, else T_BEAT as a preview)")
     args = ap.parse_args(argv)
     with open(os.path.join(args.task_dir, "task.json")) as fh:
         task = json.load(fh)
@@ -595,7 +803,8 @@ def main(argv=None):
     os.makedirs(work, exist_ok=True)
     try:
         rec = run(args.task_dir, task, args.design, declare, work, log=lambda *a: print(*a, file=sys.stderr, flush=True),
-                  scored_job=not args.no_scored_job)
+                  scored_job=not args.no_scored_job, period=args.period_ps,
+                  period_source="argument" if args.period_ps else None)
         print(json.dumps({"ok": True, "explore": rec}, indent=2))
         return 0
     except Reject as r:

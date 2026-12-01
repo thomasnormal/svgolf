@@ -83,12 +83,16 @@ up to four 1024-word sub-banks per bank, which is the task's range LGE <= 7.
 The cycle formula (per job = sum over its chunks + 1; a chunk of c vectors, p = ceil(c / D), nb = n / e,
 g = min(nb, D) row parts, hb = nb / g blocks per part, P = products of the mode, tb = e + max(1, L e / 16) beats
 per tile):
-    start      max(c nb + 1, max(lat+2, 4) + tb)         the activations in, or the first tile's load
-    passes     hb (P hb - 1) max(p + 1, load)            load = tb + max(lat+2, 4, e): request, latency, the beats
-                                                         (which wait e cycles for the swap to cross the array)
+    start      max(c nb + 1, max(lat+2, 4) + tb, B + 3)  the activations in, or the first tile's load
+    passes     hb (P hb - 1) max(p + 1, load)            load = max(tb + max(lat+2, 4, e), B + 3): request, latency,
+                                                         the beats (which wait e cycles for the swap to cross the
+                                                         array), or the memory's time for them
+               B = ceil((tlat + (tb - 1) tbeat) / period), the edge after its request at which a tile burst's last beat
+               may come (the memory is timed in picoseconds, decided 2026-11-30; B <= lat + tb - 1 when the memory
+               gives a beat per cycle, and the formula is then the one before)
     row blocks (hb - 1) max(p + 2e + 5 + g D p, load)    last pass, drain (2e + 4), read-out of g D p positions
     end        p + 2e + 5 + g D p + max(0, 7 - pad) + 1  the last block's read-out and the pipeline's tail
-s2: a slot with k arrays loads k tiles, load(k) = load + (k - 1)(tb + max(lat+1, 3)); per row block and column
+s2: a slot with k arrays loads k tiles, load(k) = load + (k - 1) max(tb + max(lat+1, 3), B + 2); per row block and column
 block 9 slots at k = 3, 7 at k = 2, 8 at k = 1 (with two levels in use), the tail is max(0, 9 - pad).
 The formulas equal the simulation at every checked point (and at others tried by hand, up to LGE = 7).
 """
@@ -1480,13 +1484,14 @@ def cycles3():
     k = f"({g}//4)"                                        # 1 with two levels in use (three arrays work), else 0
     hb = f"({nb}//{g})"
     tb = "(e+max(1,e//8))"
-    t1 = f"({tb}+max(lat+2,4,e))"                          # a slot's first tile
-    tx = f"({tb}+max(lat+1,3))"                            # every further tile of the slot
+    last = f"ceil_div(tlat+({tb}-1)*tbeat,period)"         # a tile burst's last beat's time, in edges after its request
+    t1 = f"max({tb}+max(lat+2,4,e),{last}+3)"              # a slot's first tile
+    tx = f"max({tb}+max(lat+1,3),{last}+2)"                # every further tile of the slot
 
     def chunk(c, p, z):
         ro = f"{g}*4*{p}"
         s1, s2, s3 = (f"max({p}+1,{t1}{x})" for x in ("", f"+{tx}", f"+2*{tx}"))
-        return (f"(max({c}*{nb}+1,max(lat+2,4)+{tb}+2*{k}*{tx})"
+        return (f"(max({c}*{nb}+1,max(max(lat+2,4)+{tb},{last}+3)+2*{k}*{tx})"
                 f"+{hb}*((9*{hb}-1)*{k}*{s3}+7*{hb}*{k}*{s2}+((4+10*min({g}-1,2)-16*{k})*{hb}-1+{k})*{s1})"
                 f"+({hb}-1)*max({p}+2*e+5+{ro},{t1}+2*{k}*{tx})+{p}+2*e+{ro}+{z}+6)")
     full = "(16*e)"
@@ -1497,7 +1502,8 @@ def cycles3():
 
 
 def cycles(name):
-    """The steady-state cycles per job as the declaration's formula (names n, batch, e, lat); see the design note."""
+    """The steady-state cycles per job as the declaration's formula (names n, batch, e, lat, period, tlat, tbeat); see
+    the design note."""
     if name in THREE:
         return cycles3()
     L = LEVELS[name]
@@ -1507,11 +1513,12 @@ def cycles(name):
     hb = f"({nb}//{g})"                                    # column blocks (and row blocks) of a part
     np_ = f"(5*{g}-3)" if L == 1 else f"((5*{g}*{g}+5*{g}-2)//2)"      # products: (D / 2^m) * 7^m
     tb = f"(e+max(1,{L}*e//16))"                           # beats of a tile
-    load = f"({tb}+max(lat+2,4,e))"                        # from one tile in the shadow registers to the next
+    last = f"ceil_div(tlat+({tb}-1)*tbeat,period)"         # a tile burst's last beat's time, in edges after its request
+    load = f"max({tb}+max(lat+2,4,e),{last}+3)"            # from one tile in the shadow registers to the next
 
     def chunk(c, p, z):
         ro = f"{g}*{D}*{p}"                                # read-out cycles of a row block
-        return (f"(max({c}*{nb}+1,max(lat+2,4)+{tb})+{hb}*({np_}*{hb}-1)*max({p}+1,{load})"
+        return (f"(max({c}*{nb}+1,max(lat+2,4)+{tb},{last}+3)+{hb}*({np_}*{hb}-1)*max({p}+1,{load})"
                 f"+({hb}-1)*max({p}+2*e+5+{ro},{load})+{p}+2*e+{ro}+{z}+6)")
     full = f"({2 * D}*e)"
     r = f"(batch%{full})"

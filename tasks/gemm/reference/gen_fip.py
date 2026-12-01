@@ -48,7 +48,8 @@ TIMING (c0 = the cycle a buffer read's data is valid, row i, pair t; "valid in c
 CYCLES. par's formula (gen.par_cycles) with the two constants that changed: the tile slot's wait for the swap wave
 is e//2 instead of e, and the array's depth from read to read-out is e + e//2 + 1 instead of 2 e. Derivation as in
 par: a chunk of c vectors = the activations in (or the first tile's load), n/e passes per row block, one per slot
-max(c + 1, load), load = e + max(lat + 2, 4, e//2); between row blocks the drain and the c sums read out.
+max(c + 1, load), load = max(e + max(lat + 2, 4, e//2), the last beat's time bound + 3); between row blocks the
+drain and the c sums read out.
 """
 import json
 import os
@@ -388,14 +389,15 @@ def design_text():
 
 
 def fip_cycles():
-    """The steady-state cycles per job (names n, batch, e, lat): gen.par_cycles with the swap wave e//2 and the
-    array's read-to-read-out depth e + e//2 + 1 (par: e and 2 e)."""
+    """The steady-state cycles per job (names n, batch, e, lat, period, tlat, tbeat): gen.par_cycles with the swap
+    wave e//2 and the array's read-to-read-out depth e + e//2 + 1 (par: e and 2 e)."""
+    import gen
     nb = "(n//e)"
-    load = "(e+max(lat+2,4,e//2))"
+    load = f"max(e+max(lat+2,4,e//2),{gen.LAST_BEAT}+3)"
     depth = "(e+e//2+1)"
 
     def chunk(c):
-        return (f"(max({c}*{nb},max(lat+1,3)+e)+{nb}*({nb}-1)*max({c}+1,{load})"
+        return (f"(max({c}*{nb},max(lat+1,3)+e,{gen.LAST_BEAT}+2)+{nb}*({nb}-1)*max({c}+1,{load})"
                 f"+({nb}-1)*max(2*{c}+{depth}+5,{load})+2*{c}+{depth}+13)")
     return f"(batch//(2*e))*{chunk('(2*e)')}+min(batch%(2*e),1)*{chunk('(batch%(2*e))')}+1"
 

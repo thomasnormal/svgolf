@@ -156,6 +156,15 @@ def best(lbx, t):
     return rows[0] if rows else None
 
 
+STALE_MARK = "checked under the earlier memory rule"
+
+
+def stale(lbx, t, e):
+    """Whether entry `e` was checked under another memory than the task's (exploreboard.is_stale): its record stands,
+    and every place that shows it says so (`STALE_MARK`)."""
+    return lbx.is_stale(e, (t.task.get("scoring") or {}).get("memory"))
+
+
 def status_badge():
     return page.badge("exploration: unproved entries", "draft")
 
@@ -215,11 +224,12 @@ def numbers_html(lbx, t, notes=False):
     href = f"#{SCORE_TERMS_TEXT}" if notes else None
     who = b.get("player") or b["name"]
     under = under_par(lbx, t)
+    mark = f" · {STALE_MARK}" if stale(lbx, t, b) else ""
     return page.stats([
         page.Stat("Par", score_text(lbx, p), unit="mm²·ms", note=f"{p['name']} · {factors(p)}" if notes else None,
                   label_href=href),
-        page.Stat("Best entry", score_text(lbx, b), unit="mm²·ms", note=f"{who} · {factors(b)}" if notes else None,
-                  label_href=href),
+        page.Stat("Best entry", score_text(lbx, b), unit="mm²·ms",
+                  note=f"{who} · {factors(b)}{mark}" if notes else None, label_href=href),
         page.Stat("Under par", pct(under), kind="good" if under > 0 else None, label_href=href)])
 
 def entry_page_path(t, e):
@@ -245,7 +255,8 @@ def board_html(lbx, t, here, rel_link, writeups=()):
         if e.get("par"):
             out.append(page.BoardRow("", page.link(dest, code(e["name"])) + title,
                                      f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
-                                                                                       if when else ""),
+                                                                                       if when else "")
+                                     + (f" · {STALE_MARK}" if stale(lbx, t, e) else ""),
                                      score_text(lbx, e), esc(factors(e)), v / worst, "par"))
             continue
         k += 1
@@ -253,7 +264,8 @@ def board_html(lbx, t, here, rel_link, writeups=()):
             rank, prev = k, v
         name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
         lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
-        out.append(page.BoardRow(rank, name + title, esc(when), score_text(lbx, e), esc(factors(e)), v / worst, lead))
+        when = esc(when) + (f" · {STALE_MARK}" if stale(lbx, t, e) else "")
+        out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, lead))
     return page.board(out) + board_table_html(lbx, t, here, rel_link, writeups)
 
 
@@ -269,6 +281,8 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
                 + (" " + page.badge("par", "par") if e.get("par") else ""))
         title = page.link(rel_link(here, entry_page_path(t, e)), esc(e["title"]))
         by = f" · by {esc(e['player'])}" if "player" in e else ""
+        if stale(lbx, t, e):
+            by += f" · {STALE_MARK}"
         body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
                      f"<strong>{score_text(lbx, e)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
                      fmt_int(s["period_ps"])])
@@ -357,7 +371,7 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
                                   f'<span class="nocase">mm²·ms</span> · lower is better</span>{charts.scale_toggle()}')
 
 def point_text(t):
-    """The scoring point, as a ranked page's badge says it ("scored at LGE = 7, LAT = 32")."""
+    """The scoring point, as a ranked page's badge says it ("scored at LGE = 7"; LAT follows each entry's period)."""
     return ", ".join(f"{k} = {v}" for k, v in t.task["scoring"]["params"].items())
 
 
@@ -379,12 +393,15 @@ def notice_html(t, build_error):
 def facts_html(t):
     task = t.task
     sp, job = task["scoring"]["params"], task["scoring"]["job"]
+    mem = task["scoring"].get("memory")
     pts = ", ".join("(" + ", ".join(f"{k} = {v}" for k, v in sorted(p["params"].items())) + ")"
                     for p in task["explore"]["points"])
     pairs = [("top module", code(task["top"])),
              ("parameters", ", ".join(f"{code(p['name'])} in range {code(p['range'])}" for p in task["parameters"])),
              ("scored job", f"N = {1 << job['lgn']}, batch {job['batch']}, at "
-              + ", ".join(f"{code(k)} = {v}" for k, v in sorted(sp.items()))),
+              + ", ".join(f"{code(k)} = {v}" for k, v in sorted(sp.items()))
+              + (f"; the memory {fmt_int(mem['tlat_ps'])} ps to a burst's first beat and {fmt_int(mem['tbeat_ps'])} ps "
+                 f"a beat, so {code('LAT')} = ⌈{fmt_int(mem['tlat_ps'])} / P⌉ at each entry's period P" if mem else "")),
              ("score", "area × cycles × period on the ASAP7 cells-only view, composed module by module; lower is "
               "better"),
              ("simulated at", pts + "; the scored job itself, with identity weights"),
@@ -470,8 +487,9 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                    '<span class="lg-par">par</span></div>'
                    '<p class="small">Not a leaderboard: no entry here has a proof. Each passed the simulation check, '
                    f'which a wrong design can pass too ({page.link("#what-the-check-does-not-show", "what it does not show")}). '
-                   "The cycles per job were measured by running the scored job with identity weights; the area and "
-                   "the period are composed from the modules: no wires, no clock tree "
+                   "The cycles per job were measured by running the scored job with identity weights, the memory timed "
+                   "at each entry's period; the area and the period are composed from the modules: no wires, no clock "
+                   "tree "
                    f'({page.link("#scoring", "how the score is composed")}).</p>'))
     facts = page.card(facts_html(t), id_="facts", label_html="At a glance")
     files = page.card('<div class="btn-row">'
