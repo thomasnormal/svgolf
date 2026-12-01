@@ -535,9 +535,12 @@ the Yosys version or a script hash differs from `tests/expected.json`'s `flow`):
    write_verilog -noattr -noexpr "netlist.v"
    ```
 
-   ABC runs twice, each time with Yosys 0.53's own default script (the log, `grep "ABC: + " synth.log`, prints both):
-   inside `synth`, `abc -fast`, `strash; dretime; map`; then the `abc -g` pass, onto a generated gate library of the listed
-   gates, `strash; &get -n; &fraig -x; &put; scorr; dc2; dretime; strash; &get -n; &dch -f; &nf; &put`. `netlist.v` is the
+   ABC runs twice, each time with Yosys 0.53's own default script: inside `synth`, `abc -fast`, `strash; dretime; map`;
+   then the `abc -g` pass, onto a generated gate library of the listed gates, `strash; &get -n; &fraig -x; &put; scorr;
+   dc2; dretime; strash; &get -n; &dch -f; &nf; &put`. The rating build does not echo ABC's commands into its log;
+   `site/gen_abc_scripts.py` reads both scripts back from the files the build hands ABC (`abc -showtmp -nocleanup`, in a
+   run whose netlist must be the pinned flow's byte for byte), and the site's rules page and every design page show
+   them (measured 2026-12-01). `netlist.v` is the
    SCORED netlist (the one `postsynth` simulates and `check.py` weighs); GE is the `stat` count priced by `ge.json`, the
    depth `ltp -noff`. A clocked task runs `score/svgolf_seq.ys` instead: the same with `synth -nofsm` (no FSM re-encoding,
    decided 2026-11-06), `dfflegalize -cell $_DFF_P_ x` after it and `opt_clean -purge` as the last clean-up (decided

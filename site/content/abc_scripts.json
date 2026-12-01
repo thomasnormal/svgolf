@@ -1,0 +1,160 @@
+{
+ "_comment": "The ABC scripts of the pinned flows as the build named in `build` hands them to ABC, and the gate library it generates: written by site/gen_abc_scripts.py --write (its docstring says how they are read back), checked by tests/site/test_abc_scripts.py, shown by the site (the ABC script block of every record, reference and baseline page and of the rules page). Do not edit: capture again.",
+ "build": {
+  "version_line": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)",
+  "rating_build": true,
+  "module_sha256": "909a42f5c804ee9b29ca0570fc558419db55df4d5e817fdb02dbd808cbda2fad"
+ },
+ "flows": {
+  "combinational": {
+   "file": "score/svgolf.ys",
+   "sha256": "ea58219d8ef14c3bad265218ee266ccdb709ac9d4dc5258edc34d51ee83a0445",
+   "abc_lines": [
+    "abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX"
+   ],
+   "design": "tasks/add/reference/add_n.sv",
+   "point": {
+    "N": 16
+   },
+   "netlist_sha256": "93f94b5aa80608d8398de72d3cc97ba6a73892a65e43db29068e4ec8a79b9c5a",
+   "runs": [
+    {
+     "by": "synth -flatten -top @TOP@ (its abc -fast pass)",
+     "script": [
+      "read_blif \"<abc-temp-dir>/input.blif\"",
+      "read_library <abc-temp-dir>/stdcells.genlib",
+      "strash",
+      "dretime",
+      "map",
+      "write_blif <abc-temp-dir>/output.blif"
+     ],
+     "genlib": [
+      "GATE ZERO    1 Y=CONST0;",
+      "GATE ONE     1 Y=CONST1;",
+      "GATE BUF    1 Y=A;                  PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOT    2 Y=!A;                 PIN * INV     1 999 1 0 1 0",
+      "GATE AND    4 Y=A*B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NAND   4 Y=!(A*B);             PIN * INV     1 999 1 0 1 0",
+      "GATE OR     4 Y=A+B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOR    4 Y=!(A+B);             PIN * INV     1 999 1 0 1 0",
+      "GATE XOR    5 Y=(A*!B)+(!A*B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE XNOR   5 Y=(A*B)+(!A*!B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ANDNOT 4 Y=A*!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ORNOT  4 Y=A+!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE MUX    4 Y=(A*B)+(S*B)+(!S*A); PIN * UNKNOWN 1 999 1 0 1 0"
+     ]
+    },
+    {
+     "by": "abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX",
+     "script": [
+      "read_blif \"<abc-temp-dir>/input.blif\"",
+      "read_library <abc-temp-dir>/stdcells.genlib",
+      "strash",
+      "&get -n",
+      "&fraig -x",
+      "&put",
+      "scorr",
+      "dc2",
+      "dretime",
+      "strash",
+      "&get -n",
+      "&dch -f",
+      "&nf",
+      "&put",
+      "write_blif <abc-temp-dir>/output.blif"
+     ],
+     "genlib": [
+      "GATE ZERO    1 Y=CONST0;",
+      "GATE ONE     1 Y=CONST1;",
+      "GATE BUF    1 Y=A;                  PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOT    2 Y=!A;                 PIN * INV     1 999 1 0 1 0",
+      "GATE AND    4 Y=A*B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NAND   4 Y=!(A*B);             PIN * INV     1 999 1 0 1 0",
+      "GATE OR     4 Y=A+B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOR    4 Y=!(A+B);             PIN * INV     1 999 1 0 1 0",
+      "GATE XOR    5 Y=(A*!B)+(!A*B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE XNOR   5 Y=(A*B)+(!A*!B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ANDNOT 4 Y=A*!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ORNOT  4 Y=A+!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE MUX    4 Y=(A*B)+(S*B)+(!S*A); PIN * UNKNOWN 1 999 1 0 1 0"
+     ]
+    }
+   ]
+  },
+  "clocked": {
+   "file": "score/svgolf_seq.ys",
+   "sha256": "c3874dbfc85921a87df6eacdfc6b2c9a0e2b34edd5738951e0d8bdb51f4558b2",
+   "abc_lines": [
+    "abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX"
+   ],
+   "design": "tasks/arbiter/reference/rr_mask.sv",
+   "point": {
+    "N": 8
+   },
+   "netlist_sha256": "d115d9630df1c98ed7080d042688b63718e4aeb62bdf46391c0f33013d565cb8",
+   "runs": [
+    {
+     "by": "synth -flatten -nofsm -top @TOP@ (its abc -fast pass)",
+     "script": [
+      "read_blif \"<abc-temp-dir>/input.blif\"",
+      "read_library <abc-temp-dir>/stdcells.genlib",
+      "strash",
+      "dretime",
+      "map",
+      "write_blif <abc-temp-dir>/output.blif"
+     ],
+     "genlib": [
+      "GATE ZERO    1 Y=CONST0;",
+      "GATE ONE     1 Y=CONST1;",
+      "GATE BUF    1 Y=A;                  PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOT    2 Y=!A;                 PIN * INV     1 999 1 0 1 0",
+      "GATE AND    4 Y=A*B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NAND   4 Y=!(A*B);             PIN * INV     1 999 1 0 1 0",
+      "GATE OR     4 Y=A+B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOR    4 Y=!(A+B);             PIN * INV     1 999 1 0 1 0",
+      "GATE XOR    5 Y=(A*!B)+(!A*B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE XNOR   5 Y=(A*B)+(!A*!B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ANDNOT 4 Y=A*!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ORNOT  4 Y=A+!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE MUX    4 Y=(A*B)+(S*B)+(!S*A); PIN * UNKNOWN 1 999 1 0 1 0"
+     ]
+    },
+    {
+     "by": "abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX",
+     "script": [
+      "read_blif \"<abc-temp-dir>/input.blif\"",
+      "read_library <abc-temp-dir>/stdcells.genlib",
+      "strash",
+      "&get -n",
+      "&fraig -x",
+      "&put",
+      "scorr",
+      "dc2",
+      "dretime",
+      "strash",
+      "&get -n",
+      "&dch -f",
+      "&nf",
+      "&put",
+      "write_blif <abc-temp-dir>/output.blif"
+     ],
+     "genlib": [
+      "GATE ZERO    1 Y=CONST0;",
+      "GATE ONE     1 Y=CONST1;",
+      "GATE BUF    1 Y=A;                  PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOT    2 Y=!A;                 PIN * INV     1 999 1 0 1 0",
+      "GATE AND    4 Y=A*B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NAND   4 Y=!(A*B);             PIN * INV     1 999 1 0 1 0",
+      "GATE OR     4 Y=A+B;                PIN * NONINV  1 999 1 0 1 0",
+      "GATE NOR    4 Y=!(A+B);             PIN * INV     1 999 1 0 1 0",
+      "GATE XOR    5 Y=(A*!B)+(!A*B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE XNOR   5 Y=(A*B)+(!A*!B);      PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ANDNOT 4 Y=A*!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE ORNOT  4 Y=A+!B;               PIN * UNKNOWN 1 999 1 0 1 0",
+      "GATE MUX    4 Y=(A*B)+(S*B)+(!S*A); PIN * UNKNOWN 1 999 1 0 1 0"
+     ]
+    }
+   ]
+  }
+ }
+}

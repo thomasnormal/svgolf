@@ -1175,6 +1175,7 @@ def collect(site, offline):
     loaded = lb.load_records(os.path.join(SVGOLF, "leaderboard", "data"))
     records = lb.good_records(loaded, warn=site.warn)
     load_writeups(site, records)
+    site.abc_scripts = abc_scripts(site)
     site.reference_designs = reference_designs()
     listing = site.config["tasks"]                 # (task names may start with `_`: `_example`)
     tasks_dir = os.path.join(SVGOLF, "tasks")
@@ -6144,6 +6145,115 @@ def reproduce_pnr_html(site, s7):
               "is expected, not yet shown, to give these hashes.</p>")
 
 
+# -- the pinned ABC script (decided 2026-12-01, the owner: "we should include the abc script somewhere") -------------
+# The flow files name no ABC script: score/svgolf.ys (combinational) and score/svgolf_seq.ys (clocked) run `synth
+# -flatten`, whose `abc -fast` pass maps the logic once, then `abc -g ...`, each with Yosys's built-in default.
+# content/abc_scripts.json holds what the rating build hands ABC for both, read back from the build by
+# site/gen_abc_scripts.py (its docstring: how, and the byte-for-byte check against the pinned flow's netlist). The build
+# refuses the file when a flow file it names is not the tree's (`abc_scripts`), and tests/site/test_abc_scripts.py
+# compares it with a fresh capture where the rating build runs. ONE component shows it: `abc_script_card` on every
+# record, reference and baseline page (the Reproduce and verify tab, both courses), `abc_rules_html` on the rules page.
+ABC_SCRIPTS = "abc_scripts.json"                   # in site/content/
+ABC_ANCHOR = "abc-script"                          # the rules page's section, and each design page's card
+ABC_FLOWS = {False: "combinational", True: "clocked"}
+
+
+def abc_scripts(site):
+    """content/abc_scripts.json, checked against the flow files it was captured from (their sha256 and `abc` lines);
+    BuildError when it is missing or stale."""
+    path = f"{CONTENT}/{ABC_SCRIPTS}"
+    data = site.content(ABC_SCRIPTS)
+    again = "capture the scripts again: python3.12 site/gen_abc_scripts.py --write"
+    if data is None:
+        raise BuildError(f"{path} is missing: {again}")
+    for name in ABC_FLOWS.values():
+        f = (data.get("flows") or {}).get(name)
+        if not f:
+            raise BuildError(f"{path}: no `{name}` flow: {again}")
+        src = f"svgolf/{f['file']}"
+        lines = [ln.strip() for ln in read_text(src).splitlines() if re.match(r"\s*abc\s", ln)]
+        if sha256(read_bytes(src)) != f["sha256"] or lines != f["abc_lines"] or len(f["runs"]) != 1 + len(lines):
+            raise BuildError(f"{path}: captured from another {f['file']} than the tree's (its sha256 or its `abc` "
+                             f"lines differ): {again}")
+    return data
+
+
+def abc_script_text(flow, top=None):
+    """One flow's ABC runs as one block: a comment line naming each run's pass and file, then its commands."""
+    runs, out = flow["runs"], []
+    for k, r in enumerate(runs, 1):
+        by = r["by"].replace("@TOP@", top) if top else r["by"]
+        out.append(f"# ABC run {k} of {len(runs)}, {flow['file']}: {by}")
+        out += r["script"]
+    return "\n".join(out) + "\n"
+
+
+def abc_runs_words(site, here, flow):
+    """"<file> runs ABC twice, in its `synth ...` and in its `abc ...` line": the file linked."""
+    f = repo_html(site, f"svgolf/{flow['file']}", code(flow["file"]))
+    synth = flow["runs"][0]["by"].split(" (")[0].replace(" -top @TOP@", "")
+    lines = and_list([code(x) for x in flow["abc_lines"]])
+    n = len(flow["runs"])
+    return (f"{f} runs ABC {({1: 'once', 2: 'twice'}).get(n, f'{n} times')}, in its {code(synth)} and in its {lines} "
+            "line, each time with the default script of the rating build's Yosys")
+
+
+def abc_script_card(site, s):
+    """The design page's card of the ABC script (the Reproduce and verify tab): its course's script, the same for every
+    design of the task's kind; the routed course's says why it is the sky130 course's."""
+    t, here = s.t, s.here
+    flow = site.abc_scripts["flows"][ABC_FLOWS[metrics.is_clocked(t.task)]]
+    how = page.link(rel_link(here, f"rules.html#{ABC_ANCHOR}"), "how they are read back")
+    runs = abc_runs_words(site, here, flow)
+    block = page.code_block(abc_script_text(flow, t.task.get("top")), name=f"ABC script ({flow['file']})")
+    sky = (f"<p>Every design on this course is mapped with this pinned ABC script: {runs}, which hands ABC these "
+           f"commands ({how}).</p>")
+    routed = ("<p>This course places the design's ASAP7 netlist, the sky130 course's scored netlist in ASAP7 cells, and "
+              "synthesizes nothing again, so every design on it is mapped with the sky130 course's pinned ABC script: "
+              f"{runs}, which hands ABC these commands ({how}).</p>")
+    return page.card(dual(sky + block, routed + block), tag="section", id_=ABC_ANCHOR, title_html="The ABC script")
+
+
+def abc_rules_html(site):
+    """The rules page's section on the ABC script: what the flows run, the block per course, the gate library."""
+    data = site.abc_scripts
+    comb, seq = data["flows"]["combinational"], data["flows"]["clocked"]
+    same = [r["script"] for r in comb["runs"]] == [r["script"] for r in seq["runs"]]
+    if same:
+        n = len(comb["runs"])
+        out = [f"# the same {n} ABC runs in {comb['file']} and {seq['file']} (clocked tasks)"]
+        for k, (rc, rs) in enumerate(zip(comb["runs"], seq["runs"]), 1):
+            a, _, why = rc["by"].replace(" -top @TOP@", "").partition(" (")
+            b = rs["by"].replace(" -top @TOP@", "").split(" (")[0]
+            by = f"{a} / {b}" if a != b else a
+            out += [f"# ABC run {k} of {n}: {by}" + (f" ({why}" if why else "")] + rc["script"]
+        blocks = page.code_block("\n".join(out) + "\n", name="ABC script")
+    else:
+        blocks = "".join(page.code_block(abc_script_text(f), name=f"ABC script ({f['file']})") for f in (comb, seq))
+    genlibs = {tuple(r["genlib"]) for f in (comb, seq) for r in f["runs"]}
+    genlib = (page.details("the gate library Yosys writes for ABC (the same for every run)",
+                           "<p>ABC maps onto these gates (" + code("stdcells.genlib") + " in the run's directory): an "
+                           "area for each and a delay of 1 on every pin, so that " + code("map") + " and " + code("&nf")
+                           + " cost a gate by these areas and a path by its gates.</p>"
+                           + page.code_block("\n".join(next(iter(genlibs))) + "\n", name="stdcells.genlib"))
+              if len(genlibs) == 1 else "")
+    b = data["build"]
+    words = (f"<p>Every design is mapped by ABC, inside Yosys, with one fixed script per flow. The flow files name no "
+             f"script: {abc_runs_words(site, 'rules.html', comb)}; {code(seq['file'])}, the clocked tasks' flow, "
+             f"does the same. These are the commands the rating build ({code(b['version_line'])}) hands ABC, read "
+             f"back from the build by {code('site/gen_abc_scripts.py')}: it runs the pinned flow on a task's design, "
+             f"then the same flow keeping ABC's script files ({code('abc -showtmp -nocleanup')}), and takes them only "
+             f"when the second run's netlist is the first's, byte for byte. {code('site/content/abc_scripts.json')} "
+             "holds them; the site refuses it when a flow file has changed since, and a test compares it with a new "
+             "capture.</p>")
+    courses = (anchored_heading(3, f"{ABC_ANCHOR}-sky130", "sky130")
+               + "<p>The course's scored netlist is ABC's second run's output, weighed cell by cell.</p>" + blocks
+               + anchored_heading(3, f"{ABC_ANCHOR}-{COURSE2}", "ASAP7 · placed and routed")
+               + "<p>The course places the sky130 course's scored netlist in ASAP7 cells and synthesizes nothing "
+                 "again, so its script is the same.</p>" + blocks)
+    return "<section>" + anchored_heading(2, ABC_ANCHOR, "The ABC script") + words + courses + genlib + "</section>"
+
+
 def detail_head(s, title_html, status, lead, kind, chips=(), sub_html=None):
     t, here = s.t, s.here
     tags = [status] if status else []
@@ -6654,7 +6764,7 @@ def record_page(site, t, rec, ge_tables):
         "writeup": writeup_card(site, here, rec),
         "schematics": netlist,
         "charts": chart_pane(plot),
-        "reproduce": reproduce + card_row([checker] + ([] if clocked_ps else [postsynth]))
+        "reproduce": reproduce + abc_script_card(site, s) + card_row([checker] + ([] if clocked_ps else [postsynth]))
                      + (postsynth if clocked_ps else ""),
     }, title=f"{title} · {who} on {where} · record {h[:12]}",
         description=f"svGolf {task_word(t)}: record {h[:12]} by {rec['player']}")
@@ -7271,7 +7381,7 @@ def reference_detail_page(site, t, ref, ge_tables):
         "writeup": f'<p class="empty">{esc(NO_WRITEUP_REFERENCE)}</p>',
         "schematics": netlist,
         "charts": chart_pane(plot),
-        "reproduce": reproduce,
+        "reproduce": reproduce + abc_script_card(site, s),
     })
     site.page(here, f"{task_word(t)} reference {ref['stem']}", body, scripts=("charts.js",), scores=True,
               description=f"svGolf {task_word(t)}: {ref['stem']}, a proof of par's design")
@@ -7315,7 +7425,7 @@ def baseline_detail_page(site, t, b, ge_tables):
         "writeup": f'<p class="empty">{esc(NO_WRITEUP_BASELINE)}</p>',
         "schematics": netlist,
         "charts": chart_pane(plot),
-        "reproduce": reproduce,
+        "reproduce": reproduce + abc_script_card(site, s),
     })
     site.page(here, f"{task_word(t)} baseline {b['stem']}", body, scripts=("charts.js",), scores=True,
               description=f"svGolf {task_word(t)}: {b['stem']}, a proved baseline with a banned operator, not ranked")
@@ -7754,7 +7864,8 @@ def rules_page(site, refusals, tasks=()):
     cfg = site.config["pages"]["rules"]
     src = cfg["source"]
     text = site.doc_text(src)
-    slugger = md.Slugger(["checker-stages", RATING_BUILD_ANCHOR, COURSES_ANCHOR, *TASK_PAGE_IDS])
+    slugger = md.Slugger(["checker-stages", RATING_BUILD_ANCHOR, COURSES_ANCHOR, ABC_ANCHOR, f"{ABC_ANCHOR}-sky130",
+                          f"{ABC_ANCHOR}-{COURSE2}", *TASK_PAGE_IDS])
     secs = doc_sections(text, cfg["sections"], site.config.get("omit", {}).get(src, []))
     parts, toc = [], []
     for title, fragment, first in secs:
@@ -7766,6 +7877,8 @@ def rules_page(site, refusals, tasks=()):
             # rating build
             parts.append(courses_html())
             toc.append((COURSES_ANCHOR, "The courses"))
+            parts.append(abc_rules_html(site))
+            toc.append((ABC_ANCHOR, "The ABC script"))
             parts.append(score_terms_html(tasks))
             toc.append((TASK_PAGE_NUMBERS, "The numbers on a task page"))
             parts.append(rating_build_html())

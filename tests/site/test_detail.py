@@ -284,6 +284,35 @@ class DetailTest(unittest.TestCase):
                     self.assertRegex(text_of(section(self.page(path, pdk), "dashboard")), r"\d")
                 self.assertIn(f"tasks/{t}/baselines/{stem}.lean", self.files)
 
+    def test_every_design_page_shows_its_courses_abc_script(self):
+        """The pinned ABC script (decided 2026-12-01: "we should include the abc script somewhere"): every record,
+        reference and baseline page has the card `abc-script` in its Reproduce and verify tab, on both courses, its
+        block the commands of content/abc_scripts.json for the task's kind (combinational or clocked) with the flow
+        file named; the rules page has the section once, a block per course."""
+        data = read_json(os.path.join(SITE, "content", "abc_scripts.json"))
+        paths = [(t, p) for t, p, _, _ in self.detail_pages()] + [(t, p) for t, _, p, _ in self.banned_baselines()]
+        self.assertGreater(len(paths), 40)
+        for t, path in paths:
+            task = lb.load_task(os.path.join(SVGOLF, "tasks"), t)
+            flow = data["flows"]["clocked" if build.metrics.is_clocked(task) else "combinational"]
+            with self.subTest(page=path):
+                for pdk in ("sky130", "asap7pnr"):
+                    page_html = self.page(path, pdk)
+                    self.assertEqual(tab_of(page_html, "abc-script"), "reproduce")
+                    card = text_of(section(page_html, "abc-script"))
+                    for cmd in flow["runs"][1]["script"]:
+                        self.assertIn(norm(cmd), card)
+                    self.assertIn(flow["file"], card)
+                    self.assertIn("pinned ABC script", card)
+        rules = self.page("rules.html")
+        at = rules.index('id="abc-script"')
+        sec = text_of(rules[at:rules.index("<h2 ", at)])
+        for cmd in data["flows"]["combinational"]["runs"][1]["script"]:
+            self.assertIn(norm(cmd), sec)
+        self.assertEqual(rules.count('id="abc-script"'), 1)
+        for sub in ("abc-script-sky130", "abc-script-asap7pnr"):
+            self.assertIn(f'id="{sub}"', rules)
+
     def test_the_board_lists_each_banned_baseline_without_a_rank_and_the_chart_links_it(self):
         """The task's leaderboard has a row for each baseline with a banned operator (2026-11-30): in its place by
         score, marked "baseline · banned operator · not ranked", no rank (a dash), linking its page; the records keep
