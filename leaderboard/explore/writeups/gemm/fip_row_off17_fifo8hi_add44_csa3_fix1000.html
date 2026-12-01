@@ -4,8 +4,8 @@
 fip_row_off17_fifo8hi_add44_csa3. The prior complete checker passed extraction,
 four-state, hierarchy, the LGE=2/LAT=3 netlist point, and all reduced checks;
 its only failure was the scored declaration: 4,588,697 declared cycles versus
-4,589,697 measured. This new declaration adds the measured 1,000-cycle
-scored-size backpressure term only when $n/e \ge 32$ and $\mathit{batch}/(2e) \ge 16;$
+4,589,697 measured. This new declaration adds a copied scored-size-only term of
+15,872 cycles when $n/e \ge 32$ and $\mathit{batch}/(2e) \ge 16;$
 all reduced points remain unchanged.</p>
 
 <p>Figure 1 shows where the change sits in the machine: the top module (the result FIFO's depth), the row's writeback and the two correction trees.</p>
@@ -40,8 +40,8 @@ formula.</p>
 </tbody>
 </table>
 
-<p>The corrected declaration is the
-measured scored schedule, not an unmeasured claim.</p>
+<p>The corrected declaration's term is the copied scored-size-only term: right at
+the scored job, not derived for every job.</p>
 
 <p>The local published par score is 40.34397289739361 mm2*ms, so the candidate
 is 0.5955091606x par. It is 0.9926856443x fip_row_off17_csa3, the entry that was the board's best when this one

@@ -63,28 +63,42 @@ read-out pass idles the array, its result FIFO is flip-flops, and its accumulate
 
 The first player's entry, `fip_sign`, takes the cheaper product: the inner-product form with its cell's $18 \times 18$
 product written as an unsigned core and sign rows. The cell grows 0.14 % and its own period drops from 1,880 to
-1,699 ps, so the row module's 1,809 ps now sets the clock: 0.685 x par.
+1,699 ps, so the row module's 1,812 ps now sets the clock: 0.685 x par.
 
 The same player's second entry, `fip_row_csa`, builds on it: the weight-correction unit's $16 \times 16$ products are
 written the same way, and the row's 48-bit accumulator add becomes six 8-bit carry-select slices. The row grows
-4.6 % and its own period drops from 1,809 to 1,735 ps; the row still sets the clock: 0.657 x par.
+4.6 % and its own period drops from 1,812 to 1,738 ps; the row still sets the clock: 0.658 x par.
 
 Its third, `fip_row_csa4`, is the same idea at a finer granularity: twelve 4-bit carry-select slices instead of six
-8-bit ones (eight 6-bit slices measured slower in the player's own run). The row's own period drops to 1,704 ps, only
-5 ps above the cell's 1,699: 0.645 x par.
+8-bit ones (eight 6-bit slices measured slower in the player's own run). The row's own period drops to 1,706 ps, only
+7 ps above the cell's 1,699: 0.645 x par.
 
 The fourth, `fip_row_csa4_off17`, changes the cell's product instead. Each pre-added operand, a signed 16-bit weight
 plus an unsigned 16-bit activation, lies in $[-2^{15}, 2^{15} + 2^{16} - 2]$; offset by $2^{15}$ it fits 17 unsigned bits, so one
 unsigned $17 \times 17$ product, two shifted subtractions and a constant give the signed product exactly. The cell shrinks
-6.7 % and its own period drops to 1,652 ps, but the row's 1,704 ps still sets the clock: 0.614 x par. The fifth,
+6.7 % and its own period drops to 1,652 ps, but the row's 1,706 ps still sets the clock: 0.614 x par. The fifth,
 `fip_row_off17_csa3`, cuts that design's row adder into sixteen 3-bit carry-select slices (which bought little with
-the old cell, the cell then setting the clock): the row drops to 1,664 ps, 12 ps above the cell: 0.600 x par.
+the old cell, the cell then setting the clock): the row drops to 1,667 ps, 15 ps above the cell: 0.600 x par.
 
 The sixth, `fip_row_off17_fifo8hi_add44_csa3_fix1000`, narrows the row's accumulator add to 44 bits (a job's sums
 stay below $2^{43}$ in magnitude, $N$ being at most $32E$ with `E` the entries per beat) and, at the scored size, halves the result FIFO to 8 entries and
 narrows the two correction trees by a bit. The row drops to 1,617 ps, so the cell's 1,652 ps sets the clock, and the
 design is 0.36 % smaller; the smaller FIFO adds 15,872 cycles of backpressure per job (0.35 %), which its
-declaration states: 0.596 x par, the board's best.
+declaration states at the scored job: 0.595 x par, the best before the seventh. Its record was made under the
+earlier rule, the memory in cycles: its declaration does not yet describe its queue's wait at every legal job, which
+the check now requires, so it waits to be checked again. So does s2's record: its new declaration is in place, but
+its synthesis did not finish within the flow's limit of 1,800 s on the shared machine that re-checked the board.
+
+The seventh, `n1`, by a second player, is a design of its own on the inner-product identity: a three-stage
+carry-save cell with no carry-propagate adder, a row accumulator that keeps its carries in five short limbs, a
+13-stage output stage, and chunks of 4E activation vectors with one weight burst per chunk, which halves the weight
+passes. Its slowest module, the output stage, sets the clock at 626 ps, 2.6 times faster than the sixth's, for 1.31
+times its area: 4.157 mm² × 4,508,801 cycles × 626 ps = 11.73 mm²·ms, 0.290 x par, the board's best. Its clock is
+faster than the memory's beat (1,875 ps, three of its cycles): it takes a chunk's 131,072 beats as one burst, and
+the beats fall due while it computes and wait until it takes them ([the interface](#the-interface)).
+
+The periods above are those of the current rule, in which a catalogue block's read and write times count (the rows
+gained 2 to 3 ps by their memory blocks' setup, decided 2026-11-30; par's row 3 ps, from 2,119 ps).
 
 ## The interface
 
@@ -308,7 +322,7 @@ Change one module of your copy, then:
 
 1. weigh that module alone (`score/hier.py design.sv --top <module>`): its cells, area and own period, as an
    estimate, since the same text can map differently inside the whole design ([Scoring](#scoring)). The board's
-   period is the slowest module's (par's is `gemm_row`'s, 2,119 ps) unless the declaration asks for a slower clock,
+   period is the slowest module's (par's is `gemm_row`'s, 2,122 ps) unless the declaration asks for a slower clock,
    so a faster module moves the score only if it was the slowest;
 2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run reaches it only
    after five to eight minutes of synthesis;
