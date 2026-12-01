@@ -369,7 +369,12 @@ def model_spec(exe, d):
     return sandbox.exec_spec(exe, read=read, write=[d], label="model"), env
 
 
-def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=900, memory=None):
+# the wall clock one result or cycle run may take, unless the point says otherwise (task.json `run_seconds`: the
+# scored parameters' runs of the largest designs take longer, measured on s2)
+RUN_S = 900
+
+
+def run_model(exe, d, njobs, nstall, nybeats, maxcyc, seed, oracle, timeout=RUN_S, memory=None):
     """Run the model on the stimulus in `d`: (events, SRAM rule violations). `memory`: the memory's timing
     ({"period", "tlat", "tbeat"}, ps); None: the environment's default (LAT cycles, full rate)."""
     cmd = [exe, f"+dir={d}", f"+njobs={njobs}", f"+nstall={nstall}", f"+nybeats={nybeats}", f"+maxcyc={maxcyc}",
@@ -421,10 +426,11 @@ def memory_text(memory):
 
 
 def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, independence=True, shapes=None,
-                 timings=None, seedpt=None):
+                 timings=None, seedpt=None, run_s=RUN_S):
     """The `results` and `independence` checks of one build: a record, or Reject. `shapes`: the point's own job
     lists (None: the task's). `timings`: the point's memory timings, seed s runs under timing s mod their number (None:
-    the environment's default). `seedpt`: what the random sources are keyed on (None: the point)."""
+    the environment's default). `seedpt`: what the random sources are keyed on (None: the point). `run_s`: the wall
+    clock one run may take (`run_seconds`)."""
     name = task["name"]
     seedpt = seedpt or point
     rec = {"seeds": [], "independence": independence}
@@ -439,7 +445,8 @@ def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, indep
         images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
         maxc = max_cycles(job_list, point, cfg, memory)
         puseed = seed_rng(name, seedpt, seed, "powerup").getrandbits(30)
-        events, rules = run_model(exe, d, len(job_list), len(st), nyb, maxc, puseed, oracle, memory=memory)
+        events, rules = run_model(exe, d, len(job_list), len(st), nyb, maxc, puseed, oracle, memory=memory,
+                                  timeout=run_s)
         bad = oracle.check_trace(point, job_list, images, events, memory) + rules
         srec = {"seed": seed, "jobs": [j["tag"] for j in job_list], "cycles": events[-1][1] if events else 0,
                 "result_beats": nyb, "memory": memory}
@@ -453,7 +460,8 @@ def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, indep
             other = oracle.jobs(point, seed, shape, ctl(), seed_rng(name, seedpt, seed, "data2"), data_shift=1)
             d2 = os.path.join(work, f"{tag}_s{seed}_b")
             images2, _, _, _ = write_stimulus(d2, point, other, declare["layout"], st, oracle, cfg.get("_depth"))
-            ev2, rules2 = run_model(exe, d2, len(other), len(st), nyb, maxc, puseed, oracle, memory=memory)
+            ev2, rules2 = run_model(exe, d2, len(other), len(st), nyb, maxc, puseed, oracle, memory=memory,
+                                    timeout=run_s)
             bad2 = oracle.check_trace(point, other, images2, ev2, memory) + rules2
             if bad2:
                 raise Reject(f"{tag}, seed {seed}, the second data set: " + "; ".join(bad2[:4]), rec)
@@ -467,10 +475,11 @@ def results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds, indep
     return rec
 
 
-def cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, shapes=None, timings=None, seedpt=None):
+def cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, shapes=None, timings=None, seedpt=None,
+                run_s=RUN_S):
     """The `cycles` check of one build: identical jobs back to back at nominal timing, at every memory timing of the
     point (`timings`; None: the environment's default). `shapes`: the point's own [scale, batch] list (None: the
-    task's)."""
+    task's). `run_s`: the wall clock one run may take (`run_seconds`)."""
     name = task["name"]
     seedpt = seedpt or point
     out = []
@@ -486,7 +495,7 @@ def cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, shapes=None, 
             d = os.path.join(work, f"{tag}_t{t}_c{k}")
             images, nyb, _, _ = write_stimulus(d, point, job_list, declare["layout"], st, oracle, cfg.get("_depth"))
             events, rules = run_model(exe, d, len(job_list), len(st), nyb, max_cycles(job_list, point, cfg, memory),
-                                      7 + k, oracle, memory=memory)
+                                      7 + k, oracle, memory=memory, timeout=run_s)
             bad = oracle.check_trace(point, job_list, images, events, memory) + rules
             if bad:
                 raise Reject(f"{tag}, nominal timing, 4 jobs of N = E*{1 << q}, batch {batch} ({memory_text(memory)}): "
@@ -737,11 +746,12 @@ def run(task_dir, task, sv, declare, work, netlists=None, log=lambda *a: None, s
         prec = {"params": point, "timings": timings, "build_seconds": round(time.time() - t0, 1)}
         rec["points"].append(prec)
         seeds = list(range(int(pt.get("seeds", cfg.get("seeds", 4)))))
+        run_s = int(pt.get("run_seconds", cfg.get("run_seconds", RUN_S)))
         try:
             prec["results"] = results_runs(task, point, exe, oracle, declare, cfg, work, tag, seeds,
-                                           shapes=pt.get("shapes"), timings=timings, seedpt=seedpt)
+                                           shapes=pt.get("shapes"), timings=timings, seedpt=seedpt, run_s=run_s)
             prec["cycles"] = cycles_runs(task, point, exe, oracle, declare, cfg, work, tag, pt.get("cycle_shapes"),
-                                         timings=timings, seedpt=seedpt)
+                                         timings=timings, seedpt=seedpt, run_s=run_s)
             log(f"explore: {point_text(point)}: drawn jobs")
             prec["draws"] = drawn_runs(task, point, exe, oracle, declare, cfg, work, tag, pt, timings, seedpt)
             if pt.get("boundary"):

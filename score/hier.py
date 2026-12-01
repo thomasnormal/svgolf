@@ -6,7 +6,14 @@ flattened by the pinned WebAssembly Yosys (4 GiB). This file measures every DIST
 
   flow      stage 1 is canon.ys with one line changed (canon_hier.ys: every module keeps its hierarchy), stage 2 is the
             pinned clocked script svgolf_seq.ys without its `ltp` line (svgolf_seq_hier.ys): the same passes, run on
-            every module. A block of the SRAM catalogue (score/sram_asap7.json) stays an instance.
+            every module. A block of the SRAM catalogue (score/sram_asap7.json) stays an instance. Stage 2 runs EACH
+            MODULE IN A YOSYS OF ITS OWN (composed_asap7_v3, 2026-12-02): the module's block of stage 1's canonical
+            RTLIL, its child modules as black boxes (their ports only), so that a module's netlist is a function of its
+            own canonical text and its children's ports. In one process for every module (v1, v2) the names Yosys
+            makes come from one counter for the whole run and their order reaches ABC, so the same module text mapped
+            differently beside other modules or in another module order (measured 2026-12-01: one cell module at
+            1,652, 1,716 and 1,879 ps). The modules run in parallel ($SVGOLF_HIER_JOBS, default JOBS_DEFAULT); the
+            order they run in reaches nothing.
   area      every module's OWN cells are weighed by the ASAP7 view (score/ppa.py, `asap7_a0_v1`: each gate one cell,
             repaired by buffering, flip-flops included) with its child instances cut at their pins; the design's area
             is sum(instances x own area) over the modules, plus sum(instances x table area) over the catalogue
@@ -38,6 +45,7 @@ labelled `composed`, never ranked against a flat score.
 Exit status 0 weighed (and the rule holds), 1 refused (the rule, an illegal netlist, a failed synthesis), 2 usage.
 """
 import argparse
+import concurrent.futures
 import contextlib
 import json
 import os
@@ -55,7 +63,10 @@ if HERE not in sys.path:
 import ppa  # noqa: E402
 import score  # noqa: E402
 
-VERSION = "composed_asap7_v2"          # v2 (2026-11-30): a catalogue block's pins are timed with its own times
+VERSION = "composed_asap7_v3"          # v2 (2026-11-30): a catalogue block's pins are timed with its own times;
+#                                        v3 (2026-12-02): stage 2 runs every module in a Yosys of its own
+JOBS_ENV = "SVGOLF_HIER_JOBS"           # how many modules stage 2 synthesizes at once
+JOBS_DEFAULT = 2
 CANON_HIER = os.path.join(HERE, "canon_hier.ys")
 SEQ_HIER = os.path.join(HERE, "svgolf_seq_hier.ys")
 SRAM_TABLE = os.path.join(HERE, "sram_asap7.json")
@@ -97,9 +108,122 @@ SRAM_OUT = ("dataout",)
 
 
 # --------------------------------------------------------------------------------------------------- synthesis
-def synthesize(sources, top, params, work, flat=False, yosys=None):
+# a module name of the canonical RTLIL goes into a Yosys script (`-top`): no whitespace, nothing Yosys's script
+# reader treats as a separator or a comment, nothing the templates use
+_SAFE_NAME = re.compile(r"[^\s;#\"@`]+")
+
+
+def split_rtlil(text):
+    """{module name: its block of the RTLIL text, the attribute lines before it included}, in file order."""
+    mods, pre, cur, name = {}, [], None, None
+    for ln in text.split("\n"):
+        if cur is None:
+            if ln.startswith("attribute "):
+                pre.append(ln)
+            elif ln.startswith("module "):
+                name, cur, pre = ln.split()[1], pre + [ln], []
+            else:
+                pre = []
+        else:
+            cur.append(ln)
+            if ln == "end":
+                mods[name] = "\n".join(cur) + "\n"
+                cur = None
+    if cur is not None:
+        raise HierError(f"the canonical RTLIL ends inside module {name}")
+    return mods
+
+
+def is_blackbox(block):
+    return re.search(r"^attribute \\blackbox 1$", block, re.M) is not None
+
+
+def port_stub(block):
+    """A module as a black box: its header and its port wires, nothing else."""
+    lines = block.split("\n")
+    head = next(ln for ln in lines if ln.startswith("module "))
+    ports = [ln for ln in lines if ln.startswith("  wire ") and re.search(r" (input|output|inout) \d+ ", ln)]
+    return "attribute \\blackbox 1\n" + head + "\n" + "".join(p + "\n" for p in ports) + "end\n"
+
+
+def module_texts(il_text):
+    """[(module name, the RTLIL text stage 2 synthesizes it from)] for every module of the canonical RTLIL that is
+    not a black box, by name: the module's own block, after the blocks of the child modules it instantiates as black
+    boxes (a module of the design: its ports only; a catalogue block: its block as stage 1 wrote it), by name."""
+    mods = split_rtlil(il_text)
+    out = []
+    for name in sorted(mods):
+        block = mods[name]
+        if is_blackbox(block):
+            continue
+        if not _SAFE_NAME.fullmatch(name):
+            raise HierError(f"module name {name!r}: a name with whitespace or one of ; # \" @ ` cannot be scored")
+        kids = sorted(set(re.findall(r"^  cell (\S+) ", block, re.M)) & set(mods))
+        out.append((name, "".join(mods[k] if is_blackbox(mods[k]) else port_stub(mods[k]) for k in kids) + block))
+    return out
+
+
+def verilog_module(text, name):
+    """The text of module `name` in a netlist `write_verilog` wrote."""
+    for m in re.finditer(r"^module\s+(\\\S+|[^\s(]+)\s*\(.*?^endmodule\n?", text, re.M | re.S):
+        if m.group(1).lstrip("\\") == name.lstrip("\\"):
+            return m.group(0)
+    raise HierError(f"the netlist of module {show(name.lstrip(chr(92)))} has no module of that name")
+
+
+def hier_jobs(jobs=None):
+    """How many modules stage 2 synthesizes at once: `jobs`, else $SVGOLF_HIER_JOBS, else JOBS_DEFAULT (at least 1)."""
+    if jobs is None:
+        try:
+            jobs = int(os.environ.get(JOBS_ENV) or JOBS_DEFAULT)
+        except ValueError:
+            jobs = JOBS_DEFAULT
+    return max(1, int(jobs))
+
+
+def _memory_error(said, where):
+    return ("bad_alloc" in said or "unreachable" in said), (
+        "the pinned flow ran out of the rating build's memory (4 GiB)" + where)
+
+
+def synth_module(yosys, name, text, d):
+    """Stage 2 on one module in a Yosys of its own: `text` (module_texts) in `d`. Returns (its netlist's text, the
+    seconds it took); raises HierError."""
+    os.makedirs(d, exist_ok=True)
+    il, stat, netlist = (os.path.join(d, f) for f in ("module.il", "stat.json", "netlist.v"))
+    with open(il, "w") as fh:
+        fh.write(text)
+    script = score.fill_template(SEQ_HIER, {"@RTLIL@": f'"{il}"', "@TOP@": name, "@STAT@": f'"{stat}"',
+                                            "@NETLIST@": f'"{netlist}"'})
+    t0 = time.time()
+    shown = show(name.lstrip("\\"))
+    try:
+        score.run_yosys(yosys, script, d, "synth")
+    except score.ScoreError as e:
+        said = str(e)
+        oom, words = _memory_error(said, f" on module {shown}")
+        if oom:
+            raise HierError(words + ": a module's own logic is synthesized whole, so split a large module into "
+                            "smaller ones (and avoid run-time indexing of wide vectors)")
+        raise HierError(f"the pinned flow failed on module {shown}: {said[-1500:]}")
+    with open(os.path.join(d, "synth.log"), errors="replace") as fh:
+        removals = score.flop_removals(fh.read())
+    bad = [ln for k in ("undefined", "constant_one_or_x", "memory_undefined", "fsm_mapped") for ln in removals.get(k) or []]
+    if bad:
+        raise HierError(f"module {shown}: never-loaded register or memory: the pinned flow removes a flip-flop while "
+                        f"reads of it remain (its log: `{bad[0]}`" + (f" and {len(bad) - 1} more" if len(bad) > 1
+                                                                       else "")
+                        + "); reset it, load it with a value other than its own, or remove it (the rule of every "
+                        "clocked task)")
+    with open(netlist) as fh:
+        return verilog_module(fh.read(), name), round(time.time() - t0, 1)
+
+
+def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, progress=None):
     """The two-stage flow with the SRAM black boxes: the netlist path and the run's facts. `flat`: canon.ys (the
-    whole design flattened: a check-point run); else canon_hier.ys (every module kept)."""
+    whole design flattened: a check-point run) and svgolf_seq.ys; else canon_hier.ys (every module kept) and stage 2
+    on every module in a Yosys of its own (module_texts, synth_module; `jobs` at once, hier_jobs), the netlist the
+    modules' netlists one after the other, by name."""
     yosys = score.yosys_bin(yosys)
     table, _ = sram_table()
     os.makedirs(work, exist_ok=True)
@@ -115,37 +239,56 @@ def synthesize(sources, top, params, work, flat=False, yosys=None):
     try:
         score.run_yosys(yosys, score.render_canon(read + [lib], top, params, il, canon), work, "canon", read + [lib])
         if flat:
-            text = score.render_script(il, top, stat, ltp, netlist, seq)
-        else:
-            text = score.fill_template(seq, {"@RTLIL@": f'"{il}"', "@TOP@": top, "@STAT@": f'"{stat}"',
-                                             "@NETLIST@": f'"{netlist}"'})
-        score.run_yosys(yosys, text, work, "synth")
+            score.run_yosys(yosys, score.render_script(il, top, stat, ltp, netlist, seq), work, "synth")
     except score.ScoreError as e:
         said = str(e)
-        if "bad_alloc" in said or "unreachable" in said:
-            # the rating build's 4 GiB: one module is too large for it (or, flat, the whole design)
-            where = ""
-            log = os.path.join(work, "synth.log")
-            if os.path.isfile(log):
-                with open(log, errors="replace") as fh:
-                    mods = re.findall(r"module (\\\S+|\$paramod\S+)", fh.read()[-4000:])
-                where = f" (last seen: {show(mods[-1].lstrip(chr(92)))})" if mods else ""
-            raise HierError("the pinned flow ran out of the rating build's memory (4 GiB)"
-                            + (" flattening the design at this point" if flat else
-                               f" on one module{where}: a module's own logic is synthesized whole, so split a large "
-                               "module into smaller ones (and avoid run-time indexing of wide vectors)"))
+        oom, words = _memory_error(said, " flattening the design at this point" if flat else " in stage 1")
+        if oom:
+            raise HierError(words)
         raise HierError(f"the pinned flow failed{'' if flat else ' with the hierarchy kept'}: {said[-1500:]}")
-    with open(os.path.join(work, "synth.log"), errors="replace") as fh:
-        removals = score.flop_removals(fh.read())
-    bad = [ln for k in ("undefined", "constant_one_or_x", "memory_undefined", "fsm_mapped") for ln in removals.get(k) or []]
-    if bad:
-        raise HierError("never-loaded register or memory: the pinned flow removes a flip-flop while reads of it remain "
-                        f"(its log: `{bad[0]}`" + (f" and {len(bad) - 1} more" if len(bad) > 1 else "") + "); reset it, "
-                        "load it with a value other than its own, or remove it (the rule of every clocked task)")
-    return netlist, {"yosys_version": score.yosys_version(yosys), "rating_build": score.is_rating_build(yosys),
-                     "canon_script_sha256": score.sha256_file(canon), "script_sha256": score.sha256_file(seq),
-                     "rtlil_sha256": score.sha256_file(il), "netlist_sha256": score.sha256_file(netlist),
-                     "seconds": round(time.time() - t0, 1)}
+    facts = {"yosys_version": score.yosys_version(yosys), "rating_build": score.is_rating_build(yosys),
+             "canon_script_sha256": score.sha256_file(canon), "script_sha256": score.sha256_file(seq),
+             "rtlil_sha256": score.sha256_file(il)}
+    if flat:
+        with open(os.path.join(work, "synth.log"), errors="replace") as fh:
+            removals = score.flop_removals(fh.read())
+        bad = [ln for k in ("undefined", "constant_one_or_x", "memory_undefined", "fsm_mapped")
+               for ln in removals.get(k) or []]
+        if bad:
+            raise HierError("never-loaded register or memory: the pinned flow removes a flip-flop while reads of it "
+                            f"remain (its log: `{bad[0]}`" + (f" and {len(bad) - 1} more" if len(bad) > 1 else "")
+                            + "); reset it, load it with a value other than its own, or remove it (the rule of every "
+                            "clocked task)")
+        return netlist, dict(facts, netlist_sha256=score.sha256_file(netlist), seconds=round(time.time() - t0, 1))
+    with open(il) as fh:
+        todo = module_texts(fh.read())
+    n = hier_jobs(jobs)
+    # the largest first, so that the last to finish is a small one; where each runs is its index by name
+    order = sorted(range(len(todo)), key=lambda k: (-len(todo[k][1]), k))
+    results, seconds = {}, {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
+        futs = {pool.submit(synth_module, yosys, todo[k][0], todo[k][1], os.path.join(work, f"m{k:03d}")): k
+                for k in order}
+        failed = None
+        for f in concurrent.futures.as_completed(futs):
+            k = futs[f]
+            try:
+                results[k], seconds[show(todo[k][0].lstrip("\\"))] = f.result()
+            except HierError as e:
+                if failed is None or k < failed[0]:
+                    failed = (k, e)
+                for g in futs:
+                    g.cancel()
+                continue
+            if progress:
+                name = show(todo[k][0].lstrip("\\"))
+                progress(f"hier: synthesized {name} [{seconds[name]} s]")
+    if failed is not None:
+        raise failed[1]
+    with open(netlist, "w") as fh:
+        fh.write("\n".join(results[k] for k in range(len(todo))))
+    return netlist, dict(facts, netlist_sha256=score.sha256_file(netlist), jobs=n, module_seconds=seconds,
+                         seconds=round(time.time() - t0, 1))
 
 
 # ------------------------------------------------------------------------------------------- reading the netlist
@@ -660,9 +803,9 @@ def flat_period(netlist_text, top, lib=None, pins=None):
     return {"period_ps": w["period_ps"], "cells": w["cells"], "flops": w["flops"], "critical": w.get("critical")}
 
 
-def score_design(sources, top, params, work, check_rule=True, progress=None):
+def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None):
     """Synthesize with the hierarchy kept at `params` and compose. Returns the columns with the flow's facts."""
-    netlist, facts = synthesize(sources, top, params, work)
+    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs)
     if progress:
         progress(f"hier: synthesized at {params} [{facts['seconds']} s]")
     with open(netlist) as fh:
@@ -680,6 +823,7 @@ def main(argv=None):
     ap.add_argument("--rules", action="store_true", help="the hierarchy rule only (no weighing)")
     ap.add_argument("--work")
     ap.add_argument("--json")
+    ap.add_argument("--jobs", type=int, help=f"modules synthesized at once (default ${JOBS_ENV}, else {JOBS_DEFAULT})")
     args = ap.parse_args(argv)
     params = score.parse_params(args.param)
     work = os.path.abspath(args.work) if args.work else tempfile.mkdtemp(prefix="svgolf-hier-")
@@ -690,7 +834,7 @@ def main(argv=None):
             with open(netlist) as fh:
                 res = {"flat": flat_period(fh.read(), args.top), "params": params, "flow": facts}
         elif args.rules:
-            netlist, facts = synthesize(args.sources, args.top, params, work)
+            netlist, facts = synthesize(args.sources, args.top, params, work, jobs=args.jobs)
             table, _ = sram_table()
             with open(netlist) as fh:
                 mods = read_netlist(fh.read())
@@ -701,7 +845,7 @@ def main(argv=None):
                 print(json.dumps(res, indent=2))
                 return 1
         else:
-            res = score_design(args.sources, args.top, params, work, progress=say)
+            res = score_design(args.sources, args.top, params, work, progress=say, jobs=args.jobs)
     except HierError as e:
         print(json.dumps({"error": str(e), **({"findings": e.findings} if isinstance(e, RuleError) else {})}, indent=2))
         return 1

@@ -3,11 +3,12 @@
 # hierarchical one it walks through the child instances and does not finish at the scored sizes). Every other line
 # is svgolf_seq.ys's, in its order, so each module is synthesized by the passes of the pinned clocked flow.
 # svgolf_seq.ys, its hash and every score made with it are untouched. hier.py records this file's sha256.
+# hier.py runs it once per module, in a Yosys of its own (composed_asap7_v3), the module's children as black boxes.
 #
-#   @RTLIL@    the canonical RTLIL from stage 1 (canon_hier.ys)
-#   @TOP@      the task's top module
-#   @STAT@     output file for `stat -json` (cell counts by type, per module)
-#   @NETLIST@  output file: the hierarchical netlist (gates, $_DFF_P_ flops, module and SRAM block instances)
+#   @RTLIL@    the module's text from stage 1 (canon_hier.ys), its children's ports before it
+#   @TOP@      the module
+#   @STAT@     output file for `stat -json` (cell counts by type)
+#   @NETLIST@  output file: the module's netlist (gates, $_DFF_P_ flops, module and SRAM block instances)
 read_rtlil @RTLIL@
 synth -flatten -nofsm -top @TOP@
 dfflegalize -cell $_DFF_P_ x

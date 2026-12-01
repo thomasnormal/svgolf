@@ -199,6 +199,25 @@ class Rule(unittest.TestCase):
         self.assertIn(".banksel(_1_)", text)             # _1_ is the NAND's output
         self.assertEqual(self.findings(text), [])
 
+    def test_a_module_is_synthesized_with_its_children_as_black_boxes(self):
+        """module_texts: every module that is not a black box, its children's ports only (a module of the design) or
+        its block (a catalogue block); a name a Yosys script cannot carry is refused."""
+        il = ("attribute \\blackbox 1\nmodule \\blk\n  wire width 4 input 1 \\a\n  wire output 2 \\y\nend\n"
+              "module \\kid\n  wire width 2 input 1 \\d\n  wire width 2 output 2 \\q\n  wire $x\n"
+              "  cell $_NOT_ $n\n    connect \\A \\d [0]\n    connect \\Y $x\n  end\nend\n"
+              "attribute \\top 1\nmodule \\top\n  wire width 2 input 1 \\a\n  wire output 2 \\y\n"
+              "  cell \\kid u\n    connect \\d \\a\n  end\n  cell \\blk b\n    connect \\a 4'0000\n  end\nend\n")
+        texts = dict(hier.module_texts(il))
+        self.assertEqual(sorted(texts), ["\\kid", "\\top"])
+        self.assertEqual(texts["\\kid"], hier.split_rtlil(il)["\\kid"])
+        self.assertTrue(texts["\\top"].startswith("attribute \\blackbox 1\nmodule \\blk\n"))
+        self.assertIn("attribute \\blackbox 1\nmodule \\kid\n  wire width 2 input 1 \\d\n  wire width 2 output 2 \\q\n"
+                      "end\n", texts["\\top"])
+        self.assertNotIn("$_NOT_", texts["\\top"])
+        self.assertTrue(texts["\\top"].endswith(hier.split_rtlil(il)["\\top"]))
+        with self.assertRaises(hier.HierError):
+            hier.module_texts(il.replace("\\kid", "\\k#id"))
+
     def test_the_tops_outputs_are_not_judged_here(self):
         """The top's outputs are the task's (Moore outputs are the clocked rules' business)."""
         text = without(NETLIST, "comb").replace("    .Q(z)\n", "    .Q(_2_[9])\n").replace(
@@ -334,6 +353,37 @@ class Flow(unittest.TestCase):
         self.assertEqual(cols["sram_bits"], 4096)
         self.assertEqual(cols["area_e5um2"], cols["cells_area_e5um2"] + 24914304)
         self.assertGreater(cols["cells_area_e5um2"], 0)             # the address logic and the inverter
+
+    def test_a_module_scores_the_same_in_any_file_and_any_order(self):
+        """composed_asap7_v3 (2026-12-02): stage 2 runs each module in a Yosys of its own, its children as black
+        boxes, so a module's netlist is a function of its own text. The same `leaf` text inside two different
+        designs (another top, another sibling module, the modules in reverse order) gives the same netlist and the
+        same row, byte for byte; in one process for every module (v2) the names Yosys makes came from one counter
+        and their order reached ABC, and the same text mapped differently (measured on gemm: 1,652 / 1,716 /
+        1,879 ps)."""
+        leaf = DESIGN[DESIGN.index("module leaf"):]
+        other = ("module side (input logic clk, input logic [7:0] d, output logic [7:0] q);\n"
+                 "  always_ff @(posedge clk) q <= (d << 1) ^ (d * d);\nendmodule\n")
+        top2 = DESIGN[:DESIGN.index("module leaf")].replace("assign y = m[8*K +: 8];",
+                                                            "side s (.clk(clk), .d(m[8*K +: 8]), .q(y));")
+        rows, nets = {}, {}
+        for name, text in (("a", DESIGN), ("b", leaf + other + top2), ("c", other + top2 + leaf)):
+            sv, d = self.design("ord_" + name, text)
+            for jobs in (1, 3):
+                cols = hier.score_design([sv], "top", {"K": 3}, os.path.join(d, f"h{jobs}"), jobs=jobs)
+                rows[name, jobs] = next(r for r in cols["modules"] if r["module"] == "leaf")
+                with open(os.path.join(d, f"h{jobs}", "netlist.v")) as fh:
+                    nets[name, jobs] = hier.verilog_module(fh.read(), "leaf")
+                self.assertEqual(cols["flow"]["jobs"], jobs)
+        self.assertEqual(len({str(sorted(r.items())) for r in rows.values()}), 1, rows)
+        self.assertEqual(len(set(nets.values())), 1)
+        # the stage-2 input of a module is its own block and its children's ports, whatever else the file holds
+        texts = {}
+        for name in ("a", "b", "c"):
+            with open(os.path.join(self.work, "ord_" + name, "h1", "canon.il")) as fh:
+                texts[name] = dict(hier.module_texts(fh.read()))
+        self.assertEqual(texts["a"]["\\leaf"], texts["b"]["\\leaf"])
+        self.assertEqual(texts["b"]["\\leaf"], texts["c"]["\\leaf"])
 
     def test_the_scripts_differ_from_the_pinned_ones_in_one_line_each(self):
         def body(path):
