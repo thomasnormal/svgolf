@@ -14,6 +14,13 @@ reference `par` with one edit, and must be refused by the check that is there fo
   a request one beat too long                     refused by the protocol check
   a cycle formula off by one                      refused by the cycle check
   a cycle formula wrong only at the scored job    refused by the run of the scored job
+The memory timed in picoseconds (decided 2026-11-30), measured on par at (LGE, LAT) = (2, 3):
+  a beat per cycle                                today's counts, also when the memory could go faster (the port)
+  a beat per 1.5 and per 2.5 cycles               the counts the time model gives (pinned)
+  a loader that takes beats on a fixed schedule   passes a memory as fast as the clock, refused by a slower one
+  par's formula without its time terms            refused by the cycle check at a slow memory
+  the same at the scored job, period < T_BEAT     refused by the run of the scored job
+  a formula fitted to the checked jobs            refused at a fixed identity job (the board's FIFO term at LGE 2)
 """
 import copy
 import importlib.util
@@ -55,12 +62,25 @@ def read(rel):
         return fh.read()
 
 
-def small_task(points=1, seeds=2):
-    """The task with a short check: the first `points` points, `seeds` seeds, two cycle shapes."""
+def small_task(points=1, seeds=2, timings=None, draws=0):
+    """The task with a short check: the first `points` points, `seeds` seeds, two cycle shapes, the memory timings
+    `timings` (None: a beat per cycle only) and `draws` drawn jobs."""
     t = copy.deepcopy(TASK)
     t["explore"]["points"] = [dict(p, seeds=seeds, netlist=False) for p in t["explore"]["points"][:points]]
     t["explore"]["cycle_shapes"] = [[0, 3], [1, 9]]
+    t["explore"]["timings"] = timings or [[1000, 0, 1000]]
+    t["explore"]["draws"] = {"count": draws, "work_per_entry": 1024}
     return t
+
+
+FULL, PORT, SLOW15, SLOW25 = [1000, 0, 1000], [1000, 0, 400], [1000, 0, 1500], [1000, 300, 2500]
+PAR_AT_23 = {  # par's six cycle shapes at (2, 3) under each timing: measured in the round that decided the rule
+    "full": [32, 36, 69, 173, 449, 689], "slow15": [34, 38, 75, 183, 499, 801], "slow25": [37, 41, 84, 198, 574, 969]}
+
+
+def untimed(formula):
+    """A formula with its memory-time terms taken out: what it was for a memory of a beat per cycle."""
+    return formula.replace("ceil_div(tlat+(e-1)*tbeat,period)", "0")
 
 
 class Oracle(unittest.TestCase):
@@ -88,6 +108,7 @@ class Oracle(unittest.TestCase):
         self.assertLess(4096 * 32768 * 65535, 1 << 43)
         self.assertEqual(max(p["params"]["LGE"] for p in TASK["explore"]["points"] + [{"params": TASK["scoring"]["params"]}]),
                          TASK["scoring"]["params"]["LGE"])
+        self.assertEqual(set(TASK["scoring"]["params"]), {"LGE"})          # LAT follows from the entry's period
         self.assertEqual(TASK["scoring"]["params"]["LGE"] + ORACLE.MAX_SCALE, TASK["scoring"]["job"]["lgn"])
 
     def test_the_canonical_image_is_block_major_one_block_row_per_beat(self):
@@ -167,6 +188,60 @@ class Oracle(unittest.TestCase):
         self.assertIsNone(ORACLE.check_layout(perm))
 
 
+class Memory(unittest.TestCase):
+    """The memory in time: the scored parameters' LAT, the small points' timings, the drawn jobs."""
+
+    def test_the_scored_parameters_follow_the_period(self):
+        for period, lat in ((1652, 25), (2119, 19), (1875, 22), (1000, 40), (40, 1000)):
+            self.assertEqual(explore.scored_params(TASK, period), {"LGE": 7, "LAT": lat})
+        with self.assertRaises(ValueError):
+            explore.scored_params(TASK, 39)                                     # LAT 1026: outside 1..1024
+        self.assertEqual(explore.lat_range(TASK), (1, 1024))
+        self.assertEqual(explore.scored_memory(TASK, 1652), {"period": 1652, "tlat": 40000, "tbeat": 1875})
+        self.assertEqual(explore.notional_period(TASK), 1875)
+
+    def test_every_point_has_its_timings_and_the_scored_one_is_keyed_on_lge(self):
+        for pt in TASK["explore"]["points"]:
+            params, timings, seedpt = explore.point_setup(TASK, pt, 1652)
+            if pt.get("memory") == "scored":
+                self.assertEqual((params, seedpt), ({"LGE": 7, "LAT": 25}, {"LGE": 7}))
+                self.assertEqual(timings, [{"period": 1652, "tlat": 40000, "tbeat": 1875}])
+            else:
+                self.assertEqual(seedpt, params)
+                self.assertEqual(len(timings), 4)
+                self.assertTrue(all(explore.memory_lat(m) == params["LAT"] for m in timings))
+        self.assertEqual(explore.points_at(TASK, 2119)[-1], {"LGE": 7, "LAT": 19})
+        self.assertIn({"LGE": 4, "LAT": 5}, explore.points_at(TASK, 2119))
+
+    def test_the_drawn_jobs_come_from_the_salt_within_the_bounds(self):
+        cfg = dict(explore.config(TASK), _depth=(1 << 19, 1 << 14))
+        pt = TASK["explore"]["points"][0]
+        point, timings, seedpt = explore.point_setup(TASK, pt, 2000)
+        old = os.environ.get(explore.SALT_ENV)
+        try:
+            os.environ[explore.SALT_ENV] = "a"
+            a = explore.draws(TASK, point, cfg, pt, timings, seedpt)
+            self.assertEqual(a, explore.draws(TASK, point, cfg, pt, timings, seedpt))
+            os.environ[explore.SALT_ENV] = "b"
+            b = explore.draws(TASK, point, cfg, pt, timings, seedpt)
+        finally:
+            if old is None:
+                os.environ.pop(explore.SALT_ENV, None)
+            else:
+                os.environ[explore.SALT_ENV] = old
+        self.assertNotEqual(a, b)
+        work = TASK["explore"]["draws"]["work_per_entry"] << point["LGE"]
+        for lgn, batch, mem in a + b:
+            q = lgn - point["LGE"]
+            self.assertTrue(0 <= q <= 5 and 1 <= batch and batch << (2 * q) <= max(work, 1 << (2 * q)))
+            self.assertLessEqual(2 * batch << q, 1 << 14)
+            self.assertIn(mem, timings)
+        lge4 = next(p for p in TASK["explore"]["points"] if p["params"]["LGE"] == 4)
+        p4, t4, s4 = explore.point_setup(TASK, lge4, 2000)
+        fixed = explore.draws(TASK, p4, dict(cfg, _depth=(1 << 19, 1 << 16)), lge4, t4, s4)[:2]
+        self.assertEqual([(lgn, batch) for lgn, batch, _ in fixed], [(9, 512), (8, 300)])
+
+
 class Declaration(unittest.TestCase):
     def test_the_formula_grammar(self):
         f = explore._formula_fn("(batch//(2*e))*max(n, lat+1) + min(batch%(2*e), 1) + ceil_div(n, e) - -1")
@@ -175,6 +250,15 @@ class Declaration(unittest.TestCase):
                     "[n][0]", "n.real", "lambda: 1", "min(n, e, key=abs)", "1.5 * n", "True"):
             with self.subTest(bad=bad), self.assertRaises((ValueError, SyntaxError)):
                 explore._formula_fn(bad)(8, 8, 8, 8)
+        g = explore._formula_fn("ceil_div(tlat+(e-1)*tbeat,period)+lat")
+        self.assertEqual(g(16, 1, 4, 3, 1000, 2700, 1500), 8 + 3)          # ceil(7200 / 1000) + 3
+        self.assertEqual(explore.cycles_at({"cycles": "lat"}, {"LGE": 7, "LAT": 25}, 12, 1,
+                                           explore.scored_memory(TASK, 1652)), 25)
+        explore._formula_fn("max(" + ",".join(["n"] * 1998) + ")")          # 4,000 characters
+        with self.assertRaises(ValueError):
+            explore._formula_fn("max(" + ",".join(["n"] * 1999) + ")")
+        with self.assertRaises(ValueError):
+            explore._formula_fn("n+" * 1500 + "n")                              # nested too deep: refused, no crash
 
     def test_the_declaration_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -183,14 +267,20 @@ class Declaration(unittest.TestCase):
                 with open(p, "w") as fh:
                     json.dump(obj, fh)
                 return explore.load_declare(p, ORACLE)
-            self.assertEqual(decl({"cycles": "n", "layout": None}), ({"cycles": "n", "layout": None}, None))
+            self.assertEqual(decl({"cycles": "n", "layout": None}),
+                             ({"cycles": "n", "layout": None, "period_ps": None}, None))
             self.assertIn("cycle formula", decl({"cycles": "n**2"})[1])
             self.assertIn("layout", decl({"cycles": "n", "layout": {"9": []}})[1])
             # coefficients outside the declared {-1,+1} set are refused before image generation
             self.assertIn("coefficient in {-1, +1}",
                           decl({"cycles": "n", "layout": {"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 16}]}})[1])
             self.assertIn("keys", decl({"cycles": "n", "speed": 1})[1])
+            self.assertEqual(decl({"cycles": "n", "layout": None, "period_ps": 2500})[0]["period_ps"], 2500)
+            self.assertIsNone(decl({"cycles": "n", "layout": None})[0]["period_ps"])           # optional
+            for bad in (0, -5, 2.5, "2500", True, 10 ** 7):
+                self.assertIn("period_ps", decl({"cycles": "n", "period_ps": bad})[1])
         self.assertEqual(explore.load_declare(None, ORACLE), ({"cycles": None, "layout": None}, None))
+        self.assertIsNone(explore.load_declare(None, ORACLE)[0].get("period_ps"))
 
     def test_a_port_width_may_use_a_power_of_two(self):
         self.assertEqual(explore.width_at("16*2**LGE", {"LGE": 7}), 2048)
@@ -223,9 +313,10 @@ class Files(unittest.TestCase):
                 declare, why = explore.load_declare(os.path.join(TASK_DIR, e["declare"]), ORACLE)
                 self.assertIsNone(why)
                 self.assertIsNotNone(declare["cycles"])
-                job, sp = TASK["scoring"]["job"], TASK["scoring"]["params"]
+                job, sp = TASK["scoring"]["job"], explore.scored_params(TASK, 2000)
                 # no design is faster than its streams: the activation beats in, then the result beats out
-                self.assertGreater(explore.cycles_at(declare, sp, job["lgn"], job["batch"]),
+                self.assertGreater(explore.cycles_at(declare, sp, job["lgn"], job["batch"],
+                                                     explore.scored_memory(TASK, 2000)),
                                    2 * (job["batch"] << (job["lgn"] - sp["LGE"])))
 
     def test_the_readme_shows_the_task_jsons_ports(self):
@@ -248,13 +339,32 @@ class Simulation(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.work, ignore_errors=True)
 
-    def check(self, name, text, declare=None, task=None):
+    def check(self, name, text, declare=None, task=None, period=None):
         d = os.path.join(self.work, name)
         os.makedirs(d)
         sv = os.path.join(d, "design.sv")
         with open(sv, "w") as fh:
             fh.write(text)
-        return explore.run(TASK_DIR, task or small_task(), sv, declare or self.declare, d)
+        return explore.run(TASK_DIR, task or small_task(), sv, declare or self.declare, d, period=period)
+
+    def cycles_at_23(self, name, text, timings, declare=None):
+        """par-like `text` at (2, 3): the six task cycle shapes under `timings`, nominal pace (no pauses)."""
+        d = os.path.join(self.work, name)
+        os.makedirs(d)
+        sv = os.path.join(d, "design.sv")
+        with open(sv, "w") as fh:
+            fh.write(text)
+        sram = os.path.join(d, "sram.sv")
+        with open(sram, "w") as fh:
+            fh.write(explore.sram_models("sim"))
+        point = {"LGE": 2, "LAT": 3}
+        cfg = dict(explore.config(TASK), _depth=(1 << 16, 1 << 14))
+        exe, why = explore.build(d, "b", point, [sv, sram], os.path.join(TASK_DIR, "env", "tb.sv"),
+                                 (1 << 16, 1 << 14, 4096))
+        self.assertIsNotNone(exe, why)
+        mems = [{"period": p, "tlat": p * 3 - s, "tbeat": t} for p, s, t in timings]
+        return explore.cycles_runs(TASK, point, exe, ORACLE, declare or {"cycles": None, "layout": None}, cfg, d, "c",
+                                   timings=mems)
 
     def edit(self, old, new):
         self.assertEqual(self.par.count(old), 1, old)
@@ -364,6 +474,103 @@ class Simulation(unittest.TestCase):
     def test_a_cycle_formula_off_by_one_is_refused_by_the_cycle_check(self):
         msg = self.refused("cycles", self.par, dict(self.declare, cycles=self.declare["cycles"] + "+1"))
         self.assertIn("the declared cycle formula gives", msg)
+
+    def test_the_memory_in_time_at_a_small_point(self):
+        """A beat per cycle gives today's counts (and the port caps a faster memory); a slower memory gives the counts
+        the time model gives, which par's declaration states."""
+        rows = self.cycles_at_23("timed", self.par, [FULL, PORT, SLOW15, SLOW25], self.declare)
+        got = [r["measured"][-1] for r in rows]
+        self.assertEqual(got, PAR_AT_23["full"] * 2 + PAR_AT_23["slow15"] + PAR_AT_23["slow25"])
+        self.assertTrue(all(r["declared"] == r["measured"][-1] for r in rows))
+
+    def test_a_formula_for_a_memory_as_fast_as_the_clock_is_refused(self):
+        old = dict(self.declare, cycles=untimed(self.declare["cycles"]))
+        self.assertNotEqual(old["cycles"], self.declare["cycles"])
+        self.cycles_at_23("untimed_full", self.par, [FULL], old)          # right while the memory gives a beat a cycle
+        with self.assertRaises(explore.Reject) as cm:
+            self.cycles_at_23("untimed_slow", self.par, [SLOW15], old)
+        self.assertIn("the declared cycle formula gives 32", cm.exception.msg)
+        self.assertIn("measures 34", cm.exception.msg)
+
+    def test_a_loader_that_only_works_at_the_clocks_rate_is_refused(self):
+        """After a burst's first beat this loader takes a beat in every cycle it is ready, valid or not: right while the
+        memory delivers a beat per cycle, wrong as soon as it is slower than the clock."""
+        text = self.edit("          if (rd_take) begin\n            ld[li[LGE-1:0]] <= 1'b1;",
+                         "          if (rd_take | ((li != '0) & rd_ready)) begin\n            ld[li[LGE-1:0]] <= 1'b1;")
+        text = text.replace("    if (rd_take) wbeat <= rd_data;\n",
+                            "    if (rd_take | ((ls == L_RX) & (li != '0) & rd_ready)) wbeat <= rd_data;\n")
+        rows = self.cycles_at_23("fixed_full", text, [FULL])
+        self.assertEqual([r["measured"][-1] for r in rows], PAR_AT_23["full"])
+        with self.assertRaises(explore.Reject) as cm:
+            self.cycles_at_23("fixed_slow", text, [SLOW15])
+        self.assertTrue("the reference is" in cm.exception.msg or "timeout" in cm.exception.msg
+                        or "never arrived" in cm.exception.msg, cm.exception.msg)
+
+    def test_the_scored_job_at_a_period_below_tbeat_needs_the_time_terms(self):
+        """A point marked `memory: scored` at LGE 2, the job N = 32 with 9 vectors, run at 1,000 ps (LAT = 40,
+        a beat per 1.875 cycles): par's formula holds; without its time terms it is refused at the scored job."""
+        t = small_task(seeds=1)
+        t["explore"]["points"] = [{"params": {"LGE": 2}, "memory": "scored", "seeds": 1, "netlist": False,
+                                   "cycle_shapes": [[0, 3]], "scored_job": {"lgn": 5, "batch": 9}}]
+        t["scoring"]["params"] = {"LGE": 2}
+        rec = self.check("scored_time", self.par, task=t, period=1000)
+        self.assertEqual(rec["points"][0]["params"], {"LGE": 2, "LAT": 40})
+        row = rec["points"][0]["scored_job"]
+        self.assertEqual(row["measured"], [row["declared"]])
+        with self.assertRaises(explore.Reject) as cm:                    # the memory below the clock shows at once
+            self.check("scored_untimed", self.par, dict(self.declare, cycles=untimed(self.declare["cycles"])), task=t,
+                       period=1000)
+        self.assertIn("the declared cycle formula gives", cm.exception.msg)
+        self.assertIn("1875 ps a beat, clock 1000 ps", cm.exception.msg)
+
+    def test_a_formula_fitted_to_the_checked_jobs_is_refused_at_an_identity_job(self):
+        """The board's FIFO term (fires only at N = 32E and batch >= 32E) added to par's formula: right at every
+        checked shape, wrong at a fixed identity job of N = 32E and 128 vectors at LGE 2."""
+        fitted = dict(self.declare, cycles=self.declare["cycles"] + "+15872*min(1,max(0,(n//e)-31))*min(1,max(0,(batch//(2*e))-15))")
+        t = small_task(seeds=1)
+        self.check("fitted_ok", self.par, fitted, task=t)                 # the fixed shapes cannot see it
+        t["explore"]["points"][0]["identity_shapes"] = [[5, 128]]
+        with self.assertRaises(explore.Reject) as cm:
+            self.check("fitted", self.par, fitted, task=t)
+        self.assertIn("a fixed identity job", cm.exception.msg)
+        self.assertIn("every legal job", cm.exception.msg)
+
+    def test_a_vector_index_cut_to_12_bits_is_refused_at_a_batch_above_4096(self):
+        """par with its result's vector index cut to 12 bits: right at every batch up to the scored job's 4,096, wrong
+        at the fixed identity job of 4,097 vectors that the point (2, 1) runs (decided 2026-12-01)."""
+        cut = self.edit("  assign y_vec   = f_dout[MEMW+5 +: 16];", "  assign y_vec   = {4'b0, f_dout[MEMW+5 +: 12]};")
+        t = small_task(seeds=1)
+        self.check("cut12_ok", cut, task=t)                               # the job lists cannot see it
+        t["explore"]["points"][0]["identity_shapes"] = [[0, 4097]]
+        with self.assertRaises(explore.Reject) as cm:
+            self.check("cut12", cut, task=t)
+        self.assertIn("a fixed identity job", cm.exception.msg)
+        self.assertIn("batch 4097", cm.exception.msg)
+        self.check("par_4097", self.par, task=t)                          # par holds there
+        big = TASK["explore"]["points"][1]
+        self.assertEqual((big["params"], big["identity_shapes"]), ({"LGE": 2, "LAT": 1}, [[0, 4097], [0, 65535]]))
+
+    def test_an_output_stage_blind_to_its_top_bits_is_refused_by_the_boundary_rows(self):
+        """par with its fit test reading q[54:19] instead of q[60:19] (the top six bits of sum*M ignored): wrong only
+        where those bits are set and every lower one is quiet, which the boundary rows reach at LGE 4 (a row's sum
+        2^39 at M = 2^15: sum*M = 2^54, every lower bit zero); par holds there (decided 2026-12-01)."""
+        blind = self.edit("    fit   <= (q[60:19] == {42{q[19]}});", "    fit   <= (q[54:19] == {36{q[19]}});")
+        p4 = dict(next(p for p in TASK["explore"]["points"] if p["params"] == {"LGE": 4, "LAT": 5}), seeds=1,
+                  netlist=False, identity_shapes=[])
+        t = small_task(seeds=1)
+        t["explore"]["points"] = [p4]
+        self.assertEqual(p4["boundary"], [5])
+        with self.assertRaises(explore.Reject) as cm:
+            self.check("blind", blind, task=t)
+        self.assertIn("the boundary rows at N = 512", cm.exception.msg)
+        rec = self.check("par_boundary", self.par, task=t)
+        self.assertEqual([len(r["jobs"]) for r in rec["points"][0]["boundary"]], [7])
+
+    def test_drawn_jobs_run_and_hold_for_par(self):
+        rec = self.check("draws", self.par, task=small_task(seeds=1, timings=[FULL, SLOW15], draws=3))
+        rows = rec["points"][0]["draws"]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(r["drawn"] and r["measured"] == [r["declared"]] for r in rows))
 
     def test_without_a_formula_the_check_reports_the_measured_cycles(self):
         rec = self.check("nocycles", self.par, {"cycles": None, "layout": None})

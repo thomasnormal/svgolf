@@ -234,6 +234,51 @@ endmodule
 
 
 @needs_flow
+class BlockTimes(unittest.TestCase):
+    """A catalogue block's pins timed with its own times (decided 2026-11-30): the table, where a dataout arrives, and
+    the period of a module that reads one."""
+
+    def test_every_block_has_its_timing_from_the_table(self):
+        table, full = hier.sram_table()
+        timings = hier.block_timings(full)
+        self.assertEqual(set(timings), set(table))
+        self.assertEqual(len(full["timing_sets"]), 12)
+        t = timings["srambank_64x4x16_6t122"]
+        self.assertAlmostEqual(t.cq["cell_rise"].at(0.02, 0.00576), 0.0804952)        # 80.5 ps at a 20 ps clock
+        self.assertEqual(sorted(t.setup), ["ADDRESS", "banksel", "read", "wd", "write"])
+        self.assertNotIn("rise_constraint", t.setup["banksel"])                       # as the pinned files state
+        self.assertAlmostEqual(t.setup["ADDRESS"]["fall_constraint"].at(0.02, 0.02), 0.050, places=3)
+
+    def test_where_a_dataout_arrives_and_which_pins_end_with_a_setup(self):
+        table, full = hier.sram_table()
+        mods = hier.read_netlist(NETLIST)
+        clocks = hier.clock_ports(mods, table)
+        late_in, late_out = hier.block_reads(mods, table, hier.topo_order(mods, table))
+        self.assertEqual((late_in, late_out), ({}, {}))           # the dataout is read in `top` only, passed nowhere
+        starts, ends = hier.cut_block_pins(mods["top"], "top", mods, table, clocks, late_in, late_out)
+        self.assertEqual(len(starts), 16)
+        self.assertEqual(sorted(p for _, p in ends.values()), ["ADDRESS", "ADDRESS", "banksel"])    # constants make none
+        self.assertEqual(set(starts.values()), {"srambank_64x4x16_6t122"})
+
+    @unittest.skipUnless(HAVE_LIB, "needs the pinned asap7 files")
+    def test_a_module_that_reads_a_block_waits_for_its_clock_to_output(self):
+        table, full = hier.sram_table()
+        mods = hier.read_netlist(NETLIST)
+        clocks = hier.clock_ports(mods, table)
+        lib, pins = hier.open_asap7()
+        orig = ppa.Design.sta
+        starts, ends = hier.cut_block_pins(mods["top"], "top", mods, table, clocks, {}, {})
+        base = hier.weigh_module(mods["top"], mods, table, clocks, lib, pins)
+        timed = hier.weigh_module(mods["top"], mods, table, clocks, lib, pins, (starts, ends, hier.block_timings(full)))
+        self.assertGreater(timed["period_ps"], base["period_ps"])
+        self.assertGreaterEqual(timed["period_ps"], 80)                # the dataout, then a NAND, into a flop
+        self.assertEqual(timed["block_pins"], {"starts": 16, "ends": 3})
+        self.assertIs(ppa.Design.sta, orig)                            # the view is left as it was
+        self.assertEqual(hier.compose(without(NETLIST, "comb"), "top", lib, pins)["modules"][-1]["period_ps"],
+                         timed["period_ps"])
+
+
+@needs_flow
 class Flow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

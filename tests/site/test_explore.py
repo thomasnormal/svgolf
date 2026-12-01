@@ -93,6 +93,8 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("As arithmetic on the board's figures, not a measurement", text)
                 self.assertIn("none yet: every entry is unproved", text)
                 self.assertIn("What a proof will have to show", text)
+                # the memory is timed in picoseconds, and the page says at what (decided 2026-11-30)
+                self.assertIn("40 000 ps to a burst's first beat and 1 875 ps a beat", text)    # thin spaces, squeezed
                 # none of the words that would claim a proof: no record, no leaderboard card, no route to submit one
                 # (since 2026-11-30 the page has a ranked page's layout and its numbers box, Under par included)
                 for word in ("Leaderboard", "Record", "record holder", "How to submit", "kernel-checked proof of the "
@@ -118,6 +120,8 @@ class ExplorePages(unittest.TestCase):
                 with self.subTest(entry=name):
                     self.assertTrue(cells[0].startswith(name), cells[0])
                     self.assertEqual("par" in cells[0].split(), bool(e.get("par")))
+                    self.assertEqual("checked under the earlier memory rule" in cells[0],
+                                     xb.is_stale(e, xb.task_memory(t)))          # the memory in time, 2026-11-30
                     self.assertEqual(cells[1], f"{xb.mm2ms(e):.2f}")
                     self.assertEqual(cells[3], f"{e['score']['area_um2'] / 1e6:.3f}")
                     self.assertEqual(int(re.sub(r"\D", "", cells[4])), e["score"]["cycles"])
@@ -238,6 +242,11 @@ class ExplorePages(unittest.TestCase):
                 self.assertEqual(rows.count("par"), 1)
                 self.assertEqual(rows[0], "lead")                                  # the best entry beats par
                 self.assertIn("every column: score, × par, area, cycles per job, period", text_of(board))
+                # an entry checked under the earlier memory rule says so in its row and as the best entry (2026-12-01)
+                items = re.findall(r'<li(?: class="(?:lead|par)")?><span class="board-rank">(.*?)</li>', board, re.S)
+                for item, e in zip(items, entries):
+                    self.assertEqual(explorepage.STALE_MARK in text_of(item), xb.is_stale(e, xb.task_memory(t)))
+                self.assertEqual(explorepage.STALE_MARK in text_of(head), xb.is_stale(entries[0], xb.task_memory(t)))
                 for card_id in ("submit", "explore", "baselines", "leaderboard", "plot"):  # DIFFERENCES: none of them
                     self.assertNotIn(f'id="{card_id}"', page)
                 self.assertEqual(len(explorepage.DIFFERENCES), 10)
@@ -246,21 +255,30 @@ class ExplorePages(unittest.TestCase):
 
     def test_a_dated_notice_stands_above_the_board(self):
         """content/tasks/<t>.json `notice` (2026-11-30): drawn by page.notice under the Score card, before the two
-        columns, so above the board (and above the task text on a phone); the task text no longer opens with it."""
+        columns, so above the board (and above the task text on a phone); the task text no longer opens with it. gemm
+        has none since 2026-12-01 (both changes it announced have landed): its page draws none, and a notice is drawn
+        here from a task made for the test."""
         import explorepage
         page = self.read("explore/gemm/index.html")
         with open(os.path.join(SITE, "content", "tasks", "gemm.json"), encoding="utf-8") as fh:
-            n = json.load(fh)["notice"]
-        self.assertEqual(page.count('<aside class="notice" id="notice" role="note">'), 1)
-        at = page.index('id="notice"')
-        self.assertLess(page.index('id="score"'), at)
-        self.assertLess(at, page.index('<div class="split">'))
-        self.assertLess(at, page.index('id="board"'))
-        note = re.search(r'<aside class="notice"[^>]*>(.*?)</aside>', page, re.S).group(1)
+            n = json.load(fh).get("notice")
+        if n is None:
+            self.assertNotIn('id="notice"', page)
+            n = {"title": "Rules in motion", "date": "2026-12-01", "text": "A change is planned this week."}
+            note = explorepage.notice_html(explorepage.ExploreTask("gemm", {}, {"notice": n}, {"entries": []}),
+                                           build.BuildError)
+            self.assertEqual(note.count('<aside class="notice" id="notice" role="note">'), 1)
+        else:
+            self.assertEqual(page.count('<aside class="notice" id="notice" role="note">'), 1)
+            at = page.index('id="notice"')
+            self.assertLess(page.index('id="score"'), at)
+            self.assertLess(at, page.index('<div class="split">'))
+            self.assertLess(at, page.index('id="board"'))
+            note = re.search(r'<aside class="notice"[^>]*>(.*?)</aside>', page, re.S).group(1)
+            task = re.search(r'<article class="card[^"]*" id="task">(.*?)</article>', page, re.S).group(1)
+            self.assertNotIn(n["title"], task)
         self.assertIn(f'<strong>{n["title"]} (<time datetime="{n["date"]}">{n["date"]}</time>).</strong>', note)
         self.assertIn(text_of(n["text"])[:60], text_of(note))
-        task = re.search(r'<article class="card[^"]*" id="task">(.*?)</article>', page, re.S).group(1)
-        self.assertNotIn(n["title"], task)
         t = explorepage.ExploreTask("gemm", {}, {"notice": {"title": "T", "date": "30 Nov"}}, {"entries": []})
         with self.assertRaises(build.BuildError):
             explorepage.notice_html(t, build.BuildError)
@@ -279,7 +297,7 @@ class ExplorePages(unittest.TestCase):
         fig = figures[0][1]
         self.assertLess(task.index('id="task-figure-1"'), task.index('id="the-first-entries"'))
         self.assertIn('<span class="wfig-n">Figure 1.</span> The inner-product machine of the entry', fig)
-        self.assertIn("Drawn at the scoring size, LGE = 7, LAT = 32. Figure by the maintainers, generated from "
+        self.assertIn("Drawn at the scoring size, LGE = 7. Figure by the maintainers, generated from "
                       "<code>fip.sv</code>", fig)
         self.assertIn('href="../../rules.html#figures-in-a-writeup"', fig)
         self.assertNotIn("b-hot", fig)                                     # nothing marked
@@ -354,7 +372,7 @@ class ExplorePages(unittest.TestCase):
                     self.assertIn(f'<p class="head-sub">{who} on {t} · {dates[e["name"]][:10]}</p>', page)
                     tags = text_of(re.search(r'<p class="head-tags">(.*?)</p>', page).group(1))
                     for badge in ("exploration: unproved entries", f"entry {e['name']}", "ASAP7 · composed score",
-                                  "scored at LGE = 7, LAT = 32"):
+                                  "scored at LGE = 7"):                # LAT follows each entry's period
                         self.assertIn(badge, tags)
                     self.assertIn("par, the plain design" if e.get("par") else "", tags)
                     tabs = re.findall(r'<nav class="tabs-nav" aria-label="sections of this page">(.*?)</nav>', page)[0]
@@ -415,13 +433,13 @@ class ExplorePages(unittest.TestCase):
             others = players - {e.get("player")}
             with self.subTest(entry=e["name"]):
                 self.assertEqual("No other player has an entry on gemm yet" in text_of(page), not others)
-        # a second player: the record page's line, over the field
+        # one other player: the record page's line, over the field (the board's own other players left out)
         mine = next(e for e in board["entries"] if "player" in e)
         other = json.loads(json.dumps(mine))
         other.update(name="rival", player="someone-else")
         other["score"]["area_e5um2"] += 1
-        t = explorepage.ExploreTask("gemm", gemm_task(), {}, {"entries": board["entries"] + [other]},
-                                    xb.entered("gemm"))
+        alone = [e for e in board["entries"] if e.get("player") in (None, mine["player"])]   # this player's and par
+        t = explorepage.ExploreTask("gemm", gemm_task(), {}, {"entries": alone + [other]}, xb.entered("gemm"))
         st, me, par, pts = build.entry_standing(t, mine)
         self.assertEqual((st["field_players"], st["field_records"]), (1, 1))
         self.assertEqual(st["axes"]["area"]["beaten"], 1)
@@ -487,7 +505,7 @@ class ExplorePages(unittest.TestCase):
                 else:
                     rank = 1 + sum(1 for x in ranked if xb.score_value(x) < xb.score_value(e))
                     self.assertIn(f"rank {rank} of {len(ranked)} by score on the exploration board", text_of(compare))
-                svg = re.search(r'<div class="chart-variant" data-at="LGE=7,LAT=32" data-view="fit" data-size="wide">'
+                svg = re.search(r'<div class="chart-variant" data-at="LGE=7" data-view="fit" data-size="wide">'
                                 r"(.*?)</div>", page, re.S).group(1)
                 self.assertIn("time per job (ms)", svg)
                 self.assertIn("ASAP7 area, composed (mm²)", svg)
@@ -526,6 +544,7 @@ class ExplorePages(unittest.TestCase):
         import explorepage
         board = xb.load("gemm")
         e = json.loads(json.dumps(next(x for x in board["entries"] if x["name"] == "par")))
+        e["checked"].pop("modules", None)                # par's record carries them since 2026-12-01: taken out here
         t = explorepage.ExploreTask("gemm", gemm_task(), {}, board, xb.entered("gemm"))
         s = build.types.SimpleNamespace(t=build.EntryTask(t), here="explore/gemm/entries/par.html")
         site = build.Site(build.load_config())
@@ -537,8 +556,12 @@ class ExplorePages(unittest.TestCase):
         self.assertIn('id="netlist"', h)
         self.assertIn("<code>gemm_row</code>", h)
         self.assertIn("124.44000", h)
-        self.assertNotIn('id="schematics"', self.entry_html("gemm", next(x for x in board["entries"]
-                                                                          if x["name"] == "par")))
+        for x in board["entries"]:                        # a record without the rows and without a figure: no tab
+            if x["name"] == "s2":
+                self.assertNotIn("modules", x["checked"])
+                self.assertNotIn('id="schematics"', self.entry_html("gemm", x))
+            if x["name"] == "par":                        # par's record with them: the tab and its table
+                self.assertIn('id="schematics"', self.entry_html("gemm", x))
 
     def test_the_home_page_lists_it_in_a_block_of_its_own(self):
         home = self.read("index.html")

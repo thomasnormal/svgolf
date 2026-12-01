@@ -69,15 +69,34 @@ class Explore(unittest.TestCase):
             self.assertNotIn(stage, res["stages"])                     # no Lean stage, and --no-score: no score
         self.assertNotIn("score", res)
         self.assertIsNone(res["stages"]["task"]["statement"])
-        self.assertEqual(res["stages"]["extract"]["points"], ["LGE=2,LAT=3", "LGE=2,LAT=1", "LGE=3,LAT=2", "LGE=7,LAT=32"])
+        # no measured or declared period: the scored parameters run at T_BEAT = 1,875 ps (LAT 22), said as a preview
+        self.assertEqual(res["stages"]["extract"]["points"],
+                         ["LGE=2,LAT=3", "LGE=2,LAT=1", "LGE=3,LAT=2", "LGE=4,LAT=5", "LGE=7,LAT=22"])
         self.assertEqual(res["stages"]["declare"]["layout"], "canonical")
-        self.assertIn("nothing is proved and the design is not accepted", res["notes"][0])
+        self.assertTrue(any("cycle counts are a preview" in n for n in res["notes"]))
+        self.assertTrue(any("nothing is proved and the design is not accepted" in n for n in res["notes"]))
+        self.assertEqual(res["stages"]["explore"]["scored_period"]["source"], "notional")
         pts = res["stages"]["explore"]["points"]
-        self.assertEqual(len(pts), 4)
-        self.assertEqual(pts[3]["params"], {"LGE": 7, "LAT": 32})          # the scored parameters, short jobs
-        self.assertIn("skipped", pts[3]["scored_job"])                 # the scored job's run comes with the score
+        self.assertEqual(len(pts), 5)
+        self.assertEqual(pts[4]["params"], {"LGE": 7, "LAT": 22})          # the scored parameters, short jobs
+        self.assertEqual(pts[4]["timings"], [{"period": 1875, "tlat": 40000, "tbeat": 1875}])
+        self.assertIn("skipped", pts[4]["scored_job"])                 # the scored job's run comes with the score
+        self.assertTrue(all(len(p["draws"]) >= 3 for p in pts))        # drawn jobs at every point
         self.assertTrue(all(p["results"]["independence"] for p in pts))
         self.assertIn("skipped", pts[0]["netlist"])                    # the netlist comes with the score
+
+    def test_the_period_argument_is_for_a_run_without_a_score(self):
+        rc, res, err = run_check(TASK, PAR, "--unproved", "--declare", PAR_DECL, "--period-ps", "1652")
+        self.assertEqual(rc, 2, err)
+        self.assertIn("--period-ps is for a --no-score run", res["errors"][0])
+        decl = os.path.join(self.tmp, "fast.json")
+        with open(PAR_DECL) as fh:
+            d = json.load(fh)
+        with open(decl, "w") as fh:
+            json.dump(dict(d, period_ps=39), fh)                       # LAT 1026: outside the parameter's range
+        rc, res, err = run_check(TASK, PAR, "--unproved", "--declare", decl, "--no-score")
+        self.assertEqual((rc, res["stage"]), (1, "declare"), err)
+        self.assertIn("outside the parameter's range", res["errors"][0])
 
     def test_a_proof_cannot_be_checked_against_a_task_without_a_statement(self):
         lean = os.path.join(self.tmp, "Solution.lean")
@@ -128,7 +147,52 @@ class Explore(unittest.TestCase):
                                  os.path.join(SVGOLF, "tasks", "arbiter", "reference", "rr_mask.sv"), "--unproved",
                                  "--declare", PAR_DECL, "--no-score", "--no-trusted-build")
         self.assertEqual(rc, 2, err)
-        self.assertIn("--declare is for an exploration task", res["errors"][0])
+        self.assertIn("are for an exploration task", res["errors"][0])
+
+
+class EffectivePeriod(unittest.TestCase):
+    """check.py's `scored_hier` on a stand-in for the synthesis (no Yosys): the effective period is the larger of the
+    declared and the composed one, and LAT follows it to a fixed point."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        sys.path[:0] = [SVGOLF, os.path.join(SVGOLF, "check"), os.path.join(SVGOLF, "score")]
+        spec = importlib.util.spec_from_file_location("svgolf_check_for_explore_test", os.path.join(SVGOLF, "check.py"))
+        cls.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.check)
+        import hier
+        cls.hier = hier
+        with open(os.path.join(TASK, "task.json")) as fh:
+            cls.task = json.load(fh)
+
+    def run_with(self, composed, declared):
+        """scored_hier with hier.score_design answering `composed(LAT)` ps; returns (result, the LATs synthesized)."""
+        calls, orig = [], self.hier.score_design
+
+        def fake(sources, top, params, work, check_rule=True, progress=None):
+            calls.append(params["LAT"])
+            return {"module_period_ps": composed(params["LAT"])}
+        self.hier.score_design = fake
+        try:
+            return self.check.scored_hier(self.task, "d.sv", "gemm", declared, "/nonexistent", lambda *a: None), calls
+        finally:
+            self.hier.score_design = orig
+
+    def test_the_measured_period_without_a_declaration(self):
+        (cols, params, period), calls = self.run_with(lambda lat: 2119, None)
+        self.assertEqual((params, period, calls), ({"LGE": 7, "LAT": 19}, 2119, [22, 19]))
+
+    def test_a_declared_period_may_only_slow_the_clock(self):
+        (_, params, period), calls = self.run_with(lambda lat: 2119, 2500)
+        self.assertEqual((params, period, calls), ({"LGE": 7, "LAT": 16}, 2500, [16]))
+        (_, params, period), calls = self.run_with(lambda lat: 2119, 1600)         # faster than the design: ignored
+        self.assertEqual((params, period, calls), ({"LGE": 7, "LAT": 19}, 2119, [25, 19]))
+
+    def test_a_period_that_moves_lat_forever_is_refused(self):
+        with self.assertRaises(self.check.Reject) as cm:
+            self.run_with(lambda lat: 2500 if lat >= 20 else 1500, None)                # LAT 22, 16, 27, 16, ...
+        self.assertIn("without a fixed point", cm.exception.msg)
 
 
 if __name__ == "__main__":

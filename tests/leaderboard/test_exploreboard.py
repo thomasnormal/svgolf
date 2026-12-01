@@ -221,6 +221,35 @@ class Board(unittest.TestCase):
         got["gemm"]["b"] = {"entered": "2026-11-27T01:00:00Z", "from": "add"}            # after its commit: wrong
         self.assertEqual(len(xb.dates_problems(boards, got, first=lambda task, name: history[name])), 1)
 
+    def test_an_entry_checked_under_another_memory_is_stale(self):
+        """The task's `scoring.memory` (the memory timed in picoseconds, decided 2026-11-30): an entry made before, with
+        no `memory` in its score, or under other constants, is listed as stale (its record stands, nothing is wrong
+        with the board); one made under the task's is not."""
+        os.makedirs(os.path.join(self.root, "tasks", "gemm"))
+        with open(os.path.join(self.root, "tasks", "gemm", "task.json"), "w") as fh:
+            json.dump({"scoring": {"memory": {"tlat_ps": 40000, "tbeat_ps": 1875}}}, fh)
+        xb.add("gemm", self.entry(par=True), self.boards)
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        self.assertTrue(any("earlier memory rule" in p for p in xb.stale("gemm", self.boards, self.root)))
+        r = copy.deepcopy(self.result)
+        r["score"]["memory"] = {"tlat_ps": 40000, "tbeat_ps": 1875}
+        r["score"]["declared_period_ps"], r["score"]["period_source"] = None, "measured"
+        xb.add("gemm", self.entry(result=r, par=True), self.boards)
+        e = xb.load("gemm", self.boards)["entries"][0]
+        self.assertEqual((e["score"]["memory"], e["score"]["period_source"]), ({"tlat_ps": 40000, "tbeat_ps": 1875},
+                                                                              "measured"))
+        self.assertEqual(xb.stale("gemm", self.boards, self.root), [])
+        r["score"]["memory"] = {"tlat_ps": 64000, "tbeat_ps": 2000}        # the constants the rule was decided with
+        xb.add("gemm", self.entry(result=r, par=True), self.boards)
+        with open(os.path.join(self.root, "a.json"), "a") as fh:    # re-declared since, not checked again yet
+            fh.write("\n")
+        self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
+        self.assertTrue(any("re-declared" in s for s in xb.stale("gemm", self.boards, self.root)))
+        with open(os.path.join(self.root, "a.sv"), "a") as fh:      # a changed design is wrong all the same
+            fh.write("\n")
+        self.assertTrue(any("is not the file" in p for p in xb.problems("gemm", self.boards, self.root)))
+        self.assertEqual(len(xb.stale("gemm", self.boards, self.root)), 1)
+
     def test_an_empty_board(self):
         self.assertEqual(xb.load("gemm", self.boards)["entries"], [])
         self.assertEqual(xb.problems("gemm", self.boards, self.root), [])
@@ -248,7 +277,14 @@ class Repository(unittest.TestCase):
                 for e in board["entries"]:
                     self.assertIn((os.path.relpath(e["sv"], f"tasks/{t}"), os.path.relpath(e["declare"], f"tasks/{t}")),
                                   listed)
-                    self.assertEqual(e["score"]["params"], task["scoring"]["params"])
+                    memory = task["scoring"].get("memory")
+                    if memory and not xb.is_stale(e, memory):       # the memory in time: LAT follows the period
+                        want = dict(task["scoring"]["params"], LAT=-(-memory["tlat_ps"] // e["score"]["period_ps"]))
+                        self.assertEqual(e["score"]["params"], want)
+                        self.assertEqual(e["score"]["period_ps"], max(e["score"]["module_period_ps"],
+                                                                      e["score"].get("declared_period_ps") or 0))
+                    else:
+                        self.assertEqual(e["score"]["params"]["LGE"], task["scoring"]["params"]["LGE"])
                     self.assertEqual(e["score"]["job"], task["scoring"]["job"])
                     self.assertEqual(e["checked"]["hier_rule"], "holds")
                     self.assertTrue(e["checked"]["flow"]["rating_build"])
