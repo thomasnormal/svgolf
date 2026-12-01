@@ -284,6 +284,35 @@ class DetailTest(unittest.TestCase):
                     self.assertRegex(text_of(section(self.page(path, pdk), "dashboard")), r"\d")
                 self.assertIn(f"tasks/{t}/baselines/{stem}.lean", self.files)
 
+    def test_a_baselines_writeup_is_its_pages_and_held_to_a_records_rules(self):
+        """Decided 2026-12-01 (the owner, of yosys_mul's page: "The writeup should talk about what kind of multiplier
+        this actually is"): a baseline may have a writeup, site/content/baselines/<task>/<stem>.html, the maintainers'
+        text. Each one names a shown baseline, passes a record's writeup rules (its form and the denylist, every score
+        number a measurement the tree holds) and is its page's Writeup tab, under its own title; a baseline without
+        one keeps the one-line notice."""
+        root = os.path.join(SITE, "content", "baselines")
+        pages = {(t, s): path for t, s, path, _ in self.banned_baselines()}
+        meas = lb.tree_measurements()
+        written = set()
+        for t in sorted(os.listdir(root)):
+            for name in sorted(os.listdir(os.path.join(root, t))):
+                with self.subTest(writeup=f"{t}/{name}"):
+                    self.assertTrue(name.endswith(".html"))
+                    self.assertIn((t, name[:-5]), pages, "names no shown baseline")
+                    with open(os.path.join(root, t, name), "rb") as fh:
+                        data = fh.read()
+                    self.assertEqual(lb.writeup_text_problems(data, lb.site_denylist(), lb.writeup_renderer()), [])
+                    self.assertEqual(lb.writeup_number_problems(data.decode("utf-8"), meas), [])
+                    pane = section(self.page(pages[(t, name[:-5])]), "writeup")
+                    self.assertIn(html.escape(lb.writeup_title(data.decode("utf-8")), quote=False), pane)
+                    self.assertIn('class="writeup-body"', pane)
+                    self.assertNotIn(build.NO_WRITEUP_BASELINE, text_of(pane))
+                    written.add((t, name[:-5]))
+        self.assertIn(("mul", "yosys_mul"), written)
+        for key in sorted(set(pages) - written):
+            with self.subTest(baseline=key):
+                self.assertIn(build.NO_WRITEUP_BASELINE, text_of(section(self.page(pages[key]), "writeup")))
+
     def test_every_design_page_shows_its_courses_abc_script(self):
         """The pinned ABC script (decided 2026-12-01: "we should include the abc script somewhere"): every record,
         reference and baseline page has the card `abc-script` in its Reproduce and verify tab, on both courses, its

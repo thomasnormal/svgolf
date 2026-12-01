@@ -7,7 +7,7 @@
   "mul_n_byhand": "The same design as `mul_n`, proved by hand without the tactics: the by-hand proof."
  },
  "baselines": {
-  "yosys_mul": "Yosys's own multiplier, `assign p = a * b;`, which uses the banned `*`: proved with that banlist lifted, so not rankable. It loses on the ranked flow mainly because the pinned logic-optimisation script contains an area-first rewriting step that turns its fast (Brent–Kung) final adder into a ripple chain: at `N = 16` the depth goes from 34 to 59 gates, and about 65% of the critical path is that ripple. Yosys's multiplier tree itself is a level-optimal Wallace tree (measured 2026-11-30)."
+  "yosys_mul": "Yosys's own multiplier, `assign p = a * b;`, which uses the banned `*`: proved with that banlist lifted, so not rankable. Yosys builds an AND array, a Wallace tree and a Brent–Kung final adder; it loses on the ranked flow mainly because the `dc2` step of the pinned ABC script rewrites that adder into a carry chain, so that at `N = 16` the depth goes from 34 to 59 gates (measured 2026-12-01)."
  },
  "new_design_reviewed": {
   "opening": "23d22c0fc245"

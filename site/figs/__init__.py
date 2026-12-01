@@ -33,15 +33,16 @@ class Figure:
     scored_at: str          # the records' scoring point, as the caption says it: "N = 16" (a test checks it)
     make: object            # () -> (svg.Drawing, description in words, minimum width in px or None)
     by: str = "the maintainers"
+    subject: str = "the record"     # what the caption says is scored at `scored_at` (a baseline's figure: "the baseline")
 
 
 REGISTRY = {}
 
 
-def register(name, *, task, designs, drawn_at, scored_at, make, by="the maintainers"):
+def register(name, *, task, designs, drawn_at, scored_at, make, by="the maintainers", subject="the record"):
     if name in REGISTRY:
         raise ValueError(f"figure {name!r} registered twice")
-    REGISTRY[name] = Figure(name, task, tuple(designs), drawn_at, scored_at, make, by)
+    REGISTRY[name] = Figure(name, task, tuple(designs), drawn_at, scored_at, make, by, subject)
 
 
 def get(name):
@@ -59,7 +60,7 @@ def credit(fig):
     """The caption's generated last line (without its final full stop): the size it is drawn at against the record's
     scoring point, and who made it."""
     size = (f"Drawn at the scoring size, {fig.drawn_at}" if fig.drawn_at == fig.scored_at else
-            f"Drawn at {fig.drawn_at}; the record is scored at {fig.scored_at}")
+            f"Drawn at {fig.drawn_at}; {fig.subject} is scored at {fig.scored_at}")
     return f"{size}. Figure by {fig.by}, generated from the design"
 
 

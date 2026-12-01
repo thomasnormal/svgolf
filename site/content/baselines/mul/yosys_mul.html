@@ -1,0 +1,87 @@
+<h1>What Yosys builds for a * b</h1>
+
+<p>The baseline is one line, <code>assign p = a * b;</code>, so its circuit is whatever the pinned flow makes of Yosys's multiplication cell. At the scoring size $N = 16$ that is an unsigned AND array, a Wallace tree of full and half adders and a Brent–Kung prefix adder, and then the flow's ABC script rewrites the prefix adder into a carry chain. It uses the operator the task bans, so it is never ranked: it is shown as the multiplier a synthesis tool builds on its own. On sky130 it scores 8,825.9648 µm² × 6,261 ps = 55,259.37 µm²·ns, 0.611 × par and 1.575 × the best record.</p>
+
+<h2>What the flow builds, step by step</h2>
+
+<p>Every count here is read from the netlists of the pinned flow at $N = 16$, dumped after each pass by the rating build, whose scored netlist is this page's byte for byte.</p>
+
+<ol>
+<li><strong>Partial products.</strong> Yosys's <code>alumacc</code> pass turns the product into one <code>$macc_v2</code> cell, an unsigned 16 × 16 product; no <code>booth</code> pass runs. Yosys's technology map hands that cell to <code>maccmap</code>, which forms the 16 partial-product rows $a \cdot b_i \cdot 2^i$ as plain AND gates: 256 of them, with no Booth recoding and no sign handling.</li>
+<li><strong>Reduction.</strong> <code>maccmap</code> adds the 16 rows with carry-save adders, three rows into two at every level, as Wallace's tree does: 14 row adders in 6 levels (5, 3, 2, 2, 1 and 1 a level), the tallest column going from 16 bits to 11, 8, 6, 4, 3 and 2. Once the rows' constant zeros are propagated, the row adders are 200 full adders and 53 half adders. Six levels is the fewest any tree of 3:2 counters needs here: with $d_0 = 2$ and $d_{j+1} = \lfloor 3 d_j / 2 \rfloor$, $j$ levels reduce at most $d_j$ rows, and $d_5 = 13 &lt; 16$.</li>
+<li><strong>Final adder.</strong> The two rows left go to one 32-bit adder cell, which Yosys's own technology map (<code>_90_lcu_brent_kung</code> in its <code>techmap.v</code>) builds as a Brent–Kung prefix adder: 172 gates, 17 deep from its two input rows. The partial products and the tree are 19 gates deep, and the whole netlist 34. The first ABC run, inside <code>synth</code>, maps it onto the scoring gates and keeps that structure: still 34 deep, every product bit as deep as before.</li>
+<li><strong>The ABC script.</strong> The second ABC run, the pinned <code>abc -g</code> script (the <a href="yosys_mul.html#abc-script">Reproduce and verify</a> tab shows it), gives the scored netlist: 1,486 gates, 59 deep. Its <code>dc2</code> step turns the prefix adder into a carry chain: after the script, the depth of product bit $p_k$ grows by about two gates a bit, from 22 gates at $p_{11}$ to 59 at $p_{31}$.</li>
+</ol>
+
+<p>Figure 1 draws the reduction at $N = 8$, where it is 6 row adders in 4 levels: the same rule, small enough to read.</p>
+
+<figure data-figure="mul-yosys-wallace" data-alt="Yosys's reduction at N = 8: eight partial-product rows, six row adders in four levels taking three rows to two each, and the final adder on the last two rows.">
+<figcaption>The rows <code>maccmap</code> adds, the first partial product on the left: each accent box takes three rows, in their order, to a sum row and a carry row, and the rows left over pass on; the last two go to the final adder, Brent–Kung before the ABC script and a carry chain after it.</figcaption>
+</figure>
+
+<table>
+<caption>The netlist at N = 16, pass by pass, counted in the dumps (depth: gates on the longest path from the inputs; the final adder's from its two input rows).</caption>
+<thead><tr><th>step: what Yosys builds</th><th class="num">cells</th><th class="num">depth</th></tr></thead>
+<tbody>
+<tr><td>partial products: an unsigned AND array</td><td class="num">256 AND gates</td><td class="num">1</td></tr>
+<tr><td>reduction: a Wallace tree, 14 row adders in 6 levels</td><td class="num">200 full + 53 half adders</td><td class="num">19</td></tr>
+<tr><td>final adder: Brent–Kung</td><td class="num">172 gates</td><td class="num">17</td></tr>
+<tr><td>after synth's ABC run: the same structure in the scoring gates</td><td class="num">1,579 gates</td><td class="num">34</td></tr>
+<tr><td>after the pinned script: the final adder a carry chain</td><td class="num">1,486 gates</td><td class="num">59</td></tr>
+</tbody>
+</table>
+
+<h2>Where the delay goes</h2>
+
+<p>The critical path on sky130 has 55 cells and ends at $p_{30}$. From the cell that feeds $p_8$ on, it passes the carry of almost every bit up to $p_{30}$, about two cells a bit: 58% of the path's delay comes after the carry leaves column 8. In gates the share is larger, since the chain's cells are faster than those before it: of the 59 gates of the longest path, into $p_{31}$, the last 43 (73%) come after it. On ASAP7 (cells only) the critical path also ends at $p_{30}$, 57 cells long.</p>
+
+<p><code>dc2</code> is the step that does it. The same netlist mapped by the same script with only <code>dc2</code> left out is 33 gates deep, the depths of its upper product bits rising and falling between 22 and 33 gates as before the script, and its sky130 critical path is 27 cells long. Leaving out any other step moves the depth by at most two gates: <code>scorr</code> and <code>dretime</code> change nothing, without <code>&amp;fraig</code> it is 60, without <code>&amp;dch</code> 61.</p>
+
+<table>
+<caption>The scored netlist against the same script without dc2, as ratios to the scored netlist (flow A0′, cells only).</caption>
+<thead><tr><th>the pinned script</th><th class="num">depth</th><th class="num">sky130 area</th><th class="num">sky130 delay</th><th class="num">ASAP7 area</th><th class="num">ASAP7 delay</th></tr></thead>
+<tbody>
+<tr><td>as pinned (the scored netlist)</td><td class="num">59</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td>without <code>dc2</code></td><td class="num">33</td><td class="num">1.024</td><td class="num">0.746</td><td class="num">1.024</td><td class="num">0.666</td></tr>
+</tbody>
+</table>
+
+<p>So <code>dc2</code> saves 2.3% of the area at the cost of a third more delay on sky130, and half again on ASAP7: on area × time the scored netlist is 31% worse on sky130 than it would be without that one step.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>Par is the array multiplier, rows of ripple adders, 88 gates deep. The Wallace tree and even the rippled final adder are shallower than that, so this baseline is faster than par on both courses, though larger: 6.5% more area on sky130. The best records are faster still and smaller than this baseline.</p>
+
+<table>
+<caption>sky130, the ranked course (cells only).</caption>
+<thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">delay, ps</th><th class="num">area × delay, µm²·ns</th></tr></thead>
+<tbody>
+<tr><td>par, <code>mul_n</code></td><td class="num">8,290.4512</td><td class="num">10,907</td><td class="num">90,423.95</td></tr>
+<tr><td>the best record, 9dbe4c4918e1</td><td class="num">8,231.6448</td><td class="num">4,262</td><td class="num">35,083.27</td></tr>
+<tr><td>this baseline</td><td class="num">8,825.9648</td><td class="num">6,261</td><td class="num">55,259.37</td></tr>
+</tbody>
+</table>
+
+<table>
+<caption>ASAP7 placed and routed, the second course (wires included).</caption>
+<thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">delay, ps</th><th class="num">area × delay, µm²·ns</th></tr></thead>
+<tbody>
+<tr><td>par, <code>mul_n</code></td><td class="num">123.93000</td><td class="num">2,029</td><td class="num">251.45</td></tr>
+<tr><td>the best record, 5ac6c27f98fb</td><td class="num">124.55694</td><td class="num">855</td><td class="num">106.50</td></tr>
+<tr><td>this baseline</td><td class="num">131.78862</td><td class="num">1,194</td><td class="num">157.36</td></tr>
+</tbody>
+</table>
+
+<p>On the routed course this baseline is 0.626 × par and 1.478 × the best record. Its cells-only ASAP7 numbers are 131.78862 µm² and 1,139 ps for 1,497 cells: the sky130 gates, plus the inverter each AND-NOT, OR-NOT and multiplexer gate takes in ASAP7.</p>
+
+<p>The best record, <a href="../records/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html">9dbe4c4918e1</a>, reduces the rows two at a time in a heap of 4:2 compressors and writes its final adder out gate by gate, a ripple, lookahead blocks of six bits and a ripple tail placed where the tree's columns arrive; its scored netlist is 40 gates deep against this one's 59, and 6.7% smaller on sky130. On the routed course <a href="../records/5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a>, the same tree with another final adder, is first, 0.05% ahead of it.</p>
+
+<h2>The proof</h2>
+
+<p>The proof, <code>yosys_mul.lean</code>, reads the one assignment with the <code>sv_comb</code> tactics: the assignment's context is $2N$ bits, so both factors are zero-extended to $2N$ bits before the product (IEEE 1800-2017, 11.6 and 11.8.2), and the product never wraps, because $a \cdot b &lt; 2^N \cdot 2^N = 2^{2N}$ (the task's <code>fn_eq_mul</code>). It is checked with the task's banlist lifted; with the banlist, the check stops the design at <code>*</code>.</p>
+
+<h2>How these were measured</h2>
+
+<p>The pinned flow was run by hand on this design at $N = 16$, as the reproduce page spells it out, with the netlist dumped after <code>synth</code>'s coarse stage, after <code>maccmap</code> (its row adders read with the constant zeros propagated, which tells full adders from half adders and wires), after Yosys's technology map with the final adder's input rows kept by name, after <code>synth</code>, and after the pinned script; each depth is the longest path counted in that netlist. The rows without <code>dc2</code> run the pinned <code>abc -g</code> line with its default script written out and one step taken out; written out whole, that script gives the scored netlist byte for byte.</p>
+
+<p>Writeup by the maintainers, from measurements of the pinned flow.</p>

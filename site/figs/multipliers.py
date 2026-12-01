@@ -1,6 +1,7 @@
 """The mul task's figures: the heap of 4:2 compressors with two rows per leaf (two records), the one-row-leaf heap
 with its pairing nodes, par's array of ripple-carry rows, the Dadda tree's reduction stage by stage, the Wallace tree
-as a tape of rows, and a record's final adder cut into a ripple, lookahead blocks and a tail.
+as a tape of rows, a record's final adder cut into a ripple, lookahead blocks and a tail, and the Wallace tree of row
+adders Yosys's maccmap builds for the baseline `assign p = a * b;`.
 
 Each model restates its design's index formulas (quoted beside it); tests/site/test_figures.py compares it with the
 netlist Yosys elaborates from the design (which signal bits each cell reads).
@@ -447,6 +448,92 @@ def final_hybrid_figure(n):
     return d, desc
 
 
+# ---- Yosys's own multiplier (tests/mul/baselines/yosys_mul.sv, a baseline: `assign p = a * b;`)
+
+def maccmap_tree(n):
+    """The reduction Yosys 0.53 builds for the unsigned N x N product (`alumacc` makes it one $macc_v2 cell, and the
+    technology map hands that cell to `maccmap`, passes/techmap/maccmap.cc): the N partial-product rows pp_i, the word
+    a & b[i] shifted by i (columns i .. i+N-1 of 2N, a full-width word); then, while more than two rows are left, the
+    rows taken three at a time in their order (i, i+1, i+2) into one row adder ($fa), whose sum row has a bit in every
+    column one of the three has and whose carry row is one column up (cut at 2N), the one or two rows left over passed
+    on after the new ones. In a column a row adder is a full adder where all three rows have a bit, a half adder where
+    two do (the constant zeros of the rows propagated) and a wire where one does. Returns ([per level: [(the three input
+    rows, (its sum row, its carry row), full adders, half adders)]], the two rows left, {row: its columns})."""
+    w = 2 * n
+    cols = {f"pp{i}": frozenset(range(i, i + n)) for i in range(n)}
+    rows, levels, k = [f"pp{i}" for i in range(n)], [], 0
+    while len(rows) > 2:
+        new, adders, i = [], [], 0
+        while i < len(rows):
+            if i + 2 < len(rows):
+                ins = tuple(rows[i:i + 3])
+                cnt = [sum(c in cols[r] for r in ins) for c in range(w)]
+                k += 1
+                s, cy = f"s{k}", f"c{k}"
+                cols[s] = frozenset(c for c in range(w) if cnt[c] >= 1)
+                cols[cy] = frozenset(c + 1 for c in range(w) if cnt[c] >= 2 and c + 1 < w)
+                adders.append((ins, (s, cy), cnt.count(3), cnt.count(2)))
+                new += [s, cy]
+                i += 3
+            else:
+                new.append(rows[i])
+                i += 1
+        levels.append(adders)
+        rows = new
+    return levels, rows, cols
+
+
+def maccmap_figure(n):
+    levels, final, cols = maccmap_tree(n)
+    sx, sy, rw, rh, aw, ah = 52, 74, 26, 18, 40, 20
+    left, top = 16, 30
+    w = left + n * sx + 128
+    h_px = top + len(levels) * sy + 104
+    d = Drawing(w, h_px)
+    pos = {f"pp{i}": (left + i * sx + sx / 2, top) for i in range(n)}
+    apos, live = {}, [n]
+    for lv, adders in enumerate(levels, 1):
+        for ins, outs, _, _ in adders:
+            x = sum(pos[r][0] for r in ins) / 3
+            y = top + lv * sy - 28
+            apos[outs] = (x, y, ins)
+            pos[outs[0]], pos[outs[1]] = (x - 14, y + 28), (x + 14, y + 28)
+        live.append(live[-1] - len(adders))
+    for outs, (x, y, ins) in apos.items():
+        for r in ins:
+            d.line(pos[r][0], pos[r][1] + rh / 2, x, y - ah / 2, "e")
+        for r in outs:
+            d.line(x, y + ah / 2, pos[r][0], pos[r][1] - rh / 2, "e")
+    fx = (pos[final[0]][0] + pos[final[1]][0]) / 2
+    fy = pos[final[0]][1] + 42
+    for r in final:
+        d.line(pos[r][0], pos[r][1] + rh / 2, fx, fy - 11, "e")
+    for r, (x, y) in pos.items():
+        d.rect(x - rw / 2, y - rh / 2, rw, rh, "b")
+        d.text(x, y + 4, r, "t-mono", "middle")
+    for outs, (x, y, _) in apos.items():
+        d.rect(x - aw / 2, y - ah / 2, aw, ah, "b-hot")
+        d.text(x, y + 4, "3:2", "t-head", "middle")
+    d.rect(fx - 62, fy - 11, 124, 22, "b-blue")
+    d.text(fx, fy + 4, "final adder", "t-head", "middle")
+    xr = left + n * sx + 6
+    d.text(xr, top + 4, f"{live[0]} rows", "t-note")
+    for lv in range(1, len(levels) + 1):
+        d.text(xr, top + lv * sy + 4, f"level {lv}: {live[lv]} rows", "t-note")
+    d.text(4, h_px - 24, "Box: a row (pp: a partial product; s, c: an adder's sum and carry rows);", "t-note")
+    d.text(4, h_px - 8, "accent: a row adder, three rows in, a sum row and a carry row out.", "t-note")
+    fa = sum(a[2] for adders in levels for a in adders)
+    ha = sum(a[3] for adders in levels for a in adders)
+    desc = (f"Yosys's own multiplier at N = {n}, the reduction its maccmap pass builds: the {n} partial-product rows "
+            f"pp0 to pp{n - 1}, then at every level the rows taken three at a time, in order, into a row adder (a sum "
+            "row and a carry row out), the rows left over passed on: "
+            + ", ".join(f"level {lv} {len(a)} row adder{'' if len(a) == 1 else 's'}" for lv, a in
+                        enumerate(levels, 1))
+            + ", the live rows going " + " to ".join(str(x) for x in live) + f". In the columns these are {fa} full "
+            f"adders and {ha} half adders. The last two rows, {final[0]} and {final[1]}, go to the final adder.")
+    return d, desc
+
+
 def _make(fn, n, min_w):
     def make():
         d, desc = fn(n)
@@ -461,6 +548,7 @@ HEAP_ROWS = "e961fdd999526406384d937f8803a44d710c3167f8c273aa8b6dcfeb5519b01d"  
 TAPE = "1cff6478a2a02e3709085f6717a6511780509c8cee3365864873725cf8f57883"        # mul_wallace.sv, 855fdbee
 FINAL_HYBRID = "15422a89d5e8db808208a1373b5bced78a89b69315ba673130d4578631dd7485"  # solution.sv, 9dbe4c49
 ARRAY_BYHAND = "66686a9d4c60cc9484a7fc673c5a8e2b73f30e25f9f6ddaccccbf3d51bf3bd23"  # mul_n_byhand.sv (par), cc95273d
+YOSYS_MUL = "1fa5b249500ea248c3b022ac475fb4b7d7bdc707cc6ba0ed489c65c70ba18ce9"     # yosys_mul.sv, a baseline
 
 register("mul-heap-42", task="mul", designs=[HEAP_42, HEAP_H], drawn_at=SCORED, scored_at=SCORED,
          make=_make(heap_figure, 16, 520))
@@ -474,3 +562,5 @@ register("mul-array", task="mul", designs=[ARRAY_BYHAND], drawn_at="N = 8", scor
          make=_make(array_figure, 8, 420))
 register("mul-dadda", task="mul", designs=[DADDA], drawn_at="N = 8", scored_at=SCORED,
          make=_make(dadda_figure, 8, 330))
+register("mul-yosys-wallace", task="mul", designs=[YOSYS_MUL], drawn_at="N = 8", scored_at=SCORED,
+         make=_make(maccmap_figure, 8, 420), subject="the baseline")

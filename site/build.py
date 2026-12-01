@@ -1287,7 +1287,8 @@ def writeup_links(site, rec, here, by_hash):
     """The resolver of a writeup's relative links (writeup.render's `resolve_link`; decided 2026-11-23, the owner's
     feedback on the best mul record's writeup: a writeup links the designs and records it names, and shows a record
     submitted after its own only as "on the board since <date>"). Another record's page (`<record_hash>.html`, the
-    full hash) is kept, with writeup.BOARD_SINCE when that record is later; a reference design's file
+    full hash) is kept, with writeup.BOARD_SINCE when that record is later (`rec` None: a baseline's writeup, which
+    has no date, links every record plainly); a reference design's file
     (`../reference/<stem>.sv` or `.lean`, as the task's directory has it) links the file in the repository
     (`repo_html`'s rule: a `writeup.Link` without `href` while there is no public address); any other relative path
     is kept, and check_links checks that it names an output file. A record page or a repository file that does not
@@ -1300,6 +1301,8 @@ def writeup_links(site, rec, here, by_hash):
             other = by_hash.get(m.group(2))
             if other is None or other["task"] != m.group(1):
                 raise ValueError("names no record's page (a record's page is <record_hash>.html, its full hash)")
+            if rec is None:                       # a baseline's writeup: no date of its own to compare with
+                return writeup.Link(href)
             mine, theirs = rec["submitted_at"][:10], other["submitted_at"][:10]
             return writeup.Link(href, later=theirs if theirs > mine else None)
         if TASK_REFERENCE_RE.fullmatch(target):
@@ -1402,6 +1405,37 @@ def remade_rows(rec):
               if m.get("scores") == "measured" else
               f"the scores are carried from record {old} (the same design under the same scoring flow)")
     return [("re-made", f"{esc(m.get('date', ''))}: {whose}; {scores}. {esc(m.get('reason', ''))}")]
+
+
+BASELINE_WRITEUPS = f"{CONTENT}/baselines"     # a baseline's writeup: content/baselines/<task>/<stem>.html
+
+
+def baseline_writeup(site, t, b, here, sha):
+    """A baseline's writeup (decided 2026-12-01, the owner of yosys_mul's page: "The writeup should talk about what
+    kind of multiplier this actually is"): content/baselines/<task>/<stem>.html, the maintainers' text about a
+    comparison design, held to a record's writeup rules: its form (lb.writeup_text_problems: the title line, the
+    characters, the denylist), its numbers (lb.writeup_number_problems: every score number a measurement the tree
+    holds) and the site's renderer (site/writeup.py: the HTML through the allowlists, the formulas, a generated figure
+    drawn from the baseline's own design file `sha`, the links to records and reference files resolved). (title, body
+    HTML, source) or None without one; BuildError for a writeup the rules refuse."""
+    src = f"{BASELINE_WRITEUPS}/{t.name}/{b['stem']}.html"
+    if not os.path.isfile(repo_file(src)):
+        return None
+    data = read_bytes(src)
+    problems = lb.writeup_text_problems(data, lb.site_denylist())
+    if not problems:
+        if getattr(site, "measurements", None) is None:
+            site.measurements = lb.tree_measurements()
+        problems = lb.writeup_number_problems(data.decode("utf-8"), site.measurements)
+    if problems:
+        raise BuildError(f"{src}: " + "; ".join(problems))
+    try:
+        title, body = writeup.render(data.decode("utf-8"), source=src, highlight=_md_highlight, design_sha256=sha,
+                                     rules_href=rel_link(here, f"rules.html#{FIGURES_ANCHOR}"),
+                                     resolve_link=writeup_links(site, None, here, site.records_by_hash))
+    except ValueError as e:                       # safehtml.HtmlError: the file, the line and what was refused
+        raise BuildError(str(e)) from None
+    return title, body, src
 
 
 def record_title(site, rec):
@@ -6469,8 +6503,8 @@ DETAIL_TABS = (("source", "Source and proof"), ("writeup", "Writeup"), ("schemat
                ("charts", "Charts"), ("reproduce", "Reproduce and verify"))
 NO_CHART = "No chart: this design has no ranked numbers to plot."
 NO_WRITEUP_REFERENCE = "No writeup: writeups belong to records, and this proof of par's design has no record."
-NO_WRITEUP_BASELINE = ("No writeup: writeups belong to records, and a baseline is a comparison design, not a record; "
-                       "the task page's Baselines card says what it is.")
+NO_WRITEUP_BASELINE = ("No writeup for this baseline yet: a baseline is a comparison design, not a record, and the task "
+                       "page's Baselines card says what it is.")
 
 
 def card_row(cards):
@@ -7420,9 +7454,15 @@ def baseline_detail_page(site, t, b, ge_tables):
     sources = sources_card(s, sv_text, lean_text, posixpath.basename(b["sv"]), posixpath.basename(b["lean"]),
                            b["sv"], b["lean"], b["proof_lines"], [(base + ".sv", "download")])
     reproduce = page.card(dual(reproduce_html(s), reproduce_pnr_html(site, s7)), tag="section", title_html="Reproduce")
+    w = baseline_writeup(site, t, b, here, ref["sha256"])
+    written = (page.card(f'<div class="writeup-body">{w[1]}</div>', tag="section", title_html=esc(w[0]), cls="writeup",
+                         foot_html=f'<p class="fine">From {code(shown_path(w[2]))}, the maintainers\' text about this '
+                                   "comparison design, held to the rules of a record's writeup (" + page.link(
+                                       rel_link(here, f"rules.html#{WRITEUPS_ANCHOR}"), "writeups") + ").</p>")
+               if w else f'<p class="empty">{esc(NO_WRITEUP_BASELINE)}</p>')
     body = head + detail_layout(overview, {
         "source": proof_line_html(s) + sources + card_row([facts]),
-        "writeup": f'<p class="empty">{esc(NO_WRITEUP_BASELINE)}</p>',
+        "writeup": written,
         "schematics": netlist,
         "charts": chart_pane(plot),
         "reproduce": reproduce + abc_script_card(site, s),

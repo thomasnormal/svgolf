@@ -22,6 +22,7 @@ tool: the figure block, determinism, the registry against the records, and a pro
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -83,6 +84,28 @@ def explore_entries():
 
 
 EXPLORE = explore_entries()
+
+
+def baselines():
+    """The baselines of tests/expected.json: {sv sha256: (task, scoring point, the design file, stem)}. A figure may be
+    drawn from a baseline's design for its writeup (2026-12-01, site/content/baselines/<task>/<stem>.html)."""
+    import hashlib
+    with open(os.path.join(SVGOLF, "tests", "expected.json"), encoding="utf-8") as fh:
+        tasks = json.load(fh)["tasks"]
+    out = {}
+    for t, e in sorted(tasks.items()):
+        for stem, b in sorted((e.get("baselines") or {}).items()):
+            path = os.path.join(SVGOLF, "tests", t, b.get("sv", f"baselines/{stem}.sv"))
+            with open(path, "rb") as fh:
+                sha = hashlib.sha256(fh.read()).hexdigest()
+            with open(os.path.join(SVGOLF, "tasks", t, "task.json"), encoding="utf-8") as fh:
+                params = json.load(fh)["scoring"]["params"]
+            out[sha] = (t, params, path, stem)
+    return out
+
+
+BASELINES = baselines()
+BASELINE_WRITEUPS = os.path.join(SITE, "content", "baselines")
 
 
 def design_path(sha):
@@ -227,6 +250,11 @@ class RegistryTest(unittest.TestCase):
                     if sha in EXPLORE:                          # an exploration task's entry: its task's point
                         self.assertEqual(EXPLORE[sha][:2], (fig.task, point(fig.scored_at)))
                         continue
+                    if sha in BASELINES and sha not in by_sha:  # a baseline's design only: its task's point, said so
+                        self.assertEqual(BASELINES[sha][:2], (fig.task, point(fig.scored_at)))
+                        self.assertEqual(fig.subject, "the baseline")
+                        continue
+                    self.assertEqual(fig.subject, "the record")
                     self.assertIn(sha, by_sha, "a design of no record")
                     for r in by_sha[sha]:
                         self.assertEqual(r["task"], fig.task)
@@ -262,6 +290,26 @@ class RegistryTest(unittest.TestCase):
                 with self.subTest(writeup=name[:12], figure=m.group(1)):
                     self.assertIn(rec["files"]["sv"]["sha256"], figs.get(m.group(1)).designs)
             writeup.render(text, source=name, design_sha256=rec["files"]["sv"]["sha256"])
+
+    def test_every_baseline_writeup_figure_is_its_baselines(self):
+        """A baseline's writeup (site/content/baselines/<task>/<stem>.html) shows only figures drawn from that
+        baseline's design file, and every figure drawn from a baseline's design is shown by its writeup."""
+        by_key = {(t, stem): sha for sha, (t, _, _, stem) in BASELINES.items()}
+        shown = set()
+        for t in sorted(os.listdir(BASELINE_WRITEUPS)):
+            for name in sorted(os.listdir(os.path.join(BASELINE_WRITEUPS, t))):
+                sha = by_key[(t, name[:-5])]
+                with open(os.path.join(BASELINE_WRITEUPS, t, name), encoding="utf-8") as fh:
+                    text = fh.read()
+                for m in FIGURE_NAME.finditer(text):
+                    with self.subTest(writeup=f"{t}/{name}", figure=m.group(1)):
+                        self.assertIn(sha, figs.get(m.group(1)).designs)
+                        shown.add(m.group(1))
+                writeup.render(text, source=name, design_sha256=sha)
+        records_ = {r["files"]["sv"]["sha256"] for r in RECORDS}
+        drawn = {f.name for f in figs.REGISTRY.values()
+                 if any(sha in BASELINES and sha not in records_ for sha in f.designs)}
+        self.assertEqual(drawn, shown)
 
     def test_every_record_of_a_drawn_design_shows_its_figure(self):
         """No figure is left unused: each record whose design a figure is drawn from shows one of that design's
@@ -382,6 +430,27 @@ class ModelTest(unittest.TestCase):
         h0, stages = multipliers.dadda(8)
         self.assertEqual(([s["t"] for s in stages], sum(f for s in stages for f, _ in s["adders"]),
                           sum(h for s in stages for _, h in s["adders"])), ([6, 4, 3, 2], 35, 7))
+
+    def test_the_maccmap_tree_reduces_every_row_once(self):
+        """Yosys's reduction for the baseline yosys_mul: every row but the last two is read once, the live rows fall by
+        one per row adder, and at N = 16 the counts are the writeup's (14 row adders in 6 levels, 5, 3, 2, 2, 1 and 1;
+        200 full and 53 half adders; the tallest column 16, 11, 8, 6, 4, 3, 2), measured there on the scored flow."""
+        for n in (2, 3, 4, 8, 16, 17):
+            levels, final, cols = multipliers.maccmap_tree(n)
+            read = [r for adders in levels for a in adders for r in a[0]]
+            made = [f"pp{i}" for i in range(n)] + [r for adders in levels for a in adders for r in a[1]]
+            self.assertEqual(len(read), len(set(read)))
+            self.assertEqual(sorted(read + final), sorted(made))
+            self.assertEqual(len(final), min(n, 2))
+        levels, final, cols = multipliers.maccmap_tree(16)
+        self.assertEqual([len(a) for a in levels], [5, 3, 2, 2, 1, 1])
+        self.assertEqual((sum(a[2] for x in levels for a in x), sum(a[3] for x in levels for a in x)), (200, 53))
+        live, heights = [f"pp{i}" for i in range(16)], []
+        for adders in levels:
+            gone = {r for a in adders for r in a[0]}
+            live = [r for r in live if r not in gone] + [r for a in adders for r in a[1]]
+            heights.append(max(sum(c in cols[r] for r in live) for c in range(32)))
+        self.assertEqual(heights, [11, 8, 6, 4, 3, 2])
 
     def test_the_array_chain(self):
         for n in (3, 8, 16):
@@ -871,6 +940,94 @@ class YosysTest(unittest.TestCase):
         self.assertFalse(any(isinstance(nl.net(*T(n, c)), int) for c in range(w)))
         for c in range(w):
             self.assertEqual(nl.reads(nl.net("p", c)), nets(nl, [T(3 * n - 3, c), T(3 * n - 2, c), ("K", c)]))
+
+    def test_the_yosys_wallace_tree(self):
+        """The baseline yosys_mul (`assign p = a * b;`) has no structure of its own to elaborate: its reduction is what
+        the flow's passes build, so the model is compared with the netlist after `synth`'s coarse stage, its fine
+        stage's first passes and `maccmap` (what its technology map runs on the $macc cell), at N = 8 (the drawn size)
+        and 16 (the writeup's counts): the partial-product rows (an AND of a with one bit of b each), every row adder's
+        three input rows in port order, level by level, its full and half adders once the rows' constant zeros are
+        propagated, and the two rows the final adder ($alu) adds."""
+        # the order maccmap takes the rows in is the order Yosys keeps their names in, which depends on the names the
+        # process has interned: so the flow's own two processes (score.py: the canonical RTLIL, then a fresh process
+        # that reads it), whose canonical RTLIL at N = 16 is the baseline's recorded one under the rating build
+        sys.path.insert(0, os.path.join(SVGOLF, "score"))
+        import score
+        try:
+            import pyslang  # noqa: F401  (the source gate)
+        except ImportError:
+            self.skipTest("needs pyslang (the source gate)")
+        path = BASELINES[multipliers.YOSYS_MUL][2]
+        srcs, _ = score.gate_sources([path], self.tmp.name)
+        with open(os.path.join(SVGOLF, "leaderboard", "asap7", "mul.json"), encoding="utf-8") as fh:
+            (entry,) = [e for e in json.load(fh)["designs"] if "baseline:yosys_mul" in e["of"]]
+        for n in (8, 16):
+            with self.subTest(N=n):
+                rtlil = os.path.join(self.tmp.name, f"canon{n}.il")
+                ys = os.path.join(self.tmp.name, f"canon{n}.ys")
+                with open(ys, "w", encoding="utf-8") as fh:
+                    fh.write(score.render_canon(srcs, "mul_n", {"N": n}, rtlil))
+                subprocess.run(yosys_cmd() + ["-q", "-s", ys], check=True, capture_output=True)
+                if n == 16 and score.is_rating_build(score.yosys_bin()):
+                    with open(rtlil, "rb") as fh:
+                        self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), entry["rtlil_sha256"])
+                out = os.path.join(self.tmp.name, f"maccmap{n}.json")
+                subprocess.run(yosys_cmd() + ["-q", "-p", f'read_rtlil "{rtlil}"; synth -flatten -top mul_n -run '
+                                              "begin:fine; opt -fast -full; memory_map; opt -full; maccmap; "
+                                              f"write_json {out}"], check=True, capture_output=True)
+                with open(out, encoding="utf-8") as fh:
+                    mod = json.load(fh)["modules"]["mul_n"]
+                cells = list(mod["cells"].values())
+                b_bits = mod["netnames"]["b"]["bits"]
+                row, zero = {}, set()             # signal bit -> its row's signature; bits known to be 0
+                for c in cells:
+                    if c["type"] == "$and":
+                        (i,) = {b_bits.index(x) for x in c["connections"]["B"]}
+                        for x, y, z in zip(c["connections"]["A"], c["connections"]["B"], c["connections"]["Y"]):
+                            row[z] = ("pp", i)
+                            if x == "0" or y == "0":
+                                zero.add(z)
+                fas = [c for c in cells if c["type"] == "$fa"]
+                got, left = [], list(fas)
+                while left:                       # level by level: a row adder whose input rows are all known
+                    level = [c for c in left if all(x in row or isinstance(x, str) for p in "ABC"
+                                                    for x in c["connections"][p])]
+                    self.assertTrue(level)
+                    adders = []
+                    for c in level:
+                        ins = []
+                        for p in "ABC":
+                            (sig,) = {row[x] for x in c["connections"][p] if not isinstance(x, str)}
+                            ins.append(sig)
+                        fa = ha = 0
+                        for k, (x, y, z) in enumerate(zip(*(c["connections"][p] for p in "ABC"))):
+                            live = [v for v in (x, y, z) if v != "0" and v not in zero]
+                            fa, ha = fa + (len(live) == 3), ha + (len(live) == 2)
+                            if len(live) < 2:
+                                zero.add(c["connections"]["X"][k])
+                            if not live:
+                                zero.add(c["connections"]["Y"][k])
+                        for p, kind in (("Y", "s"), ("X", "c")):
+                            for x in c["connections"][p]:
+                                row[x] = (kind, tuple(ins))
+                        adders.append((tuple(ins), fa, ha))
+                    got.append(sorted(adders))
+                    left = [c for c in left if c not in level]
+
+                levels, final, _ = multipliers.maccmap_tree(n)
+                sig = {f"pp{i}": ("pp", i) for i in range(n)}
+                want = []
+                for adders in levels:
+                    lv = []
+                    for ins, (s_, c_), fa, ha in adders:
+                        t = tuple(sig[r] for r in ins)
+                        sig[s_], sig[c_] = ("s", t), ("c", t)
+                        lv.append((t, fa, ha))
+                    want.append(sorted(lv))
+                self.assertEqual(got, want)
+                (alu,) = [c for c in cells if c["type"] == "$alu"]
+                self.assertEqual([{row[x] for x in alu["connections"][p] if not isinstance(x, str)} for p in "AB"],
+                                 [{sig[r]} for r in final])
 
     def test_the_dadda_stages(self):
         n = 8
