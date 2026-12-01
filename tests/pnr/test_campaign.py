@@ -80,6 +80,36 @@ class ChrootTest(unittest.TestCase):
         self.assertEqual(inner[-len(argv) - 1], workdir)
 
 
+class SessionsTest(unittest.TestCase):
+    """host.py `interactive_others`: the other users' terminal sessions idle under five minutes, read from `w -s` by
+    its header (2026-12-02). The course host of 2026-12-01 prints no FROM column, and its sessions run `sshd-session:
+    ...`: reading the fourth field took the command for the idle time, and `int('sshd-session')` stopped the
+    scheduler at once."""
+    NO_FROM = (" 14:02:11 up 9 days,  3:01,  4 users,  load average: 70.12, 68.30, 66.01\n"
+               "USER     TTY        IDLE WHAT\n"
+               "alice    pts/0      1:02m sshd-session: alice [priv]\n"
+               "bob      pts/1       3:10  sshd-session: bob@pts/1\n"
+               "carol    pts/2      12.00s -bash\n"
+               "me       pts/3       0.50s python3.12 host.py run R\n"
+               "dave     pts/4      2days  tmux: client\n")
+    WITH_FROM = (" 14:02:11 up 9 days,  3:01,  3 users,  load average: 1.00, 1.00, 1.00\n"
+                 "USER     TTY      FROM             IDLE WHAT\n"
+                 "alice    pts/0    10.0.0.1         1:02m sshd-session: alice\n"
+                 "bob      pts/1    10.0.0.2          3:10  vim x\n"
+                 "carol    pts/2    -                 6:00  -bash\n")
+
+    def test_the_columns_come_from_the_header(self):
+        self.assertEqual(host.parse_w(self.NO_FROM, "me"), 2)          # bob (3 min), carol (12 s)
+        self.assertEqual(host.parse_w(self.WITH_FROM, "me"), 1)        # bob; carol idles 6 min
+        self.assertEqual(host.parse_w("", "me"), 0)
+
+    def test_the_idle_forms_of_procps(self):
+        for idle, recent in (("12.00s", True), ("4:59", True), ("5:00", False), ("2:03m", False), ("3days", False),
+                             ("?", True), ("sshd-session:", True)):
+            with self.subTest(idle=idle):
+                self.assertIs(host.idle_recent(idle), recent)
+
+
 class PackTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="campaign-")

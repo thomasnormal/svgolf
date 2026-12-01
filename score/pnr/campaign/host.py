@@ -193,20 +193,45 @@ def others_cpu_pct(me):
     return sum(float(c) for u, c in (ln.split() for ln in out.splitlines() if len(ln.split()) == 2) if u != me)
 
 
-def interactive_others(me):
-    """Other users' terminal sessions idle under five minutes (`w -h -s`: USER TTY FROM IDLE WHAT)."""
-    out = subprocess.run(["w", "-h", "-s"], capture_output=True, text=True).stdout
+def idle_recent(idle):
+    """Whether one IDLE field of `w` is under five minutes: procps writes "12.34s" (seconds), "4:05" (minutes and
+    seconds), "2:03m" (hours and minutes) or "3days"; a field of any other form counts as recent (the careful side:
+    it only holds the jobs to fewer than two)."""
+    if idle.endswith("days"):
+        return False
+    if idle.endswith("s"):
+        return True
+    if idle.endswith("m") and ":" in idle:
+        return False
+    head, sep, tail = idle.partition(":")
+    if sep and head.isdigit() and tail.isdigit():
+        return int(head) < 5
+    return True
+
+
+def parse_w(out, me):
+    """How many other users' sessions in `w -s` output (its header line kept) were idle under five minutes. The
+    columns are read off the header, because hosts differ: USER TTY FROM IDLE WHAT, or USER TTY IDLE WHAT where `w`
+    prints no FROM column (the course host of 2026-12-01, whose sessions run `sshd-session: ...`: reading the fourth
+    field there took the command for the idle time and stopped the scheduler)."""
+    lines = out.splitlines()
+    head = next((k for k, ln in enumerate(lines) if ln.split()[:1] == ["USER"]), None)
+    if head is None or "IDLE" not in lines[head].split():
+        return 0
+    col = lines[head].split().index("IDLE")
     n = 0
-    for ln in out.splitlines():
+    for ln in lines[head + 1:]:
         f = ln.split()
-        if len(f) < 4 or f[0] == me:
+        if len(f) <= col or f[0] == me:
             continue
-        idle = f[3]
-        if idle.endswith("s") and not idle.endswith("days"):
-            n += 1
-        elif ":" in idle and not idle.endswith("m"):
-            n += int(idle.split(":")[0]) < 5
+        n += idle_recent(f[col])
     return n
+
+
+def interactive_others(me):
+    """Other users' terminal sessions idle under five minutes (`w -s`, read by its header: parse_w)."""
+    out = subprocess.run(["w", "-s"], capture_output=True, text=True).stdout
+    return parse_w(out, me)
 
 
 def cmd_run(args):
