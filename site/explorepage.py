@@ -19,10 +19,19 @@ build.py calls `collect` (the tasks), `home_html` (the home page's block) and `t
 it offers). The texts come from the task's README.md; site/content/tasks/<t>.json gives the display title and
 subtitle, and which README sections the page shows open (`sections`) or folded (`folded`).
 
-A player's entry (2026-11-26; leaderboard/exploreboard.py, "A PLAYER'S ENTRY") shows its player on the board, and
-its writeup on a page of its own, explore/<t>/entries/<name>.html, with the entry's numbers and who helped: the
-writeup rendered as a record's is (site/writeup.py, through site/safehtml.py's allowlists), the page of the
-exploration kind (unproved, composed).
+EVERY ENTRY HAS A PAGE, A RECORD PAGE (decided 2026-12-01, the owner, of an entry's page beside a ranked record's: "I
+don't understand why the pages look so different compared to the "real" tasks"): explore/<t>/entries/<name>.html,
+par's and the maintainers' entries included, is drawn by build.py's record page generator with the exploration flag
+(build.py `entry_page`): the head, the Area, Performance and Score cards with the entry's numbers from the board, the
+tabs with what exists. A player's entry (2026-11-26; leaderboard/exploreboard.py, "A PLAYER'S ENTRY") shows its
+player there, who helped, and its writeup in the Writeup tab, rendered as a record's is (site/writeup.py, through
+site/safehtml.py's allowlists). Where it differs from a record's page, and why, is `ENTRY_DIFFERENCES`. This module
+renders the writeups (`task_page`, for the titles the board and the charts show) and keeps them on the task
+(`ExploreTask.writeups`).
+
+THE COURSE (2026-12-01): an exploration page's numbers are on neither course the header's selector offers (sky130,
+ASAP7 placed and routed), so its pages show the one course they are on, `COURSE`, in the selector's place
+(page.pdk_fixed); the reader's choice is kept for the ranked pages.
 """
 import html
 import json
@@ -36,6 +45,8 @@ import writeup
 
 esc = html.escape
 code = page.code
+
+COURSE = "ASAP7 · cells only, composed"       # the one course an exploration page's numbers are on (`THE COURSE`)
 
 # Where the task page differs from a ranked task's page (build.py `task_page`), and why (2026-11-30).
 DIFFERENCES = (
@@ -53,6 +64,41 @@ DIFFERENCES = (
     ("no \"Compare the designs\" card", "its explorer reads the ranked metrics (build.py `task_metrics`, "
      "`page_data`); the composed numbers have none yet"),
     ("no Baselines card", "the task has no baselines"),
+    ("the header shows the course \"ASAP7 · cells only, composed\" in the selector's place (2026-12-01)",
+     "the numbers are on neither course the selector offers, sky130 or ASAP7 placed and routed"),
+)
+
+# Where an entry's page differs from a ranked record's page (build.py `record_page`; both are drawn by its generator,
+# build.py `entry_page` with the exploration flag), and why (2026-12-01). Every other part is the record page's.
+ENTRY_DIFFERENCES = (
+    ("the Source tab opens with the banner that the entry is UNPROVED and checked by simulation, linking what the "
+     "check does not show, where a record's says PROVED with the statement", "the task has no statement yet"),
+    ("the tab is \"Source\", not \"Source and proof\", and folds the declaration (the cycle formula and the "
+     "layout) where a record folds its proof; no \"The proof\" card", "an entry has no proof; its declaration is "
+     "the other file it was checked with"),
+    ("the badges \"exploration: unproved entries\" and \"ASAP7 · composed score\", and the entry's name where a "
+     "record's hash sits", "honesty: nothing here is proved and the score is composed; an entry is named, not hashed"),
+    ("the cards give the area in mm², the time per job in ms (cycles × period) and the score in mm²·ms",
+     "the board's units: the scored job takes milliseconds on millimetres of silicon"),
+    ("one course: the header shows \"ASAP7 · cells only, composed\" in the selector's place, every number once",
+     "the numbers are on neither course the selector offers; there is no sky130 weighing and no placed and routed "
+     "run of these designs"),
+    ("the field is the other players' entries, the rank and the layer the exploration board's (every entry but par)",
+     "there are no ranked records; the maintainers' entries are entries of the board, par is its reference"),
+    ("Schematics: the machine drawn from the design (the figure its writeup shows) and, when the board keeps it, the "
+     "per-module table of its check (`checked.modules`); no schematic of a flat netlist, critical path, cells "
+     "histogram or layout, and the tab is left out when there is neither",
+     "a design of this size is never flattened: its score is composed module by module, and site/gen_schematics.py's "
+     "flat sky130 weighing does not exist for it; the boards made before 2026-12-01 keep no module table"),
+    ("Charts: one area-time plot (composed area against time per job) at the one scored size, no other course's "
+     "plot and no size selector", "one course and one size are measured"),
+    ("Reproduce and verify: the entry's check command and the board's verify, then \"The check\" (its points, the "
+     "hierarchy rule, the flow); no `verify --full`, no checker hashes table and no post-synthesis card",
+     "an entry is not a record: its row keeps the scored run's facts, not a record's checker block"),
+    ("no Writeup tab on par's and the maintainers' entries", "only a player's entry has a writeup"),
+    ("the title is the entry's title on the board, and the writeup's own first line is not shown (a record's page is "
+     "titled by its writeup's)", "the exploration board and the charts name each entry by the board's title, as a "
+     "ranked board names a record by its writeup's; every entry has one, par's and the maintainers' too"),
 )
 
 
@@ -62,6 +108,7 @@ class ExploreTask:
         self.entered = entered or {}        # entry name -> the date it entered the board (exploreboard.entered)
         self.dir = f"svgolf/tasks/{name}"
         self.page = f"explore/{name}/index.html"       # (not under tasks/: those are the ranked tasks' pages)
+        self.writeups = {}                  # entry name -> (title, body HTML, source path): a player's (`task_page`)
         self.title = info.get("title") or task.get("title", name)
         self.subtitle = info.get("subtitle", "")
         self.number = None
@@ -220,9 +267,7 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
         rel = f"{lbx.score_value(e) / lbx.score_value(par):.3f}" if par else ""
         name = (page.link(rel_link(here, f"explore/{t.name}/entries/{e['name']}.sv"), code(e["name"]))
                 + (" " + page.badge("par", "par") if e.get("par") else ""))
-        title = esc(e["title"])
-        if e["name"] in writeups:
-            title = page.link(rel_link(here, entry_page_path(t, e)), title)
+        title = page.link(rel_link(here, entry_page_path(t, e)), esc(e["title"]))
         by = f" · by {esc(e['player'])}" if "player" in e else ""
         body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
                      f"<strong>{score_text(lbx, e)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
@@ -236,9 +281,9 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
 SCORE_UNIT = "mm²·ms per job"           # the board's: area x cycles per job x period (exploreboard.mm2ms)
 
 
-def entry_target(t, e, writeups):
-    """Where an entry's mark links: its page (a player's entry), else its design file (the board's links)."""
-    return entry_page_path(t, e) if e["name"] in writeups else f"explore/{t.name}/entries/{e['name']}.sv"
+def entry_target(t, e, writeups=()):
+    """Where an entry's mark links: its page (every entry has one since 2026-12-01, build.py `entry_page`)."""
+    return entry_page_path(t, e)
 
 
 def score_point(lbx, t, e, here, rel_link, writeups):
@@ -311,44 +356,6 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
                      actions_html='<span class="label">unproved · composed · area × time per job · '
                                   f'<span class="nocase">mm²·ms</span> · lower is better</span>{charts.scale_toggle()}')
 
-def entry_page(site, lbx, t, e, w, rel_link):
-    """explore/<t>/entries/<name>.html, a player's entry: the writeup `w` (title, body HTML, source path) as a
-    record page's writeup card, beside the entry's player, who helped, its note and its composed numbers."""
-    here = entry_page_path(t, e)
-    title, body_html, src = w
-    s, par = e["score"], lbx.par_entry(t.board)
-    rel = f"{lbx.score_value(e) / lbx.score_value(par):.3f}" if par else ""
-    head = page.page_head(
-        crumbs_html=(f'<a href="{rel_link(here, "index.html")}"><span class="back" aria-hidden="true">‹</span>'
-                     f'Tasks</a> / {page.link(rel_link(here, t.page), esc(t.name))} / {esc(e["name"])}'),
-        title_html=f'{esc(title)} <span class="task-id">{code(e["name"])}</span>',
-        sub_html=esc(e["title"]),
-        tags_html=" ".join([status_badge(), page.badge("ASAP7 · composed score", "plain")]),
-        aside_html=page.stats([
-            page.Stat("Score", score_text(lbx, e), unit="mm²·ms", title="The entry's composed score, unproved: area × "
-                      "cycles per job × period"),
-            *([page.Stat("× par", rel, title="The score over the plain classical array's")] if par else [])]))
-    pairs = [("entry", f'{code(e["name"])} on the {page.link(rel_link(here, t.page) + "#board", "exploration board")}'),
-             ("player", esc(e["player"])),
-             ("assisted by", esc("; ".join(e.get("assisted_by") or [])) or '<span class="muted">none</span>'),
-             ("note", esc(e.get("note") or "")),
-             ("area", f"{fmt_area(s['area_um2'])} mm², of which on-chip memory {fmt_area(s['sram_area_um2'])} mm²"),
-             ("cycles per job", f"{fmt_int(s['cycles'])}, measured on the scored job"),
-             ("period", f"{fmt_int(s['period_ps'])} ps, the slowest module's ({code(s['slowest_module'])})"),
-             ("proof", "none: the entry is unproved")]
-    files = '<div class="btn-row">' + "".join(
-        page.button(rel_link(here, f"explore/{t.name}/entries/{e['name']}{ext}"), esc(f"{e['name']}{ext}"),
-                    "quiet sm", download=True) for ext in (".sv", ".json")) + "</div>"
-    entry = page.card(page.dl(pairs) + files, id_="entry", label_html="This entry")
-    wcard = page.card(f'<div class="writeup-body">{body_html}</div>', tag="section", id_="writeup",
-                      title_html="The writeup", cls="writeup",
-                      foot_html=f'<p class="fine">From {code(page.shown_path(src))}, kept beside the board.</p>')
-    site.page(here, f"{title} ({t.name}: {e['name']})",
-              head + f'<div class="split"><div class="col">{wcard}</div><div class="col">{entry}</div></div>',
-              description=f"svGolf exploration task {t.name}, the entry {e['name']} by {e['player']}: {e['title']}. "
-                          "Unproved; composed score.")
-
-
 def point_text(t):
     """The scoring point, as a ranked page's badge says it ("scored at LGE = 7, LAT = 32")."""
     return ", ".join(f"{k} = {v}" for k, v in t.task["scoring"]["params"].items())
@@ -385,8 +392,10 @@ def facts_html(t):
     return page.dl([(esc(k), v) for k, v in pairs])
 
 
-def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None):
-    """explore/<t>/index.html and the files it offers; `charts`, build.py's score card code (`score_card_html`)."""
+def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, course=COURSE):
+    """explore/<t>/index.html and the files it offers; `charts`, build.py's score card code (`score_card_html`);
+    `course`, the one course its numbers are on, in the header's selector's place. The players' writeups are rendered
+    here and kept on the task (`t.writeups`) for the entries' pages, which build.py draws (`entry_page`)."""
     here = t.page
     readme = f"{t.dir}/README.md"
     # the files the page offers, byte for byte; README links to them resolve to these copies
@@ -413,7 +422,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None):
             except ValueError as err:          # (collect's `problems` refuses a missing or malformed one first)
                 raise build_error(f"{src}: {err}") from None
             writeups[e["name"]] = (w_title, w_body, src)
-            entry_page(site, lbx, t, e, writeups[e["name"]], rel_link)
+    t.writeups = writeups
     site.task_pages[readme] = here
     text = read_text(readme)
     lines = text.split("\n")
@@ -476,4 +485,5 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None):
     body = (head + score + notice_html(t, build_error)
             + f'<div class="split"><div class="col">{task_card}</div><div class="col">{board}{facts}{files}</div></div>')
     site.page(here, f"{t.title} ({t.name})", body, scripts=("charts.js",) if score else (), scores=True,
-              description=f"svGolf exploration task {t.name}: {t.title}. {t.subtitle} Entries are unproved.")
+              description=f"svGolf exploration task {t.name}: {t.title}. {t.subtitle} Entries are unproved.",
+              course=course)

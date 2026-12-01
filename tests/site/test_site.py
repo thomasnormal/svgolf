@@ -1032,10 +1032,11 @@ class SiteTest(unittest.TestCase):
         """The server draws every chart: the explorer's controls and the score chart's switch are
         hidden until charts.js shows them, the linear drawing is shown, and charts.js is a file of
         the site loaded by the task pages, the detail pages (a record's, a reference's and, since 2026-11-30, a
-        baseline's with a banned operator) and, since its score card (2026-11-30), an exploration task's page only."""
+        baseline's with a banned operator) and, since its score card (2026-11-30), an exploration task's page, and
+        since 2026-12-01 an exploration entry's page (a record page, build.py `entry_page`) only."""
         self.assertIn("charts.js", self.files)
         detail = re.compile(r"tasks/[^/]+/(index|records/[0-9a-f]{64}|(reference|baselines)/[A-Za-z0-9_]+)\.html"
-                            r"|explore/[^/]+/index\.html")
+                            r"|explore/[^/]+/(index|entries/[A-Za-z0-9_]+)\.html")
         for path, p in self.pages.items():
             srcs = [a.get("src", "") for tag, a in p.tags if tag == "script" and a.get("src")]
             uses = any(s.endswith("charts.js") for s in srcs)

@@ -36,6 +36,11 @@ build = load_build()
 xb = build.lbx
 
 
+def gemm_task():
+    with open(os.path.join(SVGOLF, "tasks", "gemm", "task.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 def text_of(page_html):
     """A page's visible text, whitespace squeezed."""
     body = re.sub(r"<(script|style)\b.*?</\1>", " ", page_html, flags=re.S)
@@ -182,7 +187,7 @@ class ExplorePages(unittest.TestCase):
                     tip = html.unescape(tip)
                     with self.subTest(entry=name):
                         self.assertEqual(kind, "reference" if e.get("par") else "record")
-                        self.assertEqual(href, f"entries/{name}.html" if "player" in e else f"entries/{name}.sv")
+                        self.assertEqual(href, f"entries/{name}.html")         # every entry's page (2026-12-01)
                         if re.match(r"\d+ entries at this point\n", tip):       # set side by side: one tooltip
                             self.assertIn(f"{e['title']} · {name} · {xb.mm2ms(e):.2f}", tip)
                             continue
@@ -235,7 +240,7 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("every column: score, × par, area, cycles per job, period", text_of(board))
                 for card_id in ("submit", "explore", "baselines", "leaderboard", "plot"):  # DIFFERENCES: none of them
                     self.assertNotIn(f'id="{card_id}"', page)
-                self.assertEqual(len(explorepage.DIFFERENCES), 9)
+                self.assertEqual(len(explorepage.DIFFERENCES), 10)
                 for what, why in explorepage.DIFFERENCES:
                     self.assertTrue(what and why)
 
@@ -306,30 +311,234 @@ class ExplorePages(unittest.TestCase):
                 with open(os.path.join(SVGOLF, "tasks", t, rel), "rb") as fh:
                     self.assertEqual(self.read(f"explore/{t}/{rel}", binary=True), fh.read())
 
-    def test_a_players_entry_shows_its_player_and_its_writeup_on_a_page_of_its_own(self):
+    # -- the entries' pages: record pages (2026-12-01) ---------------------------------------------------------------
+
+    def entry_html(self, t, e):
+        return self.read(f"explore/{t}/entries/{e['name']}.html")
+
+    def test_every_entry_has_a_record_page(self):
+        """Decided 2026-12-01 (the owner: "I don't understand why the pages look so different compared to the "real"
+        tasks"): every entry of the board, par's and the maintainers' too, has a page drawn by the record page's
+        generator (build.py `entry_page`): the record page's head (crumbs Tasks / task / entry, the entry's title, who
+        on which task and when, the badges with the entry's name where a record's hash sits), the three cards, the fold,
+        then the page's tabs, each pane a tab; the board links each entry's page."""
+        ranked = self.read("tasks/add/records/185c226912f6690f06d8e642749c5bd396e22be80d3c56c88cef903901bb5cc0.html")
+
+        def skeleton(page_html):
+            """The record page's parts, in order, as the classes and ids that make them."""
+            marks = ('<p class="crumbs">', '<header class="page-head">', '<p class="head-sub">',
+                     '<p class="head-tags">',
+                     'id="dashboard"', '<div class="dash">', 'aria-labelledby="h-area"', 'aria-labelledby="h-time"',
+                     'aria-labelledby="h-score"', '<div class="dash-note">', 'class="reveal dash-more"',
+                     '<div class="tabs tabs-page" data-tabs="page">', 'id="source"', 'class="proof-line"',
+                     'id="sources"', 'id="charts"', 'id="compare"', 'id="area-time"', 'id="reproduce"')
+            return [m for m in marks if m in page_html], [page_html.index(m) for m in marks if m in page_html]
+        mine_ranked, at = skeleton(ranked)
+        self.assertEqual(at, sorted(at))
         for t in self.tasks:
             board = xb.load(t)
             index = self.read(f"explore/{t}/index.html")
+            dates = xb.entered(t)
             for e in board["entries"]:
-                path = os.path.join(self.out, "explore", t, "entries", f"{e['name']}.html")
+                page = self.entry_html(t, e)
+                text = text_of(page)
                 with self.subTest(entry=e["name"]):
-                    if "player" not in e:
-                        self.assertFalse(os.path.exists(path))         # the maintainers' entries: no page, no player
-                        continue
+                    parts, at = skeleton(page)
+                    self.assertEqual(parts, mine_ranked)                       # the record page's parts, in its order
+                    self.assertEqual(at, sorted(at))
                     self.assertIn(f'href="entries/{e["name"]}.html"', index)
-                    self.assertIn(f"by {e['player']}", text_of(index))
-                    page = self.read(f"explore/{t}/entries/{e['name']}.html")
-                    text = text_of(page)
-                    with open(xb.writeup_path(t, e["name"]), encoding="utf-8") as fh:
-                        title = build.lb.writeup_title(fh.read())
-                    self.assertIn(title, text)
-                    self.assertIn('class="writeup-body"', page)
-                    self.assertIn("exploration: unproved entries", text)
-                    self.assertIn(f"player {e['player']}", text)
-                    self.assertIn("assisted by " + "; ".join(e["assisted_by"]), text)
-                    self.assertIn(f"{xb.mm2ms(e):.2f}", text)
-                    self.assertIn("none: the entry is unproved", text)
-                    self.assertIn(f'href="{e["name"]}.sv"', page)
+                    self.assertIn(f"<h1>{html.escape(e['title'], quote=False)}</h1>", page)
+                    head = re.search(r'<p class="crumbs">(.*?)</p>', page).group(1)
+                    self.assertEqual(text_of(head), f"‹ Tasks / {t} / entry")
+                    who = e.get("player") or "the maintainers"
+                    self.assertIn(f'<p class="head-sub">{who} on {t} · {dates[e["name"]][:10]}</p>', page)
+                    tags = text_of(re.search(r'<p class="head-tags">(.*?)</p>', page).group(1))
+                    for badge in ("exploration: unproved entries", f"entry {e['name']}", "ASAP7 · composed score",
+                                  "scored at LGE = 7, LAT = 32"):
+                        self.assertIn(badge, tags)
+                    self.assertIn("par, the plain design" if e.get("par") else "", tags)
+                    tabs = re.findall(r'<nav class="tabs-nav" aria-label="sections of this page">(.*?)</nav>', page)[0]
+                    labels = [text_of(x) for x in re.findall(r"<a [^>]*>(.*?)</a>", tabs)]
+                    self.assertEqual(labels[0], "Source")
+                    self.assertEqual("Writeup" in labels, "player" in e)        # only a player's entry has a writeup
+                    self.assertEqual(labels[-2:], ["Charts", "Reproduce and verify"])
+                    if "player" in e:
+                        self.assertIn('class="writeup-body"', page)
+                        self.assertIn('<h2 class="card-title">The writeup</h2>', page)
+                        self.assertIn("kept beside the board", text)
+                        self.assertIn("assisted by " + "; ".join(e["assisted_by"]), text)
+                    self.assertIn(f"player {e['player']}" if "player" in e else "player none: an entry of the "
+                                  "maintainers", text)
+
+    def test_the_cards_show_the_boards_numbers(self):
+        """The three cards of a record page with the entry's numbers from the board: the area in mm² (the exact µm²
+        and the on-chip memory's share under it), the time per job in ms (cycles × period under it), the score in
+        mm²·ms (its factors under it); "vs par" as a record page says it, par's entry linked, and "on this page" among
+        the board's entries."""
+        for t in self.tasks:
+            board = xb.load(t)
+            par = xb.par_entry(board)
+            for e in board["entries"]:
+                sc = e["score"]
+                page = self.entry_html(t, e)
+                cards = re.findall(r'<section class="mcard[^"]*" aria-labelledby="h-(\w+)">(.*?)</section>', page, re.S)
+                with self.subTest(entry=e["name"]):
+                    self.assertEqual([k for k, _ in cards], ["area", "time", "score"])
+                    c = {k: text_of(v) for k, v in cards}
+                    area, time = sc["area_e5um2"], sc["cycles"] * sc["period_ps"]
+                    self.assertTrue(c["area"].startswith(f"Area {area / 1e11:.3f} mm²"), c["area"])
+                    self.assertIn(" ".join((build.grouped(build.lb.fmt_um2_e5(area)) + " µm² exactly").split()),
+                                  c["area"])
+                    self.assertIn(f"{sc['sram_area_um2'] / sc['area_um2'] * 100:.1f}% of it on-chip memory", c["area"])
+                    self.assertTrue(c["time"].startswith(f"Performance · time {time / 1e9:.2f} ms"), c["time"])
+                    self.assertIn(" ".join(f"cycles × {build.thin(sc['period_ps'])} ps per job".split()), c["time"])
+                    self.assertTrue(c["score"].startswith(f"Score · area × time {xb.mm2ms(e):.2f} mm²·ms"), c["score"])
+                    for k, v in cards:
+                        if e.get("par"):
+                            self.assertIn("vs par this entry is par", text_of(v))
+                        else:
+                            self.assertIn(f'href="{par["name"]}.html"', v)
+                        self.assertIn(f"of {len(board['entries'])} entries", text_of(v))
+                    vp = build.standing.vs_par(build.entry_point(e), build.entry_point(par))
+                    if not e.get("par"):
+                        self.assertIn(build.signed_pct(vp["score"]["rel"]), c["score"])
+
+    def test_the_field_is_the_other_players_entries(self):
+        """The beats and matches line is a record page's (`beats_html`), computed over the board's entries exactly as a
+        record page's over the ranked records: each other player once, at their best; never par or the maintainers'
+        entries. With one player on the board the line waits for the second (the note says so once)."""
+        import explorepage
+        board = xb.load("gemm")
+        players = {e["player"] for e in board["entries"] if "player" in e}
+        for e in board["entries"]:
+            page = self.entry_html("gemm", e)
+            others = players - {e.get("player")}
+            with self.subTest(entry=e["name"]):
+                self.assertEqual("No other player has an entry on gemm yet" in text_of(page), not others)
+        # a second player: the record page's line, over the field
+        mine = next(e for e in board["entries"] if "player" in e)
+        other = json.loads(json.dumps(mine))
+        other.update(name="rival", player="someone-else")
+        other["score"]["area_e5um2"] += 1
+        t = explorepage.ExploreTask("gemm", gemm_task(), {}, {"entries": board["entries"] + [other]},
+                                    xb.entered("gemm"))
+        st, me, par, pts = build.entry_standing(t, mine)
+        self.assertEqual((st["field_players"], st["field_records"]), (1, 1))
+        self.assertEqual(st["axes"]["area"]["beaten"], 1)
+        self.assertEqual(st["axes"]["time"]["matched"], 1)
+        s = build.types.SimpleNamespace(t=build.EntryTask(t), here=f"explore/gemm/entries/{mine['name']}.html")
+        dash = text_of(build.entry_dashboard_html(s, t, mine, st, xb.par_entry(t.board)))
+        self.assertIn("1 of 1 other player beaten, 0 equal.", dash)
+        self.assertIn("0 of 1 other player beaten, 1 equal.", dash)
+        self.assertNotIn("No other player has an entry", dash)
+
+    def test_the_source_tab_opens_with_the_unproved_banner(self):
+        """Where a record page says PROVED with the statement, the same banner says that the entry is UNPROVED, checked
+        by simulation (its points from the board), linking what the check does not show; then the record page's
+        sources card (the design with download and copy, the declaration folded where a proof would be) and the
+        entry's facts in the record's card's place."""
+        for t in self.tasks:
+            for e in xb.load(t)["entries"]:
+                page = self.entry_html(t, e)
+                pane = re.search(r'<section class="tabs-pane" id="source">(.*?)</section><section', page, re.S).group(1)
+                with self.subTest(entry=e["name"]):
+                    banner = re.search(r'<p class="proof-line">(.*?)</p>', pane).group(1)
+                    self.assertIn(">unproved</span>", banner)
+                    self.assertIn('href="../index.html#what-the-check-does-not-show"', banner)
+                    self.assertIn("checked by simulation at (LGE = 2, LAT = 3)", text_of(banner))
+                    self.assertNotIn("PROVED", text_of(banner))
+                    self.assertIn(f'download="{os.path.basename(e["sv"])}"', pane)
+                    self.assertIn(f"{os.path.basename(e['declare'])} (the declaration: the cycle formula and the "
+                                  "layout)", text_of(pane))
+                    self.assertIn('id="entry"', pane)
+                    self.assertIn(e["sv_sha256"], pane)
+
+    def test_the_header_shows_the_course_the_numbers_are_on(self):
+        """2026-12-01: an exploration page's numbers are on neither course the selector offers, so its header shows the
+        one they are on, in the selector's place and not as a control (no `data-pdk-select`: pdk.js leaves it); a
+        ranked page keeps the selector."""
+        pages = ["explore/gemm/index.html"] + [f"explore/gemm/entries/{e['name']}.html"
+                                               for e in xb.load("gemm")["entries"]]
+        for rel in pages:
+            page = self.read(rel)
+            head = page[page.index('<header class="site-header">'):page.index("</header>")]
+            with self.subTest(page=rel):
+                self.assertIn('<select id="pdk-fixed" disabled><option selected>ASAP7 · cells only, composed</option>'
+                              "</select>", head)
+                self.assertNotIn("data-pdk-select", head)
+                if "/entries/" in rel:
+                    self.assertNotIn('class="pdk pdk-', page[page.index("<main"):])     # every number once
+        ranked = self.read("tasks/add/index.html")
+        self.assertIn("data-pdk-select", ranked)
+        self.assertNotIn('id="pdk-fixed"', ranked)
+
+    def test_charts_compare_with_par_and_the_neighbours_and_plot_every_entry(self):
+        """The Charts tab of a record page from the board's numbers: the comparison card (the board row: the layer and
+        the rank among every entry but par; the entries just better and just worse, par) and the area-time plot of
+        every entry, this one ringed, par's score curve, the Pareto front."""
+        board = xb.load("gemm")
+        ranked = [e for e in xb.ordered(board) if not e.get("par")]
+        for e in board["entries"]:
+            page = self.entry_html("gemm", e)
+            with self.subTest(entry=e["name"]):
+                compare = re.search(r'id="compare">(.*?)</section>', page, re.S).group(1)
+                if e.get("par"):
+                    self.assertIn("par , the bar to beat: never ranked", text_of(compare))
+                else:
+                    rank = 1 + sum(1 for x in ranked if xb.score_value(x) < xb.score_value(e))
+                    self.assertIn(f"rank {rank} of {len(ranked)} by score on the exploration board", text_of(compare))
+                svg = re.search(r'<div class="chart-variant" data-at="LGE=7,LAT=32" data-view="fit" data-size="wide">'
+                                r"(.*?)</div>", page, re.S).group(1)
+                self.assertIn("time per job (ms)", svg)
+                self.assertIn("ASAP7 area, composed (mm²)", svg)
+                self.assertIn('class="halo"', svg)
+                self.assertIn('<polyline class="iso"', svg)                    # par's score curve
+                table = re.search(r"the entries as numbers, by score</summary>(.*?)</details>", page, re.S).group(1)
+                self.assertEqual(len(re.findall(r"<tr", table)) - 1, len(board["entries"]))
+
+    def test_reproduce_names_the_entrys_check_and_what_a_pass_prints(self):
+        for e in xb.load("gemm")["entries"]:
+            page = self.entry_html("gemm", e)
+            pane = text_of(re.search(r'<section class="tabs-pane" id="reproduce">(.*?)</section>\s*</div>', page,
+                                     re.S).group(1))
+            sc = e["score"]
+            with self.subTest(entry=e["name"]):
+                self.assertIn(f"python3.12 check.py tasks/gemm {e['sv']} --unproved --declare {e['declare']} "
+                              "--json result.json", pane.replace(" \\ ", " "))
+                self.assertIn("What a pass looks like.", pane)
+                self.assertIn(f"composed (asap7 cells only, unproved): {sc['area_um2'] / 1e6:.4f} mm^2 x "
+                              f"{sc['cycles']} cycles x {sc['period_ps']} ps = {xb.mm2ms(e):.3f} mm2*ms per job", pane)
+                self.assertIn("python3.12 leaderboard/exploreboard.py verify --task gemm", pane)
+                self.assertIn("The check", pane)
+                self.assertIn("hierarchy rule holds", pane)
+
+    def test_the_entry_pages_differences_are_listed_with_their_reasons(self):
+        import explorepage
+        self.assertEqual(len(explorepage.ENTRY_DIFFERENCES), 11)
+        for what, why in explorepage.ENTRY_DIFFERENCES:
+            self.assertTrue(what and why)
+        self.assertEqual([p for p, _ in build.ENTRY_TABS], [p for p, _ in build.DETAIL_TABS])
+
+    def test_a_module_table_comes_with_the_boards_module_rows(self):
+        """The Schematics tab's Cells table is the board's `checked.modules` (exploreboard `add` keeps them since
+        2026-12-01); an entry without them has no such table, and an entry with neither a figure nor rows has no
+        Schematics tab."""
+        import explorepage
+        board = xb.load("gemm")
+        e = json.loads(json.dumps(next(x for x in board["entries"] if x["name"] == "par")))
+        t = explorepage.ExploreTask("gemm", gemm_task(), {}, board, xb.entered("gemm"))
+        s = build.types.SimpleNamespace(t=build.EntryTask(t), here="explore/gemm/entries/par.html")
+        site = build.Site(build.load_config())
+        self.assertEqual(build.entry_schematics_html(site, t, e, s, None), "")
+        e["checked"]["modules"] = [{"module": "gemm_row", "instances": 128, "cells": 900, "flops": 99,
+                                    "area_e5um2": 12444000, "period_ps": 2119}]
+        e["score"]["slowest_module"] = "gemm_row"
+        h = build.entry_schematics_html(site, t, e, s, None)
+        self.assertIn('id="netlist"', h)
+        self.assertIn("<code>gemm_row</code>", h)
+        self.assertIn("124.44000", h)
+        self.assertNotIn('id="schematics"', self.entry_html("gemm", next(x for x in board["entries"]
+                                                                          if x["name"] == "par")))
 
     def test_the_home_page_lists_it_in_a_block_of_its_own(self):
         home = self.read("index.html")

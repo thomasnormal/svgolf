@@ -692,12 +692,14 @@ class Site:
             raise BuildError(f"{path}: not JSON: {e}")
 
     def page(self, path, title, body_html, *, active=None, description="", scripts=(), scores=False, header_pdk=True,
-             not_found=False):
+             not_found=False, course=None):
         """A page; `scores`: it shows golf scores, so a reader who came by an old ?pdk=asap7 link is told at its top that
         the routed course replaced that view (`moved_note`; decided 2026-11-13: no banner for every reader);
         `header_pdk`: the header carries the course selector (every page but the 404 page, which has no scores; since
         2026-11-13 the front page's too);
-        `not_found`: the 404 page (no published address of its own, links from the site's root, not indexed).
+        `not_found`: the 404 page (no published address of its own, links from the site's root, not indexed);
+        `course`: the one course the page's numbers are on, in the selector's place (an exploration task's pages:
+        EXPLORE_COURSE; page.pdk_fixed).
         A page that holds a formula (texmath's output) links the KaTeX stylesheet; no other page does
         (`math_assets`)."""
         url = site_url(self.config)
@@ -709,11 +711,13 @@ class Site:
                                    site_name=self.config["site_name"], tagline=site_headline(self.config)[0],
                                    library=self.config["library"], foot_repo=foot_repo(self.config.get("repo_url")),
                                    scripts=scripts,
-                                   banner_html=moved_note(path) if scores else "", header_pdk=header_pdk,
+                                   banner_html=moved_note(path) if scores and not course else "",
+                                   header_pdk=header_pdk,
                                    url=None if not_found else page_url(url, path),
                                    base_href=urllib.parse.urlsplit(url).path if not_found and url else None,
                                    skip_link=not not_found, robots="noindex" if not_found else None,
-                                   image=preview_image(url), stylesheets=(MATH_CSS,) if math else ()))
+                                   image=preview_image(url), stylesheets=(MATH_CSS,) if math else (),
+                                   course=course))
 
     # -- links from documents --------------------------------------------
 
@@ -2358,16 +2362,23 @@ def task_figures_html(site, t, here, designs=None):
                              "board (site/figs)")
         if not (f.get("alt") and f.get("caption")):
             raise BuildError(f"{path}: figures: {fig.name} needs `alt` and `caption`")
-        fid = f"task-figure-{k}"
-        size = (f"Drawn at the scoring size, {fig.drawn_at}" if fig.drawn_at == fig.scored_at else
-                f"Drawn at {fig.drawn_at}; the task is scored at {fig.scored_at}")
         name = next(files[s] for s in fig.designs if s in files)
-        how = page.link(rel_link(here, f"rules.html#{FIGURES_ANCHOR}"), "how")
-        out.append(f'<figure class="wfig" id="{fid}"><div class="wfig-box">{figs.svg_of(fig, alt=f["alt"], uid=fid)}'
-                   f'</div><figcaption><span class="wfig-n">Figure {k}.</span> '
-                   f'{md_inline(f["caption"], site.resolver(path, here))} <span class="wfig-credit">{esc(size)}. '
-                   f"Figure by {esc(fig.by)}, generated from {code(name)} ({how}).</span></figcaption></figure>")
+        out.append(figure_html(fig, f["alt"], md_inline(f["caption"], site.resolver(path, here)), f"task-figure-{k}",
+                               k, name, here))
     return "".join(out)
+
+
+def figure_html(fig, alt, caption_html, fid, n, name, here):
+    """A figure the site draws (site/figs) with its caption and the line made from its registration (the size it is
+    drawn at against the scoring point, who made it, the design file `name`, how figures are made): a task page's
+    (`task_figures_html`) and an exploration entry page's Schematics tab (`entry_schematics_html`)."""
+    size = (f"Drawn at the scoring size, {fig.drawn_at}" if fig.drawn_at == fig.scored_at else
+            f"Drawn at {fig.drawn_at}; the task is scored at {fig.scored_at}")
+    how = page.link(rel_link(here, f"rules.html#{FIGURES_ANCHOR}"), "how")
+    return (f'<figure class="wfig" id="{fid}"><div class="wfig-box">{figs.svg_of(fig, alt=alt, uid=fid)}'
+            f'</div><figcaption><span class="wfig-n">Figure {n}.</span> '
+            f'{caption_html} <span class="wfig-credit">{esc(size)}. '
+            f"Figure by {esc(fig.by)}, generated from {code(name)} ({how}).</span></figcaption></figure>")
 
 
 def circuit_header(site, t):
@@ -5327,15 +5338,21 @@ def vs_par_row(s, st, axis, fmt_v, par):
         return ("vs par", "this design <strong>is par</strong>")
     if par is None or st["vs_par"] is None:
         return ("vs par", f'<span class="muted">no par with {PDK_A[s.t.pdk]} score</span>')
-    vp = st["vs_par"][axis]
-    good, bad = AXIS_WORDS[axis]
-    word = "equal" if vp["delta"] == 0 else (good if vp["delta"] < 0 else bad)
     pd = par_design(s.t)
     name = esc(par["id"].split("/", 1)[-1])
     if pd is not None and pd["id"] == par["id"]:
         name = page.link(rel_link(s.here, design_target(s.t, pd)), name)
+    return vs_par_html(st["vs_par"][axis], axis, name, fmt_v(standing.value(par, axis)))
+
+
+def vs_par_html(vp, axis, name_html, value_text):
+    """The "vs par" row of a card (`vs_par_row`; an exploration entry's page, `entry_dashboard_html`, draws it the same
+    way): the signed difference `vp` (standing.vs_par's, on `axis`) and its word, in the good colour below par, and
+    under them par's name (`name_html`, a link to its page) and its number."""
+    good, bad = AXIS_WORDS[axis]
+    word = "equal" if vp["delta"] == 0 else (good if vp["delta"] < 0 else bad)
     diff = good_if(vp["delta"] < 0, f'<strong>{esc(signed_pct(vp["rel"]))}</strong> {word}')
-    return ("vs par", f'{diff}<span class="mpar">{name} · {esc(fmt_v(standing.value(par, axis)))}</span>')
+    return ("vs par", f'{diff}<span class="mpar">{name_html} · {esc(value_text)}</span>')
 
 
 def good_if(good, html_):
@@ -5344,7 +5361,7 @@ def good_if(good, html_):
     return f'<span class="good">{html_}</span>' if good else html_
 
 
-def among_row(st, axis):
+def among_row(st, axis, noun="designs"):
     """The card's "on this page" row: the design's place among the designs of the page's area-time plot (what they
     are is said once, under the cards: not a ranking), the designs a link to the plot further down. None when the
     plot has this design alone: the note says it once, where each card said "the only design with sky130 numbers". A
@@ -5355,7 +5372,7 @@ def among_row(st, axis):
     best = {"area": "smallest", "time": "fastest", "score": "best"}[axis]
     place = best if a["place"] == 1 and not a["tied"] else ordinal(a["place"])
     tied = f' <span class="muted">(tied with {a["tied"]})</span>' if a["tied"] else ""
-    of = page.link("#area-time", f"{a['of']} designs")
+    of = page.link("#area-time", f"{a['of']} {noun}")
     return ("on this page", good_if(a["place"] == 1, f"<strong>{esc(place)}</strong>") + f" of {of}{tied}")
 
 
@@ -6353,7 +6370,7 @@ def card_row(cards):
     return f'<div class="card-row">{"".join(cards)}</div>' if cards else ""
 
 
-def detail_layout(overview, panes):
+def detail_layout(overview, panes, tabs=DETAIL_TABS):
     """A detail page's body under its head (decided 2026-11-16: tabs): the overview (the dashboard: the scores, the
     place on the board and its note), which every tab shares, then the tab bar and its five panes, `panes` keyed by
     DETAIL_TABS' ids: "Source and proof" (the sources, across the page, then the record's or the reference's facts and
@@ -6362,8 +6379,9 @@ def detail_layout(overview, panes):
     owner's UI feedback item 4, "boring": out of the way). Every tab is kept on every page: a tab with nothing to show
     says so in one line (`NO_CHART`, a record's writeup prompt, `NO_WRITEUP_REFERENCE`). Without JavaScript, and
     printed, the panes stand one under the other in this order, each under its title, and the tab bar is a row of
-    links to them (page.tabs)."""
-    return overview + page.tabs([(pid, label, panes[pid]) for pid, label in DETAIL_TABS],
+    links to them (page.tabs). `tabs`: an exploration entry's page passes its own names (`ENTRY_TABS`: "Source" for
+    "Source and proof"), and a pane it leaves out of `panes` has no tab (`entry_page`: a tab without data)."""
+    return overview + page.tabs([(pid, label, panes[pid]) for pid, label in tabs if pid in panes],
                                 label_text="sections of this page", page=True)
 
 
@@ -6471,15 +6489,18 @@ def proof_line_html(s):
     return f'<p class="proof-line">{page.badge("proved", "proved")} ' + " · ".join(parts) + "</p>"
 
 
-def sources_card(s, sv_text, lean_text, sv_name, lean_name, sv_src, lean_src, lines, downloads):
+def sources_card(s, sv_text, lean_text, sv_name, lean_name, sv_src, lean_src, lines, downloads, *, folded=None,
+                 licence=True):
     """The sources: the design file in a code box (its head names it and downloads it under that name), the proof
-    folded under it, a licence's notice above them."""
+    folded under it, a licence's notice above them. `folded` (an exploration entry's page, `entry_page`): (summary
+    HTML, the folded code box) in the proof's place, its declaration; `licence` False: no licence notice is looked
+    up (an exploration entry's design is a task's reference file, not a record's)."""
     dl_ = " ".join(f'<a class="codebox-dl" href="{esc(rel_link(s.here, href))}" download="{esc(sv_name)}">'
                    f"{esc(text)}</a>" for href, text in downloads)
-    return page.card(licence_html(s, sv_text)
-                     + page.code_block(sv_text, "sv", src=sv_src, name=sv_name, actions_html=dl_)
-                     + page.details(f"{code(lean_name)} ({lines} code lines)", page.code_block(lean_text, "lean",
-                                                                                                src=lean_src)),
+    under = page.details(*folded) if folded else \
+        page.details(f"{code(lean_name)} ({lines} code lines)", page.code_block(lean_text, "lean", src=lean_src))
+    return page.card((licence_html(s, sv_text) if licence else "")
+                     + page.code_block(sv_text, "sv", src=sv_src, name=sv_name, actions_html=dl_) + under,
                      tag="section", id_="sources", title_html="The sources")
 
 
@@ -6628,17 +6649,485 @@ def record_page(site, t, rec, ge_tables):
     # by side where there is room; a clocked record's per-point table needs the width (in a column its point column
     # wrapped and its table scrolled), so it comes last, across the pane
     clocked_ps = isinstance(ps.get("points"), list)
-    body = head + detail_layout(overview, {
+    detail_page(site, here, head, overview, {
         "source": proof_line_html(s) + sources + card_row([record, proof_card]),
         "writeup": writeup_card(site, here, rec),
         "schematics": netlist,
         "charts": chart_pane(plot),
         "reproduce": reproduce + card_row([checker] + ([] if clocked_ps else [postsynth]))
                      + (postsynth if clocked_ps else ""),
-    })
-    site.page(here, f"{title} · {who} on {where} · record {h[:12]}", body,
-              scripts=("charts.js",), scores=True,
-              description=f"svGolf {task_word(t)}: record {h[:12]} by {rec['player']}")
+    }, title=f"{title} · {who} on {where} · record {h[:12]}",
+        description=f"svGolf {task_word(t)}: record {h[:12]} by {rec['player']}")
+
+
+# -- an exploration entry's page: the record page's generator (decided 2026-12-01) -----------------------------------
+# The owner, of an exploration entry's page beside a ranked record's: "I don't understand why the pages look so
+# different compared to the "real" tasks". An entry's page is a record page, drawn by the record page's own functions
+# with the exploration flag (`detail_page(..., course=EXPLORE_COURSE)`): the head (`detail_head`), the overview's three
+# cards (`mcard`, `big_html`, `beats_html`, `vs_par_html`, `among_row`, `facts_group` and the fold), the tabs
+# (`detail_layout`), the sources (`sources_card`), the writeup card, the netlist card and its tabs, the comparison with
+# par and the neighbours, the area-time plot (svgplot.area_time_chart, `legend_html`) and the reproduce card. Its
+# numbers are the board's (leaderboard/explore/<task>.json), read by key: the area (`area_e5um2`, 1e-5 µm²), the time
+# per job (`cycles` x `period_ps`) and their product, the composed score; a number the board adds later goes in the fold
+# (`entry_more_facts`). What differs from a record's page, and why: explorepage.ENTRY_DIFFERENCES.
+
+EXPLORE_COURSE = explorepage.COURSE                  # the one course an exploration page's numbers are on
+ENTRY_TABS = (("source", "Source"), ("writeup", "Writeup"), ("schematics", "Schematics"), ("charts", "Charts"),
+              ("reproduce", "Reproduce and verify"))
+ENTRY_UNIT = "mm²·ms"                                 # the composed score's unit, per job (explorepage.SCORE_UNIT)
+
+
+class EntryTask:
+    """What the record page's head reads of its task (`detail_head`: the name, the listing, the page, the scoring
+    point), for an exploration task (explorepage.ExploreTask)."""
+
+    def __init__(self, xt):
+        self.name, self.listing, self.page = xt.name, "explore", xt.page
+        self.point = dict(xt.task["scoring"]["params"])
+
+
+def entry_point(e):
+    """An exploration entry as standing.py takes a design: exact integers, its area in 1e-5 µm² and its time per job in
+    ps (cycles x period), so that its score (area x time) is the board's (exploreboard.score_value). Par is a reference
+    (never in the field, never ranked); every other entry is a record, a player's with its player."""
+    sc = e["score"]
+    return {"id": e["name"], "kind": "reference" if e.get("par") else "record", "player": e.get("player"),
+            "area": sc["area_e5um2"], "time": sc["cycles"] * sc["period_ps"]}
+
+
+def entry_mm2(area_e5):
+    return f"{area_e5 / 1e11:.3f}"
+
+
+def entry_ms(time_ps):
+    return f"{time_ps / 1e9:.2f}"
+
+
+def entry_mm2ms(score):
+    return f"{score / 1e20:.2f}"
+
+
+def entry_standing(xt, e):
+    """(standing.standing of the entry, its point, par's point or None, every entry's point): the field is the board's
+    entries of the other players (each player once, at their best), as a record's is the ranked records of the other
+    players; the board position is among the board's entries but par (the exploration board's order); "on this page"
+    is among every entry of the board, par included (the area-time plot's)."""
+    pts = [entry_point(x) for x in xt.board["entries"]]
+    me = next(p for p in pts if p["id"] == e["name"])
+    par = next((p for p in pts if p["kind"] == "reference"), None)
+    st = standing.standing(me, [p for p in pts if p["kind"] == "record" and p["player"] is not None], par, pts)
+    st["position"] = standing.board_position(me, [p for p in pts if p["kind"] == "record"])
+    return st, me, par, pts
+
+
+def entry_more_facts(sc, used):
+    """The board's numbers of an entry that no card and no row of the fold names (`used`), each under its key in words:
+    a number the board gains later is shown without a change to the page."""
+    out = []
+    for k in sorted(sc):
+        v = sc[k]
+        if k in used or isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        out.append((k.replace("_", " "), esc(thin(v) if isinstance(v, int) else f"{v:g}") + tag("extra")))
+    return out
+
+
+def entry_dashboard_html(s, xt, e, st, par_e):
+    """The overview of an entry's page: the record page's three cards (`dashboard_html`), Area, Performance (time) and
+    Score, each its big number, its exact line, the beats/matches line over the field (`beats_html`), "vs par"
+    (`vs_par_html`, par's entry linked) and "on this page" (`among_row`); then the record page's fold: each card's
+    secondary numbers (`facts_group`), how the numbers are measured and compared."""
+    sc = e["score"]
+    area, time = sc["area_e5um2"], sc["cycles"] * sc["period_ps"]
+    exact = grouped(lb.fmt_um2_e5(area))
+    sram = sc.get("sram_area_um2")
+    share = f", {sram / sc['area_um2'] * 100:.1f}% of it on-chip memory" if sram and sc.get("area_um2") else ""
+    par_pt = entry_point(par_e) if par_e is not None else None
+
+    def vs(axis, fmt):
+        if e.get("par"):
+            return ("vs par", "this entry <strong>is par</strong>")
+        if par_pt is None:
+            return ("vs par", '<span class="muted">no par on the board</span>')
+        name = page.link(rel_link(s.here, explorepage.entry_page_path(xt, par_e)), esc(par_e["name"]))
+        return vs_par_html(st["vs_par"][axis], axis, name, fmt(standing.value(par_pt, axis)))
+    area_card = mcard(
+        "area", "Area", big_html(entry_mm2(area), "mm²"), f"{esc(exact)} µm² exactly{esc(share)}",
+        beats_html(st["axes"]["area"]),
+        [vs("area", lambda v: f"{entry_mm2(v)} mm²"), among_row(st, "area", "entries")])
+    time_card = mcard(
+        "time", '<span class="lab-more">Performance · </span>time', big_html(entry_ms(time), "ms"),
+        esc(f"{counted(sc['cycles'], 'cycle')} × {thin(sc['period_ps'])} ps per job"),
+        beats_html(st["axes"]["time"]),
+        [vs("time", lambda v: f"{entry_ms(v)} ms"), among_row(st, "time", "entries")])
+    score_card = mcard(
+        "score", 'Score<span class="lab-more"> · area × time</span>', big_html(entry_mm2ms(area * time), ENTRY_UNIT),
+        esc(f"{explorepage.factors(e)} per job"), beats_html(st["axes"]["score"]),
+        [vs("score", lambda v: f"{entry_mm2ms(v)} {ENTRY_UNIT}"), among_row(st, "score", "entries")], cls="score-card")
+    area_facts = [(k, esc(thin(sc[key]))) for k, key in (("cells", "cells"), ("flops", "flops")) if key in sc]
+    if sram:
+        area_facts.append(("on-chip memory", esc(grouped(lb.fmt_um2_e5(round(sram * 100000)))) + " µm²"
+                           + (esc(f", {thin(sc['sram_bits'])} bits") if "sram_bits" in sc else "")))
+        area_facts.append(("cells only", esc(grouped(lb.fmt_um2_e5(area - round(sram * 100000)))) + " µm²"))
+    time_facts = [("cycles per job", esc(f"{thin(sc['cycles'])}, measured on the scored job")),
+                  ("period", f"{esc(thin(sc['period_ps']))} ps, the slowest module's"
+                   + (f" ({code(sc['slowest_module'])})" if sc.get("slowest_module") else ""))]
+    used = {"area_e5um2", "area_um2", "cells", "flops", "sram_area_um2", "sram_bits", "cycles", "cycles_measured",
+            "period_ps", "time_ps", "module_period_ps"}
+    score_facts = [("score", esc(f"{exact} µm² × {thin(sc['cycles'])} cycles × {thin(sc['period_ps'])} ps"))]
+    facts = ('<div class="dash-facts">' + facts_group("Area", area_facts)
+             + facts_group("Time", time_facts, '<p class="fine">the cycles the scored job takes, measured with '
+                                               "identity weights, times the longest of the modules' own "
+                                               "register-to-register periods</p>")
+             + facts_group("Score", score_facts + entry_more_facts(sc, used)) + "</div>")
+    field = st["field_players"] > 0
+    n_p, n_r = st["field_players"], st["field_records"]
+    empty = (f'<p class="fine">No other player has an entry on {code(xt.name)} yet: the beats and matches lines come '
+             "with the first one.</p>" if not field else "")
+    entries = xt.board["entries"]
+    among = (f"“On this page” and “Pareto” compare with the {len(entries)} entries of the area-time plot (par and "
+             f"{len(entries) - 1} other{'' if len(entries) == 2 else 's'}): not a ranking." if len(entries) > 1 else
+             "This entry is the only one on the board, so there is no “on this page” or “Pareto” row.")
+    counts = "each player counts once, at their best, and ties are exact at the board's unit; " if field else ""
+    field_note = (f"The field is the entries of {code(xt.name)}'s other players on its exploration board ({n_p} "
+                  f"player{'' if n_p == 1 else 's'}, {n_r} entr{'y' if n_r == 1 else 'ies'}), never par or one of the "
+                  f"maintainers' entries; {counts}advisory, recomputed at every build, never stored in the board.")
+    board_words = ("On the board, another player is beaten when this entry dominates every entry of theirs, level when "
+                   "none of theirs is better and one is identical (the rest dominated), ahead when an entry of theirs "
+                   "dominates this one, and a trade off otherwise (one of theirs better on one axis, worse on the "
+                   "other)." if st["board"]["n"] else "")
+    measured = ("Area: the ASAP7 cells-only view, composed (score/hier.py): every distinct module synthesized once, "
+                "the sum of its instances times its own cells, plus the memory blocks at their table areas. Time: the "
+                "cycles the declared formula gives for the scored job, equal to the measured count, times the "
+                "longest of the modules' own register-to-register periods. Left out: wires, the clock tree and the "
+                "paths across module boundaries (" + page.link(rel_link(s.here, xt.page + "#scoring"), "Scoring") + ").")
+    ranked = ("Nothing here is ranked: every entry is unproved and its score composed (the board orders by the "
+              "score, a number tagged extra is shown, never ordered by).")
+    more = page.details(DASH_MORE, facts + "".join(f'<p class="fine">{x}</p>' for x in (
+        board_field_words(st), measured, ranked, field_note, board_words, among) if x), cls="reveal dash-more")
+    # in the record page's view wrapper (`dual`'s `.pdk`, here without a course: the one view), which its phone layout
+    # keys on (style.css: the three numbers in one row)
+    return (f'<section id="dashboard" aria-label="the composed numbers"><div class="pdk"><div class="dash">{area_card}'
+            f'{time_card}{score_card}</div><div class="dash-note">{empty}{more}</div></div></section>')
+
+
+def entry_figure(site, xt, e, w):
+    """(the figure, its text alternative, its caption as HTML) of the machine drawn from the entry's design (site/figs):
+    the one its writeup shows, with the writeup's words; else the one the task page shows (content/tasks/<t>.json
+    `figures`), with the task page's; else None."""
+    found = [f for f in figs.REGISTRY.values() if f.task == xt.name and e["sv_sha256"] in f.designs]
+    if not found:
+        return None
+    if w is not None:
+        tree = writeup.safehtml.parse(writeup.split(read_text(w[2]))[1])
+        stack = [tree]
+        while stack:
+            el = stack.pop()
+            for c in el.elements():
+                stack.append(c)
+                if c.tag == "figure" and c.attrs.get("data-figure") in {f.name for f in found}:
+                    cap = next(k for k in c.elements() if k.tag == "figcaption")
+                    return (figs.get(c.attrs["data-figure"]), c.attrs["data-alt"],
+                            esc(" ".join(writeup.safehtml.text_of(cap).split())))
+    path = f"{CONTENT}/tasks/{xt.name}.json"
+    for f in (site.content(f"tasks/{xt.name}.json") or {}).get("figures", []):
+        if f.get("name") in {x.name for x in found}:
+            return figs.get(f["name"]), f["alt"], md_inline(f["caption"], site.resolver(path, xt.page))
+    return None
+
+
+def entry_schematics_html(site, xt, e, s, w):
+    """The Schematics tab: the record page's netlist card, with the tabs the entry has data for: "Schematic", the
+    machine drawn from its design (`entry_figure`, `figure_html`), and "Cells", the per-module table of its check's
+    hierarchy columns when the board keeps them (`checked.modules`: module, instances, own cells, own area, own
+    period). "" when it has neither (the tab is left out)."""
+    panes = []
+    point = scale_label(f"at {point_text(EntryTask(xt).point)} · scored")
+    fig = entry_figure(site, xt, e, w)
+    if fig is not None:
+        f, alt, caption = fig
+        panes.append(("schematic", "Schematic", (scale_label(f"drawn at {f.drawn_at}") if f.drawn_at != f.scored_at
+                                                 else "")
+                      + figure_html(f, alt, caption, "schematic-figure", 1, posixpath.basename(e["sv"]), s.here)))
+    mods = (e.get("checked") or {}).get("modules")
+    if mods:
+        slow = e["score"].get("slowest_module")
+        rows = [page.Row([code(m["module"]) + (" " + tag("slowest") if m["module"] == slow else ""),
+                          esc(thin(m["instances"])), esc(thin(m["cells"])),
+                          esc(grouped(lb.fmt_um2_e5(m["area_e5um2"]))), esc(thin(m["period_ps"]))])
+                for m in mods]
+        panes.append(("cells", "Cells", point + page.table(
+            heads("module", "instances", "own cells", "own area (µm²)", "own period (ps)"), rows,
+            numeric=(1, 2, 3, 4), caption_html="Each module synthesized once with its child instances cut at their "
+                                               "pins (score/hier.py): the area is the sum of instances × own area, "
+                                               "plus the memory blocks; the period is the longest own period.")))
+    if not panes:
+        return ""
+    return page.card(page.tabs(panes, label_text="the netlist: " + ", ".join(p[1].lower() for p in panes)),
+                     tag="section", id_="netlist", title_html="The netlist")
+
+
+def entry_charts_html(s, xt, e, st, me, par, pts):
+    """The Charts tab: the record page's two cards, "Against par and the neighbours on the board" (`compare_html`'s
+    table, over the exploration board: the entries just better and just worse by score, par) with the board rows
+    (`board_rows`' words: its layer and rank, its place on the plot's front), then "Area against time"
+    (`area_time_html`: svgplot.area_time_chart of every entry of the board, this one ringed, par's score curve, the
+    Pareto front of the entries, fitted to the cluster with an all-entries view when that hides one; the numbers in a
+    table under it). Drawn from the board's numbers alone."""
+    here, entries = s.here, {x["name"]: x for x in xt.board["entries"]}
+    sid = e["name"]
+    unit = ENTRY_UNIT
+    ranked = sorted((p for p in pts if p["kind"] == "record"), key=lambda p: (standing.score(p), p["id"]))
+    ranks, prev, rank = {}, None, 0
+    for k, p in enumerate(ranked, 1):
+        if standing.score(p) != prev:
+            rank, prev = k, standing.score(p)
+        ranks[p["id"]] = rank
+
+    def link(x, text_html):
+        return text_html if x["id"] == sid else page.link(rel_link(here, explorepage.entry_page_path(
+            xt, entries[x["id"]])), text_html)
+    mine = standing.score(me)
+    better = [p for p in ranked if standing.score(p) < mine and p["id"] != sid]
+    worse = [p for p in ranked if standing.score(p) > mine]
+    tied = [p for p in ranked if standing.score(p) == mine and p["id"] != sid]
+    shown = [me] + better[-1:] + tied + worse[:1] + ([par] if par is not None and par["id"] != sid else [])
+    shown.sort(key=lambda x: (standing.score(x), x["id"] != sid, x["id"]))
+    rows = []
+    for x in shown:
+        role = "par" if x["kind"] == "reference" else f"rank {ranks[x['id']]}"
+        ent = entries[x["id"]]
+        name = esc(ent["player"]) if "player" in ent else code(x["id"])
+        title = f'<span class="board-title">{esc(ent["title"])}</span>'
+        if x["id"] == sid:
+            cell = f'{name} <span class="muted">· this entry, {esc(role)}</span>{title}'
+            vs = '<span class="muted">–</span>'
+        else:
+            cell = link(x, name) + f' <span class="muted">· {esc(role)}</span>' + title
+            other = standing.score(x)
+            good, bad = AXIS_WORDS["score"]
+            vs = good_if(mine < other, f'<strong>{esc(signed_pct((mine - other) / other))}</strong> '
+                                       f'{"equal" if mine == other else good if mine < other else bad}')
+        rows.append(page.Row([cell, esc(entry_mm2(x["area"])), esc(entry_ms(x["time"])),
+                              esc(entry_mm2ms(standing.score(x))), vs], cls="is-subject" if x["id"] == sid else None))
+    pos = st["position"]
+    where = ("<strong>par</strong>, the bar to beat: never ranked" if e.get("par") else
+             f"layer {pos['layer']}, rank {pos['rank']} of {pos['of']} by score on the exploration board")
+    others = [p for p in pts if p["id"] != sid and standing.dominates(p, me)]
+    front = (page.link("#area-time", "on the front") if not others else
+             f'dominated {page.link("#area-time", "on this page")} by '
+             + and_list([link(o, code(o["id"])) for o in sorted(others, key=lambda o: o["id"])]))
+    lead = (f'<p class="small">This entry, par and its neighbours by score on the exploration board of '
+            f"{code(xt.name)}: the entries just better and just worse. The last column is this entry's score against "
+            "each, as the cards' “vs par”.</p>")
+    compare = page.card(page.dl([("board", where), ("Pareto", front)]) + lead + page.table(
+        ["entry", "area (mm²)", "time per job (ms)", f"score ({unit})", "this entry vs it"], rows,
+        numeric=(1, 2, 3, 4), stack=True, cls="compare"), tag="section", id_="compare",
+        title_html="Against par and the neighbours on the board")
+    # the area-time plot: every entry, area in mm² against the time per job in ms
+    plot_pts = []
+    for p in pts:
+        ent = entries[p["id"]]
+        kind = "par" if p["kind"] == "reference" else (f"entry by {ent['player']}" if "player" in ent else "entry")
+        tip = (["this entry"] if p["id"] == sid else []) + [
+            f"{ent['title']} · {p['id']}", kind, f"Score: {entry_mm2ms(standing.score(p))} {unit} per job",
+            f"Area: {entry_mm2(p['area'])} mm²", f"Time per job: {p['time'] / 1e9:.3f} ms", "unproved · composed"]
+        plot_pts.append({"id": p["id"], "kind": p["kind"], "x": p["area"] / 1e11, "y": p["time"] / 1e9,
+                         "banned": False, "tip": tip,
+                         "href": None if p["id"] == sid else rel_link(here, explorepage.entry_page_path(xt, ent)),
+                         "label": p["id"], "attrs": {"id": p["id"]}})
+    front_ids = pareto_ids(plot_pts)
+    keep = [p for p in plot_pts if p["id"] in front_ids or p["id"] == sid or (par and p["id"] == par["id"])]
+    xs, ys = [p["x"] for p in plot_pts], [p["y"] for p in plot_pts]
+    fit = standing.fit_axis(xs, [p["x"] for p in keep]) + standing.fit_axis(ys, [p["y"] for p in keep])
+    every = standing.fit_axis(xs, xs) + standing.fit_axis(ys, ys)
+    par_curve = ({"id": par["id"], "score": par["area"] / 1e11 * par["time"] / 1e9,
+                  "label": f"par's score: area × time = {entry_mm2ms(standing.score(par))} {unit}"} if par else None)
+    views = [("fit", fit)] + ([("all", every)] if every != fit else [])
+    key = point_key(EntryTask(xt).point)
+
+    def chart(view, compact):
+        return svgplot.area_time_chart(plot_pts, subject=sid, view=view, x_label="ASAP7 area, composed (mm²)",
+                                       y_label="time per job (ms)", front=front_ids, par=par_curve, compact=compact,
+                                       title=f"{xt.name}: this entry's composed area against its time per job, among "
+                                             "the board's entries")
+    variants = "".join(f'<div class="chart-variant" data-at="{esc(key)}" data-view="{v}" '
+                       f'data-size="{"compact" if c else "wide"}"{"" if v == "fit" else " hidden"}>'
+                       f"{chart(view, c)}</div>" for v, view in views for c in (False, True))
+    _edges, beyond = standing.beyond([(p["x"], p["y"]) for p in plot_pts], fit)
+    tools = ('<div class="chart-tools at-tools" data-at-tools hidden>'
+             + page.seg(["Fit to cluster", "All designs"], 0, label_text="the plot's view") + "</div>"
+             if len(views) > 1 else "")
+    legend = legend_html({p["kind"] for p in plot_pts}, front="the Pareto front of the entries",
+                         words={"record": "entry (unproved)", "reference": "par, the plain design (unproved)"})
+    icon = '<svg class="legend-icon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">'
+    extra = (f'<ul class="legend"><li>{icon}<circle class="halo" cx="10" cy="10" r="8"/></svg>this entry</li>'
+             + (f'<li data-at-par>{icon}<path class="iso" d="M3 3Q6 15 18 17"/></svg><span>par\'s score: area × time = '
+                f'<span data-at-par-score>{esc(entry_mm2ms(standing.score(par)))}</span> {esc(unit)}</span></li>'
+                if par else "")
+             + "</ul>")
+    table_rows = []
+    for p in sorted(pts, key=lambda p: (standing.score(p), p["id"])):
+        ent = entries[p["id"]]
+        name = code(p["id"])
+        table_rows.append(page.Row([(name if p["id"] == sid else page.link(rel_link(here, explorepage.entry_page_path(
+            xt, ent)), name)) + " " + esc("· this entry" if p["id"] == sid else ""),
+            esc("par" if p["kind"] == "reference" else f"entry by {ent['player']}" if "player" in ent else
+                "the maintainers' entry"),
+            esc(entry_mm2(p["area"])), esc(entry_ms(p["time"])), esc(entry_mm2ms(standing.score(p)))],
+            cls="is-subject" if p["id"] == sid else None))
+    table = page.table(["entry", "kind", "area (mm²)", "time per job (ms)", f"score ({unit})"], table_rows,
+                       numeric=(2, 3, 4))
+    plot = page.card(
+        f'<div class="chart-slot" data-hook="area-time">{tools}'
+        f'<figure class="chart-figure"><div class="chart-box" data-area-time>{variants}</div>{legend}{extra}'
+        "<figcaption>ASAP7 area, composed (x), against the time per job, cycles × period (y); lower left is better "
+        "on both. An entry under par's score curve has a better score than par. Every entry is unproved."
+        f"<span data-at-fitted>{fitted_words(beyond)}</span></figcaption></figure></div>"
+        + page.details("the entries as numbers, by score", table),
+        tag="section", id_="area-time", title_html="Area against time",
+        actions_html=f'<span class="label">at {esc(point_text(EntryTask(xt).point))} · composed · '
+                     '<span class="nocase">mm² × ms</span> · lower left is better</span>')
+    return compare + plot
+
+
+def entry_reproduce_html(site, s, xt, e):
+    """The Reproduce and verify tab: the record page's card, with the entry's own commands: its scored run (the task
+    page's "Checking an entry", on the files the board names) and what a pass prints (the task README's words, then
+    this entry's last line, as check.py writes it from these numbers), the board's check; then its check's facts
+    ("The check"), where a record's checker card sits."""
+    sc, ch = e["score"], e.get("checked") or {}
+    readme = f"svgolf/tasks/{xt.name}/README.md"
+    text = read_text(readme)
+    paras = text.split("\n\n")
+    at = next((k for k, para in enumerate(paras) if para.startswith("**What a pass looks like.**")), None)
+    passing = paras[at] if at is not None else ""
+    first = sum(p.count("\n") + 2 for p in paras[:at]) + 1 if at is not None else 1
+    run = ("# the entry's scored run, on the design and the declaration the board names\n"
+           + wrap_command(f"python3.12 check.py tasks/{xt.name} {e['sv']} --unproved --declare {e['declare']} "
+                          "--json result.json", width=72))
+    # check.py `explore_headline`, from the board's numbers (its arithmetic, in its order)
+    axt = sc["area_e5um2"] * sc["cycles"] * sc["period_ps"] / 1e5 / 1e12        # area_x_time_um2s, check.py's
+    headline = (f"composed (asap7 cells only, unproved): {sc['area_um2'] / 1e6:.4f} mm^2 x {sc['cycles']} cycles x "
+                f"{sc['period_ps']} ps = {axt * 1e3 / 1e6:.3f} mm2*ms per job")
+    setup = page.link(rel_link(s.here, xt.page + "#set-up-once"), "Set up (once)")
+    card = page.card(
+        f"<h3>Check the entry</h3><p>From <code>svgolf/</code>, set up as the task page's {setup} says:</p>"
+        + page.code_block(run, "bash", name="shell", term=True)
+        + (site.render_md(passing, source=readme, here=s.here, first_line=first).html if passing else "")
+        + "<p>With this entry's numbers on the board, its scored run's last line on stderr reads:</p>"
+        + page.code_block(headline + "\n", None, name="stderr")
+        + "<h3>Verify the board</h3><p>From <code>svgolf/</code>:</p>"
+        + page.code_block(f"python3.12 leaderboard/exploreboard.py verify --task {xt.name}\n", "bash", name="shell",
+                          term=True)
+        + "<p>It checks that every entry's design and declaration are the files the entry was checked on (their "
+          "sha256), that every cycle count is the measured one, and every writeup's form; it runs no check.</p>",
+        tag="section", title_html="Reproduce and verify")
+    flow = ch.get("flow") or {}
+    pts = "; ".join(f"({point_words(p)})" for p in ch.get("points") or [])
+    rows = [("simulated at", esc(pts) + " and the scored job"),
+            ("gate netlist at", esc("; ".join(f"({point_words(p)})" for p in ch.get("netlist_points") or [])) or "–"),
+            ("hierarchy rule", esc(ch.get("hier_rule") or "–")),
+            ("Yosys", code(flow["yosys_version"]) if flow.get("yosys_version") else "–"),
+            ("rating build", "yes" if flow.get("rating_build") else "no"),
+            ("ASAP7 view", code(ch["ppa_version"]) if ch.get("ppa_version") else "–")]
+    hashes = [(k, code(flow.get(key) or ch.get(key) or "")) for k, key in (
+        ("canonicalization script", "canon_script_sha256"), ("scoring script", "script_sha256"),
+        ("hierarchy script", "hier_script_sha256")) if flow.get(key) or ch.get(key)]
+    check = page.card('<p class="small">The scored run that put this entry on the board, on the rating setup with the '
+                      "pinned tools: a simulation, not a proof.</p>" + page.dl(rows)
+                      + (page.details("the flow's hashes (sha256)", page.dl(hashes)) if hashes else ""),
+                      tag="section", id_="checker", title_html="The check")
+    return card + card_row([check])
+
+
+def detail_page(site, here, head, overview, panes, *, title, description, tabs=DETAIL_TABS, course=None):
+    """A detail page: its head, the overview every tab shares, the tabs (`detail_layout`). A record's page and an
+    exploration entry's (`entry_page`: its own tab names, `course` the one course its numbers are on) both end here."""
+    site.page(here, title, head + detail_layout(overview, panes, tabs), scripts=("charts.js",), scores=True,
+              description=description, course=course)
+
+
+def entry_page(site, xt, e):
+    """explore/<t>/entries/<name>.html: an exploration entry as a record page (above, "an exploration entry's page"),
+    every entry of the board, par and the maintainers' entries included: the head (the entry's title, the one the
+    board and the charts show, as a record's page has the title its board shows; who made it, on which task, the date
+    it entered; its board status, the honest labels, the entry's name where a record's hash sits, the scoring point),
+    the three cards, then the tabs with what exists: Source (the banner that it is unproved, the design and its
+    declaration, the entry's facts), Writeup (a player's entry, in the record page's writeup card),
+    Schematics (when the machine is drawn or the board keeps the module table), Charts, Reproduce and verify."""
+    here = explorepage.entry_page_path(xt, e)
+    w = xt.writeups.get(e["name"])
+    s = types.SimpleNamespace(t=EntryTask(xt), here=here)
+    st, me, par, pts = entry_standing(xt, e)
+    par_e = next((x for x in xt.board["entries"] if x.get("par")), None)
+    title = e["title"]                    # what the board and the charts name the entry (a record's: its writeup's)
+    who = e.get("player") or "the maintainers"
+    when = xt.entered.get(e["name"], "")[:10]
+    if e.get("par"):
+        status = page.badge("par, the plain design", "par")
+    else:
+        pos = st["position"]
+        status = (page.badge("on the Pareto frontier", "frontier") if pos["layer"] == 1 else
+                  page.badge(f"layer {pos['layer']}", "layer"))
+    chips = [explorepage.status_badge(), page.badge(f"entry {e['name']}", "plain"),
+             page.badge("ASAP7 · composed score", "plain")]
+    # par's page says what par is, as a record page of par's design does (`record_page`'s lead)
+    lead = (f"<p>The maintainers' plain design, {code(e['name'])}: par, the bar to beat. It is unproved like every "
+            "entry, and it is not ranked among the entries ("
+            + page.link(rel_link(here, xt.page + "#board"), "the exploration board") + ").</p>"
+            if e.get("par") else None)
+    head = detail_head(s, esc(title), status, lead, "entry", chips=chips,
+                       sub_html=f"{esc(who)} on {esc(xt.name)}" + (f" · {esc(when)}" if when else ""))
+    overview = entry_dashboard_html(s, xt, e, st, par_e)
+    sv_name, decl_name = posixpath.basename(e["sv"]), posixpath.basename(e["declare"])
+    sv_text, decl_text = read_text("svgolf/" + e["sv"]), read_text("svgolf/" + e["declare"])
+    base = f"explore/{xt.name}/entries/{e['name']}"
+    ch = e.get("checked") or {}
+    points = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("points") or [])
+    netlist = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("netlist_points") or [])
+    banner = (f'<p class="proof-line">{page.badge("unproved", "draft")} '
+              + " · ".join([f'{page.link(rel_link(here, xt.page + "#task"), "the task")} has no statement yet: '
+                            "nothing is proved",
+                            f"checked by simulation at {esc(points)}" + (f", the gate netlist at {esc(netlist)}"
+                                                                          if netlist else ""),
+                            "a wrong design can pass it: " + page.link(rel_link(here, xt.page
+                                                                                 + "#what-the-check-does-not-show"),
+                                                                        "what the check does not show")])
+              + "</p>")
+    sources = sources_card(s, sv_text, "", sv_name, "", "svgolf/" + e["sv"], "", 0, [(base + ".sv", "download")],
+                           folded=(f"{code(decl_name)} (the declaration: the cycle formula and the layout)",
+                                   page.code_block(decl_text, None, src="svgolf/" + e["declare"], name=decl_name)),
+                           licence=False)
+    rows = [("task", page.link(rel_link(here, xt.page), code(xt.name)) + " (an exploration task)"),
+            ("player", esc(e["player"]) if "player" in e else "none: an entry of the maintainers"),
+            ("assisted by", esc("; ".join(e.get("assisted_by") or [])) or '<span class="muted">none</span>'),
+            ("entered", esc(xt.entered.get(e["name"], "")) or '<span class="muted">not dated</span>'),
+            ("note", esc(e.get("note") or "") or '<span class="muted">none</span>'),
+            ("scoring point", esc(point_text(s.t.point))),
+            ("downloads", " ".join(page.link(rel_link(here, base + ext), code(e["name"] + ext))
+                                   for ext in (".sv", ".json")))]
+    entry_card = page.card(page.dl(rows) + page.details("hashes", page.dl([
+        ("design", f"{code(sv_name)} sha256 {code(e['sv_sha256'])}"),
+        ("declaration", f"{code(decl_name)} sha256 {code(e['declare_sha256'])}")])),
+        tag="section", id_="entry", title_html="The entry")
+    panes = {"source": banner + sources + card_row([entry_card])}
+    if w is not None:
+        how = page.link(rel_link(here, f"rules.html#{WRITEUPS_ANCHOR}"), "How to write one")
+        panes["writeup"] = page.card(f'<div class="writeup-body">{w[1]}</div>', tag="section",
+                                     title_html="The writeup", cls="writeup",
+                                     foot_html=f'<p class="fine">From {code(shown_path(w[2]))}, kept beside the board '
+                                               f"(it is not part of the entry's row). {how}.</p>")
+    schematics = entry_schematics_html(site, xt, e, s, w)
+    if schematics:
+        panes["schematics"] = schematics
+    panes["charts"] = entry_charts_html(s, xt, e, st, me, par, pts)
+    panes["reproduce"] = entry_reproduce_html(site, s, xt, e)
+    detail_page(site, here, head, overview, panes, tabs=ENTRY_TABS, course=EXPLORE_COURSE,
+                title=f"{title} · {who} on {xt.name} · entry {e['name']}",
+                description=f"svGolf exploration task {xt.name}: the entry {e['name']}"
+                            + (f" by {e['player']}" if "player" in e else " of the maintainers")
+                            + f": {e['title']}. Unproved; composed score.")
 
 
 def postsynth_clocked_html(t, ps):
@@ -8041,13 +8530,15 @@ def build_site(*, offline=False, strict=False, revision=None, config=None, denyl
                 baseline_detail_page(site, t, b, ge_tables)
         licence_texts(site, t)
     for t in site.explore_tasks:
-        explorepage.task_page(site, lbx, t, rel_link, read_text, BuildError,
+        explorepage.task_page(site, lbx, t, rel_link, read_text, BuildError, course=EXPLORE_COURSE,
                               charts=types.SimpleNamespace(score_slot=score_slot, scale_toggle=scale_toggle,
                                                            legend_html=legend_html, as_of=as_of,
                                                            yosys=lambda: rating_build()["yosys"]["version"],
                                                            rating_anchor=RATING_BUILD_ANCHOR,
                                                            figures=lambda t_, here, designs: task_figures_html(
                                                                site, t_, here, designs=designs)))
+        for e in t.board["entries"]:          # every entry's page, par's too: the record page's generator
+            entry_page(site, t, e)
     trusted_pages(site, tasks)
     rules_page(site, refusals, tasks)
     reproduce_page(site, tasks)

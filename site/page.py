@@ -391,6 +391,16 @@ def pdk_select(id_, label_html, *, cls="pdk-pick"):
             f'<select id="{esc(id_)}" data-pdk-select autocomplete="off">{opts}</select></div>')
 
 
+def pdk_fixed(text, *, cls="pdk-pick"):
+    """The header's course on a page whose numbers are on neither course the selector offers (an exploration task's
+    pages: ASAP7 cells only, composed; decided 2026-12-01, the owner: the selector said "ASAP7 · placed and routed"
+    above composed numbers): the selector's place and look holding that one course, not a control (disabled, and
+    without `data-pdk-select`, so pdk.js neither shows it nor reads it; the reader's choice is kept for the ranked
+    pages, and the links still carry it)."""
+    return (f'<div class="{cls}"><label for="pdk-fixed">Course</label>'
+            f'<select id="pdk-fixed" disabled><option selected>{esc(text)}</option></select></div>')
+
+
 def pdk_nojs(text_html, cls="pdk-nojs"):
     """What a reader without JavaScript sees in the selector's place: the scores are sky130's, and the routed course
     needs the selector."""
@@ -399,7 +409,7 @@ def pdk_nojs(text_html, cls="pdk-nojs"):
 
 def layout(*, title, body_html, root, active=None, description="", revision=None, site_name="svGolf",
            tagline="", library=None, foot_repo=(), scripts=(), banner_html="", header_pdk=True, url=None,
-           base_href=None, skip_link=True, robots=None, image=None, stylesheets=()):
+           base_href=None, skip_link=True, robots=None, image=None, stylesheets=(), course=None):
     """A complete page. `root` is the relative path from the page to the site
     root ("" for a top-level page, "../../" for tasks/<t>/index.html). `scripts`: the site's own
     script files the page loads after site.js (a task page: charts.js). The header carries the library
@@ -420,7 +430,7 @@ def layout(*, title, body_html, root, active=None, description="", revision=None
     the site's root; `skip_link` false leaves out the skip link (an in-page `#main` would resolve to the root under a
     base); `robots`: the robots meta tag's value. `stylesheets`: the site's own stylesheets the page loads before
     style.css (a page with a formula: KaTeX's, build.py MATH_CSS), so that style.css's rules win at equal
-    specificity."""
+    specificity. `course`: the one course a page's numbers are on, shown in the selector's place (`pdk_fixed`)."""
     current = ' aria-current="page"'
     logo = pixelart.logo()          # the mark: the hero's chip, small (aria-hidden)
     extra = "".join(f'\n<script src="{root}{esc(s)}" defer></script>' for s in scripts)
@@ -442,8 +452,8 @@ def layout(*, title, body_html, root, active=None, description="", revision=None
              + f'<li><a href="{root}reproduce.html">Reproduce a score</a></li>'
              + f'<li><a href="{root}llms.txt">llms.txt</a></li><li><a href="{root}data/site.json">data</a></li>' + rev)
     full_title = title if title == site_name or title.startswith(f"{site_name}: ") else f"{title} | {site_name}"
-    pick = (pdk_select("pdk-select", "Course") + pdk_nojs("Course: sky130 · the routed ASAP7 course needs JavaScript")
-            if header_pdk else "")
+    pick = ("" if not header_pdk else pdk_fixed(course) if course else
+            pdk_select("pdk-select", "Course") + pdk_nojs("Course: sky130 · the routed ASAP7 course needs JavaScript"))
     base = f'\n<base href="{esc(base_href)}">' if base_href else ""
     meta = (f'\n<meta name="robots" content="{esc(robots)}">' if robots else "")
     meta += f'\n<link rel="canonical" href="{esc(url)}">' if url else ""

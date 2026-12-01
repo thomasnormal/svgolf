@@ -146,7 +146,9 @@ class PdkTest(unittest.TestCase):
     def test_every_page_has_the_selector_in_its_header_and_says_what_without_javascript(self):
         """Every page but the 404 page carries the course selector, "Course", in its header (2026-11-12: the 404 page
         shows no scores; 2026-11-13: the front page too, one control in one place on every page, the owner's UI
-        feedback item 5). Its courses (2026-11-12): sky130 and ASAP7 · placed and routed."""
+        feedback item 5). Its courses (2026-11-12): sky130 and ASAP7 · placed and routed. An exploration task's pages
+        (2026-12-01: their numbers are on neither course) show the one course they are on in its place, not as a
+        control (page.pdk_fixed; tests/site/test_explore.py)."""
         for path in sorted(p for p in self.files if p.endswith(".html")):
             h = self.raw(path)
             with self.subTest(page=path):
@@ -155,6 +157,11 @@ class PdkTest(unittest.TestCase):
                 self.assertRegex(h[:h.index("</head>")], r'<script src="(\.\./)*pdk\.js"></script>\n<script src="(\.\./)*site\.js" defer>')
                 if path == "404.html":
                     self.assertNotIn("pdk-select", head)
+                    continue
+                if path.startswith("explore/"):
+                    self.assertIn('<select id="pdk-fixed" disabled><option selected>ASAP7 · cells only, composed'
+                                  "</option></select>", head)
+                    self.assertNotIn("data-pdk-select", head)
                     continue
                 self.assertRegex(head, r'<div class="pdk-pick" data-pdk-pick hidden><label for="pdk-select">Course')
                 self.assertRegex(head, r'<select id="pdk-select" data-pdk-select autocomplete="off"><option '
