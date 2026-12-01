@@ -123,6 +123,21 @@ class Explore(unittest.TestCase):
         self.assertEqual((rc, res["stage"]), (1, "declare"), err)
         self.assertIn("the declared cycle formula", res["errors"][0])
 
+    def test_a_declared_abc_script_outside_the_allowed_set_is_refused_before_anything_runs(self):
+        """2026-12-02: the declaration's `abc_script` is read by score/abc_script.py's parser at the `declare` stage,
+        before the extractor, any simulation or any synthesis; a command outside the allowed set is named."""
+        decl = os.path.join(self.tmp, "script.json")
+        with open(PAR_DECL) as fh:
+            d = json.load(fh)
+        d["abc_script"] = "strash; dc2; zeropo -N 0; strash; &get -n; &dch -f"
+        with open(decl, "w") as fh:
+            json.dump(d, fh)
+        rc, res, err = run_check(TASK, PAR, "--unproved", "--declare", decl, "--no-score")
+        self.assertEqual((rc, res["stage"]), (1, "declare"), err)
+        self.assertIn("the declared ABC script (abc_script): the ABC script's command 3, `zeropo`, is not an allowed "
+                      "command", res["errors"][0])
+        self.assertNotIn("extract", res["stages"])
+
     def test_another_port_width_is_refused_at_extract(self):
         sv = self.design("wide.sv", "  output logic [4:0]             y_row,", "  output logic [5:0]             y_row,")
         rc, res, err = run_check(TASK, sv, "--unproved", "--declare", PAR_DECL, "--no-score")
@@ -170,7 +185,7 @@ class EffectivePeriod(unittest.TestCase):
         """scored_hier with hier.score_design answering `composed(LAT)` ps; returns (result, the LATs synthesized)."""
         calls, orig = [], self.hier.score_design
 
-        def fake(sources, top, params, work, check_rule=True, progress=None):
+        def fake(sources, top, params, work, check_rule=True, progress=None, **kw):     # script=, jobs=, ...
             calls.append(params["LAT"])
             return {"module_period_ps": composed(params["LAT"])}
         self.hier.score_design = fake

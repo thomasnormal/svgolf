@@ -255,6 +255,17 @@ def load_exploreboard():
 lbx = load_exploreboard()
 
 
+def load_abc_script():
+    """score/abc_script.py as a module: an exploration entry's declared ABC script (its commands as ABC runs them)."""
+    spec = importlib.util.spec_from_file_location("svgolf_abc_script", os.path.join(SVGOLF, "score", "abc_script.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+abcs = load_abc_script()
+
+
 class BuildError(Exception):
     pass
 
@@ -6209,6 +6220,11 @@ def abc_scripts(site):
         if sha256(read_bytes(src)) != f["sha256"] or lines != f["abc_lines"] or len(f["runs"]) != 1 + len(lines):
             raise BuildError(f"{path}: captured from another {f['file']} than the tree's (its sha256 or its `abc` "
                              f"lines differ): {again}")
+    hier_lines, seq_lines = hier_flow_lines()
+    if hier_lines != seq_lines:
+        raise BuildError(f"{HIER_FLOW}: its `synth` and `abc` lines are not score/svgolf_seq.ys's, so the clocked "
+                         "flow's captured ABC script is not what an exploration entry's modules run: capture the "
+                         "composed flow too")
     return data
 
 
@@ -6246,6 +6262,67 @@ def abc_script_card(site, s):
               "synthesizes nothing again, so every design on it is mapped with the sky130 course's pinned ABC script: "
               f"{runs}, which hands ABC these commands ({how}).</p>")
     return page.card(dual(sky + block, routed + block), tag="section", id_=ABC_ANCHOR, title_html="The ABC script")
+
+
+HIER_FLOW = "score/svgolf_seq_hier.ys"              # the composed score's stage 2 (score/hier.py), once per module
+
+
+def hier_flow_lines():
+    """svgolf_seq_hier.ys's `synth` and `abc` lines as the pinned script runs them (@ABCSCRIPT@ empty; @TOP@ for the
+    module): they must be svgolf_seq.ys's, so that the clocked flow's capture is what ABC runs for every module of an
+    exploration entry that declares no script (`abc_scripts` refuses a tree where they are not)."""
+    def lines(path):
+        return [ln.strip().replace("@ABCSCRIPT@", "") for ln in read_text(path).splitlines()
+                if re.match(r"\s*(synth|abc)\s", ln)]
+    return lines(f"svgolf/{HIER_FLOW}"), lines("svgolf/score/svgolf_seq.ys")
+
+
+def entry_abc_runs(site, script):
+    """The ABC runs of every module of an exploration entry (svgolf_seq_hier.ys): the clocked flow's two captured
+    runs (`synth`'s `abc -fast` and the scored `abc -g ...`), the second with the entry's declared script, when it has
+    one, in place of the default's commands: Yosys hands ABC its `read_blif` and `read_library` lines, the script
+    with the fixed tail `&nf; &put` (score/abc_script.py `commands`), then its `write_blif` (the order Yosys 0.53's
+    abc pass writes; score/test_abc_script.py compares it with a capture)."""
+    flow = site.abc_scripts["flows"][ABC_FLOWS[True]]
+    runs = [dict(r) for r in flow["runs"]]
+    if script is not None:
+        last = runs[-1]
+        head = [ln for ln in last["script"] if ln.startswith(("read_blif", "read_library"))]
+        tail = [ln for ln in last["script"] if ln.startswith("write_blif")]
+        runs[-1] = dict(last, script=head + abcs.commands(script) + tail,
+                        by=last["by"] + " -script +... (the entry's declared script)")
+    return runs
+
+
+def entry_abc_script_card(site, s, xt, e):
+    """An exploration entry's card of the ABC script (its Reproduce and verify tab), the ranked pages' card for the
+    composed flow: the pinned script, or the entry's declared one (2026-12-02), as ABC runs it for every module."""
+    here = s.here
+    script = lbx.abc_script_of(e)
+    flow = site.abc_scripts["flows"][ABC_FLOWS[True]]
+    how = page.link(rel_link(here, f"rules.html#{ABC_ANCHOR}"), "how they are read back")
+    f = repo_html(site, f"svgolf/{HIER_FLOW}", code(HIER_FLOW))
+    synth = flow["runs"][0]["by"].split(" (")[0].replace(" -top @TOP@", "")
+    abc_line = code(flow["abc_lines"][0])
+    rule = page.link(rel_link(here, xt.page + "#scoring"), "the task's rule")
+    runs = entry_abc_runs(site, script)
+    text = "\n".join(f"# ABC run {k} of {len(runs)}, {HIER_FLOW}: {r['by'].replace('@TOP@', '<module>')}\n"
+                     + "\n".join(r["script"]) for k, r in enumerate(runs, 1)) + "\n"
+    if script is None:
+        words = (f"<p>Every module of this entry is mapped with the pinned ABC script: {f}, run once for each module, "
+                 f"runs ABC twice, in its {code(synth)} and in its {abc_line} line, each time with the default script "
+                 f"of the rating build's Yosys, which hands ABC these commands ({how}). The entry declares no script "
+                 f"of its own ({rule}).</p>")
+    else:
+        sha = (e.get("score") or {}).get("abc_script_sha256") or ""
+        words = (f"<p>This entry declares its own ABC script ({rule}): its declaration's {code('abc_script')},</p>"
+                 + page.code_block(script + "\n", None, name="abc_script")
+                 + f"<p>sha256 {code(sha)}. For every module, {f} runs ABC twice: in its {code(synth)} with the "
+                 f"default script, and in its {abc_line} line with the entry's script, to which the checker appends "
+                 f"the fixed tail {code('&nf; &put')} that maps the network onto the gates. ABC is handed these "
+                 f"commands ({how}).</p>")
+    block = page.code_block(text, None, name=f"ABC script ({HIER_FLOW})")
+    return page.card(words + block, tag="section", id_=ABC_ANCHOR, title_html="The ABC script")
 
 
 def abc_rules_html(site):
@@ -7198,7 +7275,7 @@ def entry_reproduce_html(site, s, xt, e):
                       "pinned tools: a simulation, not a proof.</p>" + page.dl(rows)
                       + (page.details("the flow's hashes (sha256)", page.dl(hashes)) if hashes else ""),
                       tag="section", id_="checker", title_html="The check")
-    return card + card_row([check])
+    return card + entry_abc_script_card(site, s, xt, e) + card_row([check])
 
 
 def detail_page(site, here, head, overview, panes, *, title, description, tabs=DETAIL_TABS, course=None):

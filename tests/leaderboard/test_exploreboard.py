@@ -78,6 +78,15 @@ class Board(unittest.TestCase):
         self.assertEqual(e["checked"]["modules"], [{"module": "gemm_rowf", "instances": 128, "cells": 900,
                                                     "flops": 99, "area_e5um2": 12444000, "period_ps": 1617}])
 
+    def test_an_entry_keeps_its_abc_script(self):
+        """2026-12-02: an entry scored with its own declared ABC script keeps it (canonical) and its sha256; one
+        without keeps none, the pinned script."""
+        self.assertIsNone(xb.abc_script_of(self.entry()))
+        self.result["score"].update(abc_script="strash; dc2; &get -n", abc_script_sha256="ab" * 32)
+        e = self.entry()
+        self.assertEqual(xb.abc_script_of(e), "strash; dc2; &get -n")
+        self.assertEqual(e["score"]["abc_script_sha256"], "ab" * 32)
+
     def test_what_add_refuses(self):
         def bad(change):
             r = copy.deepcopy(self.result)

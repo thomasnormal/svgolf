@@ -268,7 +268,7 @@ class Declaration(unittest.TestCase):
                     json.dump(obj, fh)
                 return explore.load_declare(p, ORACLE)
             self.assertEqual(decl({"cycles": "n", "layout": None}),
-                             ({"cycles": "n", "layout": None, "period_ps": None}, None))
+                             ({"cycles": "n", "layout": None, "period_ps": None, "abc_script": None}, None))
             self.assertIn("cycle formula", decl({"cycles": "n**2"})[1])
             self.assertIn("layout", decl({"cycles": "n", "layout": {"9": []}})[1])
             # coefficients outside the declared {-1,+1} set are refused before image generation
@@ -279,7 +279,16 @@ class Declaration(unittest.TestCase):
             self.assertIsNone(decl({"cycles": "n", "layout": None})[0]["period_ps"])           # optional
             for bad in (0, -5, 2.5, "2500", True, 10 ** 7):
                 self.assertIn("period_ps", decl({"cycles": "n", "period_ps": bad})[1])
-        self.assertEqual(explore.load_declare(None, ORACLE), ({"cycles": None, "layout": None}, None))
+            # an entry's own ABC script (2026-12-02): optional, checked before anything runs, kept canonical
+            self.assertIsNone(decl({"cycles": "n", "abc_script": None})[0]["abc_script"])
+            self.assertEqual(decl({"cycles": "n", "abc_script": "strash;dc2;&get -n"})[0]["abc_script"],
+                             "strash; dc2; &get -n")
+            for bad, word in (("strash; zeropo -N 0; &get -n", "`zeropo`"), ("strash; source f; &get -n", "`source`"),
+                              ("strash; &get -n x.aig", "'.'"), (["strash"], "a string"), ("strash; dc2", "ends")):
+                self.assertIn(word, decl({"cycles": "n", "abc_script": bad})[1])
+                self.assertIn("the declared ABC script (abc_script)", decl({"cycles": "n", "abc_script": bad})[1])
+        self.assertEqual(explore.load_declare(None, ORACLE),
+                         ({"cycles": None, "layout": None, "abc_script": None}, None))
         self.assertIsNone(explore.load_declare(None, ORACLE)[0].get("period_ps"))
 
     def test_a_port_width_may_use_a_power_of_two(self):

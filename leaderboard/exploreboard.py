@@ -18,6 +18,10 @@ reference point (the plain design), shown first.
 --json RESULT.json` and refuses anything but a clean exploration run (stage `unproved`, `exploration`, a composed
 score) of exactly these files. An entry with the same name is replaced.
 
+AN ENTRY'S ABC SCRIPT (2026-12-02): an entry's declaration may name its own ABC script (`abc_script`, task gemm,
+score/abc_script.py); its score keeps the script, in its canonical form, and its sha256 (`abc_script_of`); an entry
+without one was scored with the pinned script.
+
 A PLAYER'S ENTRY (2026-11-26) names its player (`player`, a handle) and the tools or AI systems that helped
 (`assisted_by`, as a record does; `--assisted-by` once for each), and is held to the records' rules: a note of at
 most NOTES_MAX characters, and a writeup, `leaderboard/explore/writeups/<task>/<name>.html`, of a record's writeup's
@@ -53,7 +57,7 @@ NOTES_MAX = 300                       # characters, a player's entry (leaderboar
 SCORE_KEYS = ("label", "version", "area_um2", "area_e5um2", "period_ps", "cycles", "cycles_measured", "time_ps",
               "params", "job", "memory", "declared_period_ps", "period_source",
               "module_period_ps", "slowest_module", "flat_period_ps", "flat_period_at", "sram_area_um2", "sram_bits",
-              "flops", "cells")
+              "flops", "cells", "abc_script", "abc_script_sha256")
 # a module's row of the check's hierarchy columns that an entry keeps (2026-12-01; site/build.py `entry_page`, the
 # Schematics tab's Cells table): its name, instances, own cells and flip-flops, own area (1e-5 µm²) and own period
 MODULE_KEYS = ("module", "instances", "cells", "flops", "area_e5um2", "period_ps")
@@ -245,6 +249,12 @@ def load(task, board_dir=None):
     if board.get("task") != task or board.get("version") != VERSION or not isinstance(board.get("entries"), list):
         raise BoardError(f"{path}: not an exploration board of {task} (version {VERSION})")
     return board
+
+
+def abc_script_of(entry):
+    """The ABC script an entry was scored with: its declared one (canonical form, score/abc_script.py) or None, the
+    pinned script (2026-12-02: a declaration may name one; an entry made before has none)."""
+    return (entry.get("score") or {}).get("abc_script")
 
 
 def score_value(entry):

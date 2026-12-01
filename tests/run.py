@@ -1052,6 +1052,9 @@ def step_unit():
                        # the composed score of an exploration task (score/hier.py): the netlist reader, the cut, the
                        # hierarchy rule; the flow tests skip without the asap7 files
                        ("score/test_hier.py", [PY, "score/test_hier.py"]),
+                       # an exploration entry's declared ABC script (score/abc_script.py): the parser and what it
+                       # refuses; the flow tests (the commands Yosys hands ABC, every allowed command) need Yosys
+                       ("score/test_abc_script.py", [PY, "score/test_abc_script.py"]),
                        # the exploration task gemm (no Lean): the oracle, the generator, the declaration, and the
                        # simulation check on the reference and on wrong designs (Verilator)
                        ("tests/gemm/test_gemm.py", [PY, "tests/gemm/test_gemm.py"]),

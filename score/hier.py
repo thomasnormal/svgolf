@@ -41,6 +41,10 @@ labelled `composed`, never ranked against a flat score.
     python3.12 score/hier.py DESIGN.sv --top gemm --param LGE=7 --param LAT=32 [--json OUT] [--work DIR]
     python3.12 score/hier.py DESIGN.sv --top gemm --param LGE=2 --param LAT=3 --flat     # the flat check-point run
     python3.12 score/hier.py DESIGN.sv --top gemm --param LGE=2 --param LAT=3 --rules    # the hierarchy rule only
+    python3.12 score/hier.py DESIGN.sv --top gemm_cell --declare DESIGN.json   # ABC with the declaration's script
+
+ABC runs the pinned script, or an entry's declared one (`--declare` takes the declaration's `abc_script`,
+`--abc-script` a script; score/abc_script.py), for every module alike; the flat tool runs the pinned one only.
 
 Exit status 0 weighed (and the rule holds), 1 refused (the rule, an illegal netlist, a failed synthesis), 2 usage.
 """
@@ -60,6 +64,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import abc_script  # noqa: E402
 import ppa  # noqa: E402
 import score  # noqa: E402
 
@@ -186,15 +191,26 @@ def _memory_error(said, where):
         "the pinned flow ran out of the rating build's memory (4 GiB)" + where)
 
 
-def synth_module(yosys, name, text, d):
-    """Stage 2 on one module in a Yosys of its own: `text` (module_texts) in `d`. Returns (its netlist's text, the
-    seconds it took); raises HierError."""
+def abc_fill(script):
+    """svgolf_seq_hier.ys's @ABCSCRIPT@: empty for the pinned script (`script` None), else ` -script +...`, the
+    declared script with the fixed mapping tail (score/abc_script.py; raises HierError when it is refused)."""
+    if script is None:
+        return ""
+    try:
+        return " -script " + abc_script.yosys_argument(script)
+    except abc_script.ScriptError as e:
+        raise HierError(str(e))
+
+
+def synth_module(yosys, name, text, d, script=None):
+    """Stage 2 on one module in a Yosys of its own: `text` (module_texts) in `d`, ABC with the declared `script`
+    (None: the pinned one). Returns (its netlist's text, the seconds it took); raises HierError."""
     os.makedirs(d, exist_ok=True)
     il, stat, netlist = (os.path.join(d, f) for f in ("module.il", "stat.json", "netlist.v"))
     with open(il, "w") as fh:
         fh.write(text)
     script = score.fill_template(SEQ_HIER, {"@RTLIL@": f'"{il}"', "@TOP@": name, "@STAT@": f'"{stat}"',
-                                            "@NETLIST@": f'"{netlist}"'})
+                                            "@NETLIST@": f'"{netlist}"', "@ABCSCRIPT@": abc_fill(script)})
     t0 = time.time()
     shown = show(name.lstrip("\\"))
     try:
@@ -219,11 +235,16 @@ def synth_module(yosys, name, text, d):
         return verilog_module(fh.read(), name), round(time.time() - t0, 1)
 
 
-def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, progress=None):
+def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, progress=None, script=None):
     """The two-stage flow with the SRAM black boxes: the netlist path and the run's facts. `flat`: canon.ys (the
-    whole design flattened: a check-point run) and svgolf_seq.ys; else canon_hier.ys (every module kept) and stage 2
-    on every module in a Yosys of its own (module_texts, synth_module; `jobs` at once, hier_jobs), the netlist the
-    modules' netlists one after the other, by name."""
+    whole design flattened: a check-point run) and svgolf_seq.ys, with the pinned ABC script; else canon_hier.ys
+    (every module kept) and stage 2 on every module in a Yosys of its own (module_texts, synth_module; `jobs` at once,
+    hier_jobs), each with the declared ABC `script` (None: the pinned one), the netlist the modules' netlists one
+    after the other, by name."""
+    if script is not None and flat:
+        raise HierError("the flat check-point run (--flat, a tool) runs the pinned ABC script only")
+    abc_fill(script)                                  # a refused script stops here, before anything runs
+    canon_script = None if script is None else abc_script.canonical(script)
     yosys = score.yosys_bin(yosys)
     table, _ = sram_table()
     os.makedirs(work, exist_ok=True)
@@ -248,7 +269,8 @@ def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, pr
         raise HierError(f"the pinned flow failed{'' if flat else ' with the hierarchy kept'}: {said[-1500:]}")
     facts = {"yosys_version": score.yosys_version(yosys), "rating_build": score.is_rating_build(yosys),
              "canon_script_sha256": score.sha256_file(canon), "script_sha256": score.sha256_file(seq),
-             "rtlil_sha256": score.sha256_file(il)}
+             "rtlil_sha256": score.sha256_file(il), "abc_script": canon_script,
+             "abc_script_sha256": None if script is None else abc_script.sha256(script)}
     if flat:
         with open(os.path.join(work, "synth.log"), errors="replace") as fh:
             removals = score.flop_removals(fh.read())
@@ -267,7 +289,7 @@ def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, pr
     order = sorted(range(len(todo)), key=lambda k: (-len(todo[k][1]), k))
     results, seconds = {}, {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
-        futs = {pool.submit(synth_module, yosys, todo[k][0], todo[k][1], os.path.join(work, f"m{k:03d}")): k
+        futs = {pool.submit(synth_module, yosys, todo[k][0], todo[k][1], os.path.join(work, f"m{k:03d}"), script): k
                 for k in order}
         failed = None
         for f in concurrent.futures.as_completed(futs):
@@ -803,9 +825,10 @@ def flat_period(netlist_text, top, lib=None, pins=None):
     return {"period_ps": w["period_ps"], "cells": w["cells"], "flops": w["flops"], "critical": w.get("critical")}
 
 
-def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None):
-    """Synthesize with the hierarchy kept at `params` and compose. Returns the columns with the flow's facts."""
-    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs)
+def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None, script=None):
+    """Synthesize with the hierarchy kept at `params` (ABC with the declared `script`, None: the pinned one) and
+    compose. Returns the columns with the flow's facts."""
+    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs, script=script)
     if progress:
         progress(f"hier: synthesized at {params} [{facts['seconds']} s]")
     with open(netlist) as fh:
@@ -824,17 +847,30 @@ def main(argv=None):
     ap.add_argument("--work")
     ap.add_argument("--json")
     ap.add_argument("--jobs", type=int, help=f"modules synthesized at once (default ${JOBS_ENV}, else {JOBS_DEFAULT})")
+    ap.add_argument("--abc-script", help="ABC with this script (score/abc_script.py), not the pinned one")
+    ap.add_argument("--declare", help="an entry's declaration: ABC with its `abc_script`, if it has one")
     args = ap.parse_args(argv)
+    script = args.abc_script
+    if args.declare:
+        if script is not None:
+            ap.error("--abc-script or --declare, not both")
+        with open(args.declare) as fh:
+            script = (json.load(fh) or {}).get("abc_script")
+    if script is not None:
+        ok, why = abc_script.check(script)
+        if why:
+            print(json.dumps({"error": why}, indent=2))
+            return 1
     params = score.parse_params(args.param)
     work = os.path.abspath(args.work) if args.work else tempfile.mkdtemp(prefix="svgolf-hier-")
     say = lambda s: print(s, file=sys.stderr, flush=True)       # noqa: E731
     try:
         if args.flat:
-            netlist, facts = synthesize(args.sources, args.top, params, work, flat=True)
+            netlist, facts = synthesize(args.sources, args.top, params, work, flat=True, script=script)
             with open(netlist) as fh:
                 res = {"flat": flat_period(fh.read(), args.top), "params": params, "flow": facts}
         elif args.rules:
-            netlist, facts = synthesize(args.sources, args.top, params, work, jobs=args.jobs)
+            netlist, facts = synthesize(args.sources, args.top, params, work, jobs=args.jobs, script=script)
             table, _ = sram_table()
             with open(netlist) as fh:
                 mods = read_netlist(fh.read())
@@ -845,7 +881,7 @@ def main(argv=None):
                 print(json.dumps(res, indent=2))
                 return 1
         else:
-            res = score_design(args.sources, args.top, params, work, progress=say, jobs=args.jobs)
+            res = score_design(args.sources, args.top, params, work, progress=say, jobs=args.jobs, script=script)
     except HierError as e:
         print(json.dumps({"error": str(e), **({"findings": e.findings} if isinstance(e, RuleError) else {})}, indent=2))
         return 1

@@ -343,6 +343,7 @@ sys.dont_write_bytecode = True
 SVGOLF = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(SVGOLF, "score"))
 sys.path.insert(0, os.path.join(SVGOLF, "check"))
+import abc_script  # noqa: E402  (score/abc_script.py: an entry's declared ABC script)
 import banlist  # noqa: E402
 import clocked_rules  # noqa: E402  (check/clocked_rules.py: txtask-v2's rules, Python twins before the proof)
 import envelope  # noqa: E402  (check/envelope.py: the one extraction path)
@@ -1861,7 +1862,9 @@ def lifted_sentence(lifted, unproved=False):
 # `--unproved` runs exist for it; nothing of it is ever accepted, and its entries are shown on an exploration board,
 # apart from proved records. The stages, in order (README.md, "Exploration tasks"):
 #   source         the source gate, with the clocked rules (one clock, rising edge, synchronous reset)
-#   declare        the entry's declaration (`--declare`): the steady-state cycle formula and the memory layout
+#   declare        the entry's declaration (`--declare`): the steady-state cycle formula, the memory layout, the
+#                  optional clock period and the optional ABC script (score/abc_script.py: checked here, before
+#                  anything runs; the hier stage's synthesis runs it for every module, absent: the pinned script)
 #   extract        the pinned extractor at every check point; the top's parameters and ports against task.json
 #   banlist        run-time / % ** (front at every check point; the backstop at the points Yosys can flatten)
 #   fourstate      no x or z value can arise, at the check points Yosys can flatten (not the scored parameters)
@@ -1894,7 +1897,7 @@ def explore_ports_task(task, point):
     return {"ports": {"inputs": at(task["ports"]["inputs"]), "outputs": at(task["ports"]["outputs"])}}
 
 
-def scored_hier(task, sv, top, declared, work, log):
+def scored_hier(task, sv, top, declared, work, log, script=None):
     """The composed columns at the scored parameters, whose LAT depends on the effective period, which depends on the
     composed period those parameters give: synthesize at LAT = ceil(T_LAT / P0) (P0 the declared period, else T_BEAT),
     take P = max(declared, composed); when P gives another LAT, synthesize again there and require the same LAT back
@@ -1908,7 +1911,8 @@ def scored_hier(task, sv, top, declared, work, log):
         stage_start("hier", "the pinned passes on every module at " + point_str(params) + ", hierarchy kept "
                     "(minutes)")
         try:
-            cols = hier.score_design([sv], top, params, os.path.join(work, f"hier{k or ''}"), progress=log)
+            cols = hier.score_design([sv], top, params, os.path.join(work, f"hier{k or ''}"), progress=log,
+                                     script=script)
         except hier.RuleError as e:
             raise Reject("hier", str(e) + " (README.md, \"Exploration tasks\": the hierarchy rule)", findings=e.findings)
         except hier.HierError as e:
@@ -1960,8 +1964,10 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     if declare is None:
         raise Reject("declare", why)
     declared = declare.get("period_ps")
+    script = declare.get("abc_script")
     st["declare"] = {"sha256": sha256_file(declare_path) if declare_path else None, "cycles": declare["cycles"],
-                     "layout": "declared" if declare["layout"] else "canonical", "period_ps": declared}
+                     "layout": "declared" if declare["layout"] else "canonical", "period_ps": declared,
+                     "abc_script": script, "abc_script_sha256": None if script is None else abc_script.sha256(script)}
     if do_score and declare["cycles"] is None:
         raise Reject("declare", "no cycle formula is declared (`--declare FILE` with \"cycles\": the steady-state cycles "
                      "per job in n, batch, e, lat, period, tlat, tbeat); the score needs it. Without a score "
@@ -2047,7 +2053,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         # the scored parameters, hierarchy kept: the rule, the composed area and the modules' periods; LAT follows
         # from the effective period, the larger of the declared one and the composed one (decided 2026-11-30)
         try:
-            cols, sparams, period = scored_hier(task, sv, top, declared, work, log)
+            cols, sparams, period = scored_hier(task, sv, top, declared, work, log, script)
         except Reject as r:
             if r.info.get("findings") is not None:
                 st["hier"] = {"rule": "fails", "findings": r.info["findings"][:20]}
@@ -2066,7 +2072,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
             p = dict(pt["params"])
             stage_start("hier", "the pinned passes, hierarchy kept, at " + point_str(p) + " (the simulated netlist)")
             try:
-                nl, facts = hier.synthesize([sv], top, p, os.path.join(work, f"net_{k}"))
+                nl, facts = hier.synthesize([sv], top, p, os.path.join(work, f"net_{k}"), script=script)
             except hier.HierError as e:
                 raise Reject("hier", f"at {point_str(p)}: {e}")
             netlists[explore.point_text(p)] = nl
@@ -2109,6 +2115,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
                         "module_period_ps": cols["module_period_ps"], "slowest_module": cols["slowest_module"],
                         "sram_area_um2": cols["sram_area_e5um2"] / 100000, "sram_bits": cols["sram_bits"],
                         "flops": cols["flops"], "cells": cols["cells"],
+                        "abc_script": script, "abc_script_sha256": st["declare"]["abc_script_sha256"],
                         "area_x_time_um2s": cols["area_e5um2"] * cycles * period / 1e5 / 1e12,
                         "ranked": []}
     res["stage"] = "unproved"

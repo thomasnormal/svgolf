@@ -392,9 +392,12 @@ class Flow(unittest.TestCase):
         canon, hcanon = body(score.CANON_SCRIPT), body(hier.CANON_HIER)
         self.assertEqual([ln for ln in canon if ln not in hcanon], ["flatten -noscopeinfo"])
         self.assertEqual([ln for ln in hcanon if ln not in canon], ["setattr -mod -set keep_hierarchy 1 *"])
-        seq, hseq = body(score.FLOWS["seq"][0]), body(hier.SEQ_HIER)
+        # the composed flow's stage 2: svgolf_seq.ys without `ltp`, its `abc` line open for an entry's declared
+        # script (@ABCSCRIPT@, empty for the pinned one: then the line is svgolf_seq.ys's, byte for byte)
+        seq, hseq = body(score.FLOWS["seq"][0]), [ln.replace("@ABCSCRIPT@", "") for ln in body(hier.SEQ_HIER)]
         self.assertEqual([ln for ln in seq if ln not in hseq], ["tee -q -o @LTP@ ltp -noff"])
         self.assertEqual([ln for ln in hseq if ln not in seq], [])
+        self.assertEqual(len([ln for ln in body(hier.SEQ_HIER) if "@ABCSCRIPT@" in ln]), 1)
 
 
 if __name__ == "__main__":

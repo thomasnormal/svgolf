@@ -165,6 +165,15 @@ def stale(lbx, t, e):
     return lbx.is_stale(e, (t.task.get("scoring") or {}).get("memory"))
 
 
+ABC_MARK = "own ABC script"      # an entry that declares its own ABC script (2026-12-02): its board row says so
+
+
+def abc_mark(lbx, e):
+    """` · own ABC script` for an entry scored with its own declared ABC script (exploreboard.abc_script_of), else
+    empty: the board, the every-column table and the entry page say which script mapped an entry."""
+    return f" · {ABC_MARK}" if lbx.abc_script_of(e) is not None else ""
+
+
 def status_badge():
     return page.badge("exploration: unproved entries", "draft")
 
@@ -256,7 +265,7 @@ def board_html(lbx, t, here, rel_link, writeups=()):
             out.append(page.BoardRow("", page.link(dest, code(e["name"])) + title,
                                      f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
                                                                                        if when else "")
-                                     + (f" · {STALE_MARK}" if stale(lbx, t, e) else ""),
+                                     + abc_mark(lbx, e) + (f" · {STALE_MARK}" if stale(lbx, t, e) else ""),
                                      score_text(lbx, e), esc(factors(e)), v / worst, "par"))
             continue
         k += 1
@@ -264,7 +273,7 @@ def board_html(lbx, t, here, rel_link, writeups=()):
             rank, prev = k, v
         name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
         lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
-        when = esc(when) + (f" · {STALE_MARK}" if stale(lbx, t, e) else "")
+        when = esc(when) + abc_mark(lbx, e) + (f" · {STALE_MARK}" if stale(lbx, t, e) else "")
         out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, lead))
     return page.board(out) + board_table_html(lbx, t, here, rel_link, writeups)
 
@@ -280,7 +289,7 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
         name = (page.link(rel_link(here, f"explore/{t.name}/entries/{e['name']}.sv"), code(e["name"]))
                 + (" " + page.badge("par", "par") if e.get("par") else ""))
         title = page.link(rel_link(here, entry_page_path(t, e)), esc(e["title"]))
-        by = f" · by {esc(e['player'])}" if "player" in e else ""
+        by = (f" · by {esc(e['player'])}" if "player" in e else "") + abc_mark(lbx, e)
         if stale(lbx, t, e):
             by += f" · {STALE_MARK}"
         body.append([f'{name}<br><span class="small muted">{title}{by}</span>',

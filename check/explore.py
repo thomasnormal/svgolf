@@ -40,9 +40,11 @@ text as it is scored (16,384 cells in the plain array) on short jobs up to the l
                write with the hierarchy kept, as for the score (SRAM blocks as their models): the scored cells'
                flow, not the source.
 
-The declaration (`--declare FILE`, JSON): {"cycles": "<formula>", "layout": null | {...}, "period_ps": P}; the layout
-is the oracle's (`check_layout`); `period_ps` is optional (a design may declare a clock slower than its composed
-period, never faster: check.py takes the larger). A formula uses the names n, batch, e, lat, period, tlat, tbeat
+The declaration (`--declare FILE`, JSON): {"cycles": "<formula>", "layout": null | {...}, "period_ps": P,
+"abc_script": "<ABC commands>"}; the layout is the oracle's (`check_layout`); `period_ps` is optional (a design may
+declare a clock slower than its composed period, never faster: check.py takes the larger); `abc_script` is optional
+(absent or null: the pinned ABC script; else the entry's own, score/abc_script.py, checked here before anything
+runs; the synthesis of check.py and score/hier.py uses it, the simulations here do not depend on it). A formula uses the names n, batch, e, lat, period, tlat, tbeat
 (period, tlat, tbeat in ps; lat = ceil(tlat / period)), integers, + - * // %, parentheses, and min(...), max(...),
 ceil_div(a, b); at most 4,000 characters.
 
@@ -71,6 +73,7 @@ for _p in (HERE, os.path.join(SVGOLF, "score")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import abc_script  # noqa: E402
 import postsynth  # noqa: E402
 import sandbox  # noqa: E402
 
@@ -204,16 +207,20 @@ def _formula_fn(text):
 
 
 def load_declare(path, oracle):
-    """The entry's declaration: (dict, None) or (None, why)."""
+    """The entry's declaration: (dict, None) or (None, why). Its `abc_script` (optional; absent or null: the pinned
+    script) is checked here, before anything runs, and kept in its canonical form (score/abc_script.py)."""
     if path is None:
-        return {"cycles": None, "layout": None}, None
+        return {"cycles": None, "layout": None, "abc_script": None}, None
     try:
         with open(path) as fh:
             d = json.load(fh)
     except (OSError, ValueError) as e:
         return None, f"cannot read the declaration {os.path.basename(path)}: {e}"
-    if not isinstance(d, dict) or set(d) - {"cycles", "layout", "note", "period_ps"}:
-        return None, "the declaration is an object with the keys cycles, layout, period_ps (and note)"
+    if not isinstance(d, dict) or set(d) - {"cycles", "layout", "note", "period_ps", "abc_script"}:
+        return None, "the declaration is an object with the keys cycles, layout, period_ps, abc_script (and note)"
+    script, why = abc_script.check(d.get("abc_script"))
+    if why:
+        return None, f"the declared ABC script (abc_script): {why}"
     if d.get("period_ps") is not None and not (isinstance(d["period_ps"], int) and not isinstance(d["period_ps"], bool)
                                                and 1 <= d["period_ps"] <= 1000000):
         return None, "the declared period (period_ps) is an integer number of ps, 1 to 1,000,000"
@@ -226,7 +233,8 @@ def load_declare(path, oracle):
             _formula_fn(d["cycles"])
         except (ValueError, SyntaxError) as e:
             return None, f"the declared cycle formula: {e}"
-    return {"cycles": d.get("cycles"), "layout": d.get("layout"), "period_ps": d.get("period_ps")}, None
+    return {"cycles": d.get("cycles"), "layout": d.get("layout"), "period_ps": d.get("period_ps"),
+            "abc_script": script}, None
 
 
 def width_at(expr, params):

@@ -530,6 +530,37 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("The check", pane)
                 self.assertIn("hierarchy rule holds", pane)
 
+    def test_every_entry_page_shows_its_abc_script(self):
+        """The ranked pages' card "The ABC script" (2026-12-02), on every entry page's Reproduce and verify tab: the
+        pinned script's commands for an entry that declares none, the entry's own script with the fixed tail `&nf;
+        &put` for one that does (score/abc_script.py `commands`); the board says which entries declare one."""
+        import explorepage
+        board_page = self.read("explore/gemm/index.html")
+        rows = re.findall(r'<li(?: class="(?:lead|par)")?><span class="board-rank">(.*?)</li>', board_page, re.S)
+        entries = xb.ordered(xb.load("gemm"))
+        self.assertEqual(len(rows), len(entries))
+        for e, row in zip(entries, rows):
+            script = xb.abc_script_of(e)
+            page = self.entry_html("gemm", e)
+            card = re.search(r'<section class="card[^"]*" id="abc-script">(.*?)</section>', page, re.S)
+            with self.subTest(entry=e["name"]):
+                self.assertIsNotNone(card)
+                text = text_of(card.group(1))
+                self.assertIn("The ABC script", text)
+                self.assertIn("score/svgolf_seq_hier.ys", text)
+                self.assertIn("&nf", text)
+                self.assertEqual(explorepage.ABC_MARK in text_of(row), script is not None)
+                if script is None:
+                    self.assertIn("pinned ABC script", text)
+                    self.assertIn("scorr", text)
+                else:
+                    self.assertIn(script, text)
+                    self.assertIn(e["score"]["abc_script_sha256"], text)
+                    for cmd in build.abcs.commands(script):
+                        self.assertIn(cmd, text)
+        hier_lines, seq_lines = build.hier_flow_lines()
+        self.assertEqual(hier_lines, seq_lines)
+
     def test_the_entry_pages_differences_are_listed_with_their_reasons(self):
         import explorepage
         self.assertEqual(len(explorepage.ENTRY_DIFFERENCES), 11)
