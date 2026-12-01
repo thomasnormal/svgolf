@@ -48,6 +48,12 @@ class Html(str):
     """Text that is already HTML (a table head with markup in it)."""
 
 
+def nocase(text_html):
+    """Units in small-caps text keep their case (uppercase would turn µm² into MM²): each `µ...` unit in a span of
+    the class `nocase` (style.css). build.py's table heads and a writeup's (site/writeup.py) use it."""
+    return re.sub(r"µ[^\s),·<]*(?:·[^\s),<]+)?", lambda m: f'<span class="nocase">{m.group(0)}</span>', text_html)
+
+
 def code(s):
     """Inline code."""
     return f"<code>{esc(s)}</code>"

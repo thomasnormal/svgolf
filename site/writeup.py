@@ -27,7 +27,10 @@ checked tree, never from the author's text:
   site's way (`repo_link`), or, while the site has no public repository address, is shown as the site shows such
   paths elsewhere: `<span class="unlinked" title="tasks/mul/reference/mul_tree_h.sv">` (md.py's form);
 * code: <pre><code class="language-X"> is highlighted by the site (`highlight`, the build's), plain without a class;
-* a table sits in the site's scroll box (div.table-wrap);
+* a table sits in the site's scroll box (div.table-wrap), drawn by the task pages' table style (style.css): a cell of
+  the class `num` is a number, right-aligned in tabular figures and never wrapped, as their numeric columns are, the
+  head's units keep their case in its small capitals (page.nocase, as the site's own table heads: `µm²`, never
+  `MM²`), and the <caption> (the table's first element) is shown under it;
 * formulas (decided 2026-11-30): TeX in the text between `$...$` or `\\(...\\)` (in the line) and `$$...$$` or
   `\\[...\\]` (displayed), by site/texmath.py's rule, in any text but a <code>, a <pre>, a drawing and the title line;
   `\\$` is a dollar sign. KaTeX typesets each at build time (texmath.render); one that does not parse, or breaks
@@ -68,6 +71,7 @@ import re
 
 import figs
 import md
+import page
 import safehtml
 import texmath
 
@@ -157,6 +161,7 @@ class _Writer:
         self.slugger = _Slugger()
         self.ids, self.numbers = {}, {}
         self.math, self.budget, self.formulas = math, texmath.Budget(), []
+        self.in_head = False                 # inside a table's <thead>, set in small capitals: units keep their case
 
     def fail(self, line, message):
         raise HtmlError(self.source, line, message)
@@ -187,12 +192,17 @@ class _Writer:
                     if el.tag != "#root" or 0 < k < len(kids) - 1:
                         out.append("\n")
                 elif self.math is None or el.tag == "code":
-                    out.append(_text(c.data))
+                    out.append(self.cased(_text(c.data)))
                 else:
-                    out.append(self.prose(c))
+                    out.append(self.cased(self.prose(c)))
             else:
                 out.append(self.element(c))
         return "".join(out)
+
+    def cased(self, text_html):
+        """A text of a table's head with its units in their case (page.nocase: the heads are set in small capitals,
+        which would turn µm² into MM²), any other text as it is."""
+        return page.nocase(text_html) if self.in_head else text_html
 
     def prose(self, node):
         """A text node with its formulas (texmath.split): the text escaped, each formula a placeholder that `render`
@@ -240,6 +250,12 @@ class _Writer:
                     f"</code></pre>")
         if tag == "table":
             return f'<div class="table-wrap"><table>{self.children(el)}</table></div>'
+        if tag == "thead":
+            self.in_head = True
+            try:
+                return f"<thead>{self.children(el)}</thead>"
+            finally:
+                self.in_head = False
         if tag == "figure":
             return self.figure(el)
         if tag in safehtml.VOID:
@@ -358,8 +374,8 @@ _OUT_TAGS = (safehtml.HTML_ELEMENTS | {"h5"} | safehtml.SVG_ELEMENTS) - {"h2"}
 _OUT_ATTRS = frozenset({"id", "class", "href", "rel", "aria-label", "aria-labelledby", "role", "style", "width",
                         "height", "viewbox", "xmlns", "data-lang", "start", "colspan", "rowspan", "title"}
                        | set().union(*(a for t, a in safehtml.ATTRS.items() if t in safehtml.SVG_ELEMENTS)))
-_OUT_CLASSES = frozenset({"anchor", "code", "table-wrap", "wfig", "wfig-box", "wfig-svg", "wfig-n", "wfig-credit",
-                          BOARD_SINCE, "unlinked",
+_OUT_CLASSES = frozenset({"anchor", "code", "table-wrap", "nocase", "wfig", "wfig-box", "wfig-svg", "wfig-n",
+                          "wfig-credit", BOARD_SINCE, "unlinked",
                           *safehtml.SVG_CLASSES, *safehtml.PROSE_CLASSES, *safehtml.ALIGN_CLASSES})
 _OUT_STYLE = re.compile(r"max-width:[0-9.]+px;min-width:[0-9.]+px")
 

@@ -15,10 +15,11 @@ additions; it is idempotent: sanitize(sanitize(x)) == sanitize(x).
 
 THE ALLOWLISTS (README.md, "Writeups", says them for authors):
 
-* text structure: h2 h3 h4 p ul ol li pre code em strong a sub sup br hr blockquote span div table thead tbody tr th
-  td figure figcaption, and no attribute but: a href; ol start; th/td class (al-left, al-center, al-right), colspan,
-  rowspan; span/div class (muted); code class (language-X, inside <pre> only); figure data-figure, data-alt (a figure
-  the site generates, site/figs);
+* text structure: h2 h3 h4 p ul ol li pre code em strong a sub sup br hr blockquote span div table caption thead tbody
+  tr th td figure figcaption, and no attribute but: a href; ol start; th/td class (al-left, al-center, al-right, and
+  num: a number, right-aligned in tabular figures as the task pages' numeric columns), colspan, rowspan; span/div
+  class (muted); code class (language-X, inside <pre> only); figure data-figure, data-alt (a figure the site
+  generates, site/figs); a table's <caption> is its first element (HTML's order; style.css shows it under the table);
 * drawings, inside a <figure> only: svg g path rect circle ellipse line polyline polygon text tspan title desc defs
   marker clipPath linearGradient stop, with their geometry attributes, the presentation attributes PRESENTATION (fill
   and stroke only `none`, `currentColor` or `url(#id)`: colours come from the classes SVG_CLASSES, which style.css
@@ -50,7 +51,7 @@ LIMITS = {
     "svg_bytes": 50_000,       # one drawing, written out (README: "at most 50 kB")
     "svg_width": 1200,         # its viewBox width: drawn at most at this many CSS pixels
     "svg_height": 2000,
-    "caption": 300,            # characters of a figure's caption (its text)
+    "caption": 300,            # characters of a figure's or a table's caption (its text)
     "alt": 300,                # characters of a figure's text alternative (data-alt, a drawing's <title>)
     "desc": 2000,              # characters of a drawing's <desc>
     "id": 40,                  # characters of an id
@@ -65,7 +66,7 @@ VOID = frozenset({"br", "hr"})
 SVG_SHAPES = frozenset({"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"})
 SVG_GRAPHICS = SVG_SHAPES | {"g", "text"}
 SVG_ELEMENTS = SVG_GRAPHICS | {"svg", "tspan", "title", "desc", "defs", "marker", "clippath", "lineargradient", "stop"}
-HTML_ELEMENTS = PHRASING | FLOW | {"li", "figcaption", "thead", "tbody", "tr", "th", "td"}
+HTML_ELEMENTS = PHRASING | FLOW | {"li", "figcaption", "caption", "thead", "tbody", "tr", "th", "td"}
 # html.parser lower-cases names; SVG's are case-sensitive (a browser adjusts them the same way when it parses)
 SVG_CASE = {"clippath": "clipPath", "lineargradient": "linearGradient", "viewbox": "viewBox", "refx": "refX",
             "refy": "refY", "markerwidth": "markerWidth", "markerheight": "markerHeight", "markerunits": "markerUnits",
@@ -86,7 +87,8 @@ CHILDREN = {
     "div": FLOW | PHRASING,
     "pre": frozenset({"code"}),
     "figure": frozenset({"svg", "figcaption"}), "figcaption": PHRASING,
-    "table": frozenset({"thead", "tbody"}), "thead": frozenset({"tr"}), "tbody": frozenset({"tr"}),
+    "table": frozenset({"caption", "thead", "tbody"}), "caption": PHRASING,
+    "thead": frozenset({"tr"}), "tbody": frozenset({"tr"}),
     "tr": frozenset({"th", "td"}), "th": PHRASING, "td": PHRASING,
     "svg": SVG_GRAPHICS | {"title", "desc", "defs"},
     "g": SVG_GRAPHICS,
@@ -99,7 +101,7 @@ CHILDREN = {
     **{s: frozenset() for s in SVG_SHAPES},
 }
 TEXT = frozenset({"p", "em", "strong", "sub", "sup", "span", "h2", "h3", "h4", "a", "code", "li", "div", "figcaption",
-                  "th", "td", "text", "tspan", "title", "desc"})
+                  "caption", "th", "td", "text", "tspan", "title", "desc"})
 
 # why an element is refused, for the ones an author is most likely to try
 REFUSED_WHY = {
@@ -127,7 +129,9 @@ REFUSED_WHY = {
 SVG_CLASSES = ("t-lab", "t-head", "t-note", "t-mono", "t-hot", "t-on", "w", "w-faint", "e", "e-hot", "e-blue",
                "e-dash", "n", "n-hot", "n-open", "b", "b-hot", "b-blue", "b-soft", "b-on", "arrow", "arrow-hot")
 PROSE_CLASSES = ("muted",)
-ALIGN_CLASSES = ("al-left", "al-center", "al-right")
+# a table cell's: its alignment, or `num`, a number (style.css's td.num, the task pages' numeric columns: right-aligned,
+# tabular figures, never wrapped)
+ALIGN_CLASSES = ("al-left", "al-center", "al-right", "num")
 CODE_LANGUAGES = ("lean", "lean4", "systemverilog", "sv", "verilog", "v", "bash", "sh", "shell", "console", "text")
 
 PRESENTATION = frozenset({"class", "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap",
@@ -185,7 +189,8 @@ _NUM_REF = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+))")
 _ATTR_AMP = re.compile(r"&(?:#[xX][0-9a-fA-F]+;|#[0-9]+;|([A-Za-z][A-Za-z0-9]*;))?")
 # where an element goes, for the refusal of one that is elsewhere
 PLACES = {"li": "a <ul> or <ol>", "tr": "a <thead> or <tbody>", "th": "a <tr>", "td": "a <tr>",
-          "thead": "a <table>", "tbody": "a <table>", "figcaption": "a <figure>, after its drawing",
+          "thead": "a <table>", "tbody": "a <table>", "caption": "a <table>, as its first element",
+          "figcaption": "a <figure>, after its drawing",
           "code": "a <p> (or alone in a <pre>)"}
 
 
@@ -513,12 +518,18 @@ class _Parser(html.parser.HTMLParser):
             elif names != ["svg", "figcaption"]:
                 self.fail("a <figure> holds an <svg> drawing and then its <figcaption>, or names a figure the site "
                           "draws (data-figure) and holds its <figcaption>", el.line)
-        elif tag == "figcaption":
+        elif tag == "table":
+            names = [k.tag for k in kids]
+            if "caption" in names[1:]:
+                self.fail("a table's <caption> is its first element, before its <thead> and <tbody> (the site shows it "
+                          "under the table)", kids[names.index("caption", 1)].line)
+        elif tag in ("figcaption", "caption"):
             n = len(" ".join(text_of(el).split()))
+            what = "a figure's caption" if tag == "figcaption" else "a table's caption"
             if not n:
-                self.fail("a figure's caption is empty", el.line)
+                self.fail(f"{what} is empty", el.line)
             if n > LIMITS["caption"]:
-                self.fail(f"a figure's caption has {n} characters, over {LIMITS['caption']}", el.line)
+                self.fail(f"{what} has {n} characters, over {LIMITS['caption']}", el.line)
         elif tag == "svg":
             self.check_svg(el)
 

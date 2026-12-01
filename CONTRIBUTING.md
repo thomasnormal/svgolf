@@ -316,7 +316,9 @@ notice word for word and a line listing your changes. No numbers of area or time
 from `leaderboard/writeups/TEMPLATE.html`, its first line `<h1>title</h1>`, the submission's short title (at most 60
 characters). Say what the idea is, why it scores as it does, how the proof goes, what did not work and what it was
 built on, as a competition write-up post would. It is an HTML fragment of a short list of elements, and may hold
-your own inline SVG figures (HTML since 2026-11-16). A record goes in with it; it lies outside the record (adding
+your own inline SVG figures (HTML since 2026-11-16). Several variants measured the same way read best as a table
+(`<table>` with `<thead>` and `<tbody>`, each number in a `<td class="num">`, right-aligned in tabular figures; the
+template has one). A record goes in with it; it lies outside the record (adding
 or improving one never changes the record or its hash), and `verify --offline` checks it, refusing anything outside
 the lists with the line it is on (README.md, "Writeups", has the lists and how to preview a writeup).
 

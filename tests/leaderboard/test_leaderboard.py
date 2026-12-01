@@ -5839,6 +5839,30 @@ class RecordRulesTest(Tmp):
                                                            "line 3: `8,300 µm²`"])
         self.assertIn("a variant that is not a record, or a difference, as a relation", p[0])
 
+    def test_a_tables_numbers_carry_the_unit_of_their_head(self):
+        """Tables in writeups (2026-12-01): a unit written once, in a column's head or (in a table whose heads name
+        none) in a row's first cell, is read with every bare number of the cells it heads, so a number in a table is
+        held to (b) as one in the text is; a cell's own unit is read as it is, and a column without a unit is not a
+        score number."""
+        from decimal import Decimal
+        meas = {"area": {Decimal("8232.8960")}, "time": {Decimal(4508)}, "axt": set(), "ge": set()}
+        cols = ("<h1>A tree</h1>\n\n<table>\n<thead><tr><th>design</th><th class=\"num\">area, µm²</th>"
+                "<th class=\"num\">delay, ps</th><th class=\"num\">cycles</th></tr></thead>\n<tbody>\n"
+                "<tr><td>this record</td><td class=\"num\">8,232.896</td><td class=\"num\">4,508</td>"
+                "<td class=\"num\">17</td></tr>\n"
+                "<tr><td>a variant</td><td class=\"num\"><strong>9,100</strong></td><td class=\"num\">\n4,400"
+                "</td><td class=\"num\">18</td></tr>\n</tbody>\n</table>\n")
+        self.assertEqual([x.split(" is ")[0] for x in lb.writeup_number_problems(cols, meas)],
+                         ["line 7: `9,100 µm²`", "line 8: `4,400 ps`"])
+        rows = ("<h1>A tree</h1>\n\n<table>\n<thead><tr><th>cell</th><th>this record</th><th>a variant</th></tr>"
+                "</thead>\n<tbody>\n<tr><td>area, µm² (own cells)</td><td>8,232.896</td><td>9,100</td></tr>\n"
+                "<tr><td>period, ps</td><td>4,508</td><td>4,508 ps</td></tr>\n<tr><td>flip-flops</td><td>173</td>"
+                "<td>171</td></tr>\n</tbody>\n</table>\n")
+        self.assertEqual([x.split(" is ")[0] for x in lb.writeup_number_problems(rows, meas)],
+                         ["line 6: `9,100 µm²`"])
+        self.assertEqual(lb.writeup_number_problems(cols.replace("9,100", "8,232.9").replace("4,400", "4,508"),
+                                                    meas), [])
+
     def test_near_credit_licence_and_header(self):
         base = self.cand(LIC_SV)
         mine = lb.licence_ids(LIC_SV.decode())
@@ -5884,6 +5908,12 @@ class RecordRulesTest(Tmp):
         h = "c" * 64
         self.assertIn("no writeup: a record goes in with its writeup", lb.writeup_required_problems(h, wdir)[0])
         shutil.copy(os.path.join(wdir, lb.WRITEUP_TEMPLATE), os.path.join(wdir, h + ".html"))
+        self.assertIn("still holds TEMPLATE.html's text", lb.writeup_required_problems(h, wdir)[0])
+        # the template's example table left in, its caption unchanged, is the template's text too
+        template = lb._read_text(os.path.join(wdir, lb.WRITEUP_TEMPLATE))
+        caption = re.search(r"<caption>.*?</caption>", template).group(0)
+        with open(os.path.join(wdir, h + ".html"), "wb") as fh:
+            fh.write(GOOD_WRITEUP + f"\n<table>\n{caption}\n<tbody><tr><td>x</td></tr></tbody>\n</table>\n".encode())
         self.assertIn("still holds TEMPLATE.html's text", lb.writeup_required_problems(h, wdir)[0])
         with open(os.path.join(wdir, h + ".html"), "wb") as fh:
             fh.write(GOOD_WRITEUP)

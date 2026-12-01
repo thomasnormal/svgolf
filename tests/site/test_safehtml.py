@@ -211,6 +211,29 @@ HOSTILE = [
     ("tr without tbody", "<table><tr><td>x</td></tr></table>", "<tr> is not allowed directly inside <table>: it goes "
      "in a <thead> or <tbody>", 3),
     ("text in a table", "<table>x<tbody></tbody></table>", "directly inside <table>", 3),
+    # -- tables (2026-12-01): a caption first, alignment by the cells' classes only
+    ("table caption at the top", "<caption>x</caption>", "<caption> is not allowed directly inside the top: it goes "
+     "in a <table>, as its first element", 3),
+    ("caption in a row", "<table><tbody><tr><caption>x</caption></tr></tbody></table>", "<caption> is not allowed "
+     "directly inside <tr>", 3),
+    ("caption after the head", "<table>\n<thead><tr><th>a</th></tr></thead>\n<caption>x</caption>\n</table>",
+     "a table's <caption> is its first element", 5),
+    ("two captions", "<table><caption>x</caption><caption>y</caption></table>", "a table's <caption> is its first "
+     "element", 3),
+    ("empty caption", "<table><caption> </caption><tbody></tbody></table>", "a table's caption is empty", 3),
+    ("long caption", "<table><caption>" + "x" * 301 + "</caption></table>", "a table's caption has 301 characters",
+     3),
+    ("block in a caption", "<table><caption><p>x</p></caption></table>", "<p> is not allowed directly inside "
+     "<caption>", 3),
+    ("class on a caption", '<table><caption class="num">x</caption></table>', "<caption>: the attribute class is "
+     "not allowed", 3),
+    ("style on a cell", '<table><tbody><tr><td style="text-align:right">1</td></tr></tbody></table>', "<td>: the "
+     "attribute style is not allowed", 3),
+    ("align on a cell", '<table><tbody><tr><td align="right">1</td></tr></tbody></table>', "<td>: the attribute align "
+     "is not allowed", 3),
+    ("unknown cell class", '<table><tbody><tr><td class="right">1</td></tr></tbody></table>', "a class here is one of "
+     "al-left, al-center, al-right, num", 3),
+    ("num on a paragraph", '<p class="num">1</p>', "<p>: the attribute class is not allowed", 3),
     ("li at the top", "<li>x</li>", "<li> is not allowed directly inside the top: it goes in a <ul> or <ol>", 3),
     ("td at the top", "<td>x</td>", "<td> is not allowed directly inside the top: it goes in a <tr>", 3),
     ("caption at the top", "<figcaption>x</figcaption>", "it goes in a <figure>", 3),
@@ -356,8 +379,9 @@ ALLOWED = """<h2>The idea</h2>
 <h4>A table</h4>
 
 <table>
-<thead><tr><th class="al-left">a</th><th class="al-right" colspan="2">b</th></tr></thead>
-<tbody><tr><td>1</td><td class="al-center">2</td><td rowspan="1">3</td></tr></tbody>
+<caption>A caption, shown under the table, with <em>a</em> word.</caption>
+<thead><tr><th class="al-left">a</th><th class="al-right" colspan="2">b</th><th class="num">c, ps</th></tr></thead>
+<tbody><tr><td>1</td><td class="al-center">2</td><td rowspan="1">3</td><td class="num">1,664</td></tr></tbody>
 </table>
 
 <figure>
@@ -466,7 +490,10 @@ class AllowedTest(unittest.TestCase):
         self.assertIn('<span class="wfig-n">Figure 2.</span> A figure the site draws. <span class="wfig-credit">', h)
         self.assertIn('<a href="#writeup-figure-1">Figure\n1</a>', h)
         self.assertIn('<a href="#writeup-the-idea">a section</a>', h)
-        self.assertIn('<div class="table-wrap"><table>', h)
+        self.assertIn('<div class="table-wrap"><table>\n<caption>A caption, shown under the table, with <em>a</em> '
+                      'word.</caption>\n<thead><tr><th class="al-left">a</th><th class="al-right" colspan="2">b</th>'
+                      '<th class="num">c, ps</th></tr></thead>', h)
+        self.assertIn('<td class="num">1,664</td></tr></tbody>\n</table></div>', h)
         self.assertIn('<pre class="code" data-lang="lean"><code>', h)
         self.assertIn('<pre class="code"><code>plain &amp; simple</code></pre>', h)
         self.assertIn('<h4 id="writeup-lists-and-code">Lists <em>and</em> code <a class="anchor"', h)
@@ -506,6 +533,38 @@ class DocumentedTest(unittest.TestCase):
                 self.assertRegex(sec, r"`[^`]*\b" + re.escape(n) + r"\b[^`]*`")
         for limit in ("200 kB", "50 kB", "1200", "300 characters"):
             self.assertIn(limit, sec)
+
+    def test_a_writeups_table_is_drawn_by_the_task_pages_table_style(self):
+        """Tables in writeups (2026-12-01): no style of their own. A writeup's table sits in the box the site's
+        tables sit in (div.table-wrap, which scrolls sideways on a narrow screen), its `num` cells are the task
+        pages' numeric cells (page.table's class: right-aligned, tabular figures, never wrapped), each alignment
+        class and the caption have their rule in style.css's tables section, and none is restyled for writeups."""
+        sys.path.insert(0, SITE)
+        import page
+        with open(os.path.join(SITE, "style.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        tables = css.split("/* ---------------------------------------------------------------- tables */")[1]
+        self.assertIn(".table-wrap { overflow-x: auto;", tables)
+        self.assertRegex(tables, r"td\.num, th\.num \{ text-align: right; font-variant-numeric: tabular-nums; "
+                                 r"white-space: nowrap; \}")
+        for c in safehtml.ALIGN_CLASSES:
+            with self.subTest(cls=c):
+                self.assertRegex(tables, r"(?m)^td\." + re.escape(c) + r", th\." + re.escape(c) + r" \{")
+        self.assertRegex(tables, r"(?m)^caption \{ caption-side: bottom;")
+        self.assertNotRegex(css, r"writeup[\w-]*\s[^{]*\b(table|caption|td|th)\b[^{]*\{")
+        self.assertIn('<td class="num"', page.table(["a", "b"], [["x", "1"]], numeric=(1,)))
+        h = render("<table><thead><tr><th>a</th><th class=\"num\">b</th></tr></thead><tbody><tr><td>x</td>"
+                   "<td class=\"num\">1</td></tr></tbody></table>")
+        self.assertEqual(h, '<div class="table-wrap"><table><thead><tr><th>a</th><th class="num">b</th></tr></thead>'
+                            '<tbody><tr><td>x</td><td class="num">1</td></tr></tbody></table></div>')
+        # the head is set in small capitals: its units keep their case as the site's own heads' do (page.nocase,
+        # "µm²", never "MM²"); a unit in the body is plain text
+        h = render("<table><thead><tr><th class=\"num\">area, µm²</th><th class=\"num\">area × time, µm²·ns</th>"
+                   "</tr></thead><tbody><tr><td>3 µm²</td><td class=\"num\">1</td></tr></tbody></table>")
+        self.assertIn('<th class="num">area, <span class="nocase">µm²</span></th><th class="num">area × time, '
+                      '<span class="nocase">µm²·ns</span></th>', h)
+        self.assertIn("<td>3 µm²</td>", h)
+        self.assertEqual(page.nocase("area, µm²"), 'area, <span class="nocase">µm²</span>')
 
     def test_generated_figures_pass_the_audit(self):
         for name, f in sorted(figs.REGISTRY.items()):

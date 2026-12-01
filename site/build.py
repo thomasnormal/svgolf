@@ -3173,9 +3173,7 @@ def scale_toggle():
             f'{page.seg(["Linear", "Log"], 1, label_text="scale of the score axis")}</div>')
 
 
-def nocase(text_html):
-    """Units in small-caps text keep their case (uppercase would turn µm² into MM²)."""
-    return re.sub(r"µ[^\s),·]*(?:·[^\s),]+)?", lambda m: f'<span class="nocase">{m.group(0)}</span>', text_html)
+nocase = page.nocase          # units in small-caps text keep their case (a writeup's table heads too: site/writeup.py)
 
 
 def heads(*names):

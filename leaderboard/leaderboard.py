@@ -3926,7 +3926,7 @@ def writeup_required_problems(record_hash, writeups_dir):
     with open(path, "rb") as fh:
         text = fh.read(WRITEUP_SIZE_MAX + 1).decode("utf-8", errors="replace")
     template = _read_text(os.path.join(writeups_dir, WRITEUP_TEMPLATE)) or ""
-    placeholders = [p for p in re.findall(r"<p>([^<]{40,})", template)]
+    placeholders = [p for p in re.findall(r"<(?:p|caption)>([^<]{40,})", template)]   # (its example table's caption)
     if template and (text.strip() == template.strip()
                      or writeup_title(text) == writeup_title(template)
                      or any(p in text for p in placeholders)):
@@ -4007,16 +4007,72 @@ def tree_measurements(data_dirs=(DEFAULT_DATA,), svgolf=SVGOLF):
 
 
 _TEXMATH = []
+# A TABLE'S UNITS (2026-12-01, tables in writeups): a table writes a unit once, in a column's head ("area, µm²") or in
+# a row's first cell, and bare numbers in the cells it heads, so (b) reads each number of such a cell with that unit,
+# as if written beside it (`_table_units`); a cell that writes a unit of its own is read as it is.
+_TABLE = re.compile(r"<table\b.*?</table>", re.S | re.I)
+_TABLE_ROW = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.S | re.I)
+_TABLE_CELL = re.compile(r"(<t[hd]\b([^>]*)>)(.*?)(</t[hd]>)", re.S | re.I)
+_UNIT = re.compile(r"(?<![\w])(?:" + _AREA_UNIT + r"\s*(?:·|\*|×|x)?\s*ns|" + _AREA_UNIT + r"|ps|ns|mGE|GE)(?![\w^²])")
+
+
+def _tag_free(s):
+    """`s` with its tags as spaces, its newlines kept (a tag may span lines)."""
+    return re.sub(r"<[^>]*>", lambda m: " " + "\n" * m.group(0).count("\n"), s)
+
+
+def _cell_unit(inner):
+    """The score unit a head cell names (its text holds a unit and no number), or None."""
+    t = html.unescape(_tag_free(inner))
+    u = _UNIT.search(t)
+    return u.group(0) if u and not re.search(_SCORE_NUM, t) else None
+
+
+def _table_units(text):
+    """`text` with every number of a table cell headed by a score unit (its column's head in the table's first row;
+    in a table whose heads name none, its row's first cell) followed by that unit, the cell's tags out and its lines
+    kept: what (b) reads in a table."""
+    def table(m):
+        t = m.group(0)
+        first = _TABLE_ROW.search(t)
+        if first is None:
+            return t
+        cols = []
+        if "<th" in first.group(1).lower():
+            for c in _TABLE_CELL.finditer(first.group(1)):
+                span = re.search(r'colspan="?([0-9]+)', c.group(2))
+                cols += [_cell_unit(c.group(3))] * (int(span.group(1)) if span else 1)
+
+        def row(r):
+            cells = list(_TABLE_CELL.finditer(r.group(0)))
+            own = _cell_unit(cells[0].group(3)) if cells else None
+            out, at, col = [], 0, 0
+            for k, c in enumerate(cells):
+                span = re.search(r'colspan="?([0-9]+)', c.group(2))
+                unit = (cols[col] if col < len(cols) else None) if any(cols) else (own if k else None)
+                col += int(span.group(1)) if span else 1
+                out.append(r.group(0)[at:c.start()])
+                at = c.end()
+                inner = _tag_free(c.group(3))
+                if unit is None or _UNIT.search(html.unescape(inner)):
+                    out.append(c.group(0))
+                else:
+                    out.append(_tag_free(c.group(1)) + re.sub(_SCORE_NUM, lambda n: n.group(0) + " " + unit, inner)
+                               + _tag_free(c.group(4)))
+            return "".join(out) + r.group(0)[at:]
+        return t[:first.end()] + _TABLE_ROW.sub(row, t[first.end():])
+    return _TABLE.sub(table, text)
 
 
 def _writeup_lines(text):
-    """A writeup's text as plain lines (tags out, character references decoded), line numbers kept; a formula on a
-    line as the plain text it shows (site/texmath.py `plain_text`: `$631.856\\,\\mu\\mathrm{m}^2$` reads
-    `631.856 µm²`), so a score number is checked in a formula as in the text."""
+    """A writeup's text as plain lines (tags out, character references decoded), line numbers kept; a number in a
+    table cell with its column head's unit (`_table_units`); a formula on a line as the plain text it shows
+    (site/texmath.py `plain_text`: `$631.856\\,\\mu\\mathrm{m}^2$` reads `631.856 µm²`), so a score number is checked
+    in a formula as in the text."""
     if not _TEXMATH:
         _TEXMATH.append(_texmath())
     tm = _TEXMATH[0]
-    lines = (html.unescape(re.sub(r"<[^>]*>", " ", ln)) for ln in text.split("\n"))
+    lines = (html.unescape(re.sub(r"<[^>]*>", " ", ln)) for ln in _table_units(text).split("\n"))
     return "\n".join(tm.plain_text(ln) if tm and ("$" in ln or "\\(" in ln or "\\[" in ln) else ln for ln in lines)
 
 

@@ -2520,8 +2520,11 @@ made of these elements only:
 * text: `h2`, `h3`, `h4` (sections: the site shows them under the card's title and gives each an id from its text,
   `the-idea` for "The idea"), `p`, `ul`, `ol` (`start`), `li`, `blockquote`, `hr`, `em`, `strong`, `code`, `sub`,
   `sup`, `br`, `span` and `div` (`class="muted"`), `pre` holding one `code` (`class="language-lean"`, or `sv`,
-  `systemverilog`, `verilog`, `bash`, `text`: the site highlights it), `table` with `thead`, `tbody`, `tr`, `th`
-  and `td` (`class` `al-left`, `al-center` or `al-right`; `colspan`, `rowspan`), and `figure` with `figcaption`;
+  `systemverilog`, `verilog`, `bash`, `text`: the site highlights it), `table` with `caption` (its first element,
+  shown under the table), `thead`, `tbody`, `tr`, `th` and `td` (`class` `al-left`, `al-center`, `al-right`, or
+  `num` for a number: right-aligned in tabular figures, as the task pages' numeric columns; `colspan`, `rowspan`;
+  the site draws it in the task pages' table style, in a box of its own that scrolls sideways on a narrow screen),
+  and `figure` with `figcaption`;
 * links: `a` with an `href` that is an `https://` or `http://` address, a `mailto:` address, a relative path to a
   page of the site (`../index.html`; another record's page, `<record_hash>.html` by its full hash) or to a file of the
   task's reference designs (`../reference/mul_tree_h.sv`: the site links that file in the repository), or `#id` of a
