@@ -1,6 +1,7 @@
 {
   "title": "A streamed inference layer",
   "subtitle": "Weights read from an external memory, activation vectors in, results out; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
+  "notice": {"title": "Rule change: the memory does not wait", "date": "2026-12-01", "text": "Decided 2026-12-01: the external memory buffers nothing for a design. The beats of a burst arrive at their times and must be taken as they arrive; any buffering is on the chip, in memory that counts as area. The rule text below still says that a beat the design has not taken waits for it, and the entry ranked first uses that: it leaves up to 40,831 beats (about 84 Mbit, more than twice its own on-chip memory) waiting at once. The next checker round enforces the rule and checks every entry again; an entry that leans on waiting beats is not ranked until it is re-made without them."},
   "sections": ["The first entries", "The interface", "Scoring", "What the check does not show", "Set up (once)",
                "Checking an entry", "The golfing loop", "Submitting an entry"],
   "folded": ["What a design may use", "What a proof will have to show"],
