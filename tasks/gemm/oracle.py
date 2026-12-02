@@ -6,23 +6,28 @@ The task's OWN evaluator, Python integers only. It states, and the exploration c
   is the same in the shape every task's oracle has);
 - the memory: `image(W, lgn, lge, layout)`, the beats the external memory holds for a job under the
   canonical layout or an entry's declared one (`check_layout` refuses a malformed declaration);
+- the two stores (decided 2026-12-02): `x_image(job, lge)`, the activation store's segments of a job, and
+  `y_segments(job, lge)`, the result store a job must leave; `STORE_SEGS`, a store's size in segments;
 - the stimulus: `jobs(point, seed, shape, rng, data_rng, data_shift)`, a deterministic job list with corner cases
   (and the `sweep` list: one job per shift 0..63, each with data and a multiplier under which that shift's results
-  are inside the clamp), and `stalls(seed, n, rng, nominal)`, the environment's pauses on every channel;
+  are inside the clamp), and `stalls(seed, n, rng, nominal)`, the environment's pauses on the job channel and the
+  weights' memory (the two stores are never paused);
 - the memory's timing (decided 2026-11-30: in picoseconds): `memory_times(point, memory)`, `beat_edge(memory, k)`,
   the first clock edge after a request at which beat k of its burst may be valid;
 - the protocol's legal timings and the results: `check_trace(point, jobs, images, events, memory)`, which reads the
-  events the environment (env/tb.sv) records and returns what is wrong in words, or nothing;
-- the steady-state cycle count: `job_period(events)`; and `control_trace(events)`, what two runs on different
-  data must agree on (data-independence).
+  events the environment (env/tb.sv) records and returns what is wrong in words, or nothing: the result store
+  replayed from the design's writes and judged at each job_done;
+- the steady-state cycle count: `job_period(events)`, from one job_done to the next; `beats_per_job(events)`, the
+  weights' beats each job read; and `control_trace(events)`, what two runs on different data must agree on
+  (data-independence: the requests, the reads, the writes' places, every valid, ready and done).
 
 A point is {"LGE": log2 of the entries per beat, "LAT": the first beat's latency in whole cycles}. E = 2^LGE; a beat
-is 16*E bits, entry k in bits [16k+15:16k]. A memory timing is {"period", "tlat", "tbeat"} in ps: the clock's period,
+of the memory and a segment of a store are 16*E bits, entry k in bits [16k+15:16k]. A memory timing is {"period", "tlat", "tbeat"} in ps: the clock's period,
 a request's latency to its first beat, the least spacing of a burst's beats; LAT = ceil(tlat / period).
 
 A job is a dict: "lgn" (N = 2^lgn, LGE <= lgn <= LGE+5), "batch" (>= 1), "mul" (M, 0..65535), "shift"
 (s, 0..63), "zp", "lo", "hi" (0..65535, lo <= hi), and for the stimulus "W" (N rows of N signed 16-bit ints),
-"X" (batch vectors of N unsigned 16-bit ints) and "tag".
+"X" (batch vectors of N unsigned 16-bit ints) and "tag". A job fits the stores: batch x N/E <= STORE_SEGS.
 
     sum[i][b] = sum_j W[i][j] * X[b][j]                         (exact)
     r         = floor((sum*M + 2^(s-1)) / 2^s) if s >= 1 else sum*M
@@ -34,8 +39,9 @@ import random
 
 MAX_SCALE = 5            # N <= 32 E
 MAX_LAYOUT_SEGMENTS = 64  # a declared image may use at most this many segments at each scale
+STORE_SEGS = 1 << 17     # a store's size in segments (decided 2026-12-02): the scored job's, 4096 vectors of 32
 JOB_FIELDS = ("lgn", "batch", "mul", "shift", "zp", "lo", "hi")
-CHANNELS = ("job", "rq", "rd", "x", "y")      # the stall word's bits, in order
+CHANNELS = ("job", "rq", "rd")      # the stall word's bits, in order: the job channel and the weights' memory
 
 
 def entries(point):
@@ -49,6 +55,9 @@ def legal_job(point, job):
         return f"lgn {job['lgn']} outside {lge}..{lge + MAX_SCALE}"
     if not 1 <= job["batch"] <= 65535:
         return f"batch {job['batch']} outside 1..65535"
+    if job["batch"] << (job["lgn"] - lge) > STORE_SEGS:
+        return (f"batch {job['batch']} x {1 << (job['lgn'] - lge)} segments a vector exceeds a store's "
+                f"{STORE_SEGS} segments")
     if not (0 <= job["mul"] < 1 << 16 and 0 <= job["shift"] < 64):
         return "mul or shift out of range"
     if not 0 <= job["lo"] <= job["hi"] < 1 << 16 or not 0 <= job["zp"] < 1 << 16:
@@ -203,8 +212,9 @@ def image(W, lgn, lge, layout=None):
     return beats
 
 
-def x_beats(job, lge):
-    """The activation stream of a job: vector by vector, N/E beats each."""
+def x_image(job, lge):
+    """The activation store's image of a job: vector by vector, N/E segments each (segment k of vector b at
+    b * N/E + k)."""
     e, out = 1 << lge, []
     for vec in job["X"]:
         for k in range(0, len(vec), e):
@@ -215,8 +225,8 @@ def x_beats(job, lge):
     return out
 
 
-def y_beats(job, lge):
-    """{(vector, beat in vector): the result beat} of a job."""
+def y_segments(job, lge):
+    """{(vector, segment): the result segment} of a job: what the result store must hold at its job_done."""
     e, out = 1 << lge, {}
     for b, vec in enumerate(reference(job)):
         for r in range(len(vec) // e):
@@ -429,7 +439,7 @@ def jobs(point, seed, shape=None, rng=None, data_rng=None, data_shift=0):
 
 def stalls(seed, n=4096, rng=None, nominal=False):
     """The environment's pauses: n words, bit k = 1 pauses channel CHANNELS[k] in a cycle (job_valid, rq_ready,
-    rd_valid, x_valid, y_ready), read cyclically. `nominal`: no pause anywhere (the scored timing)."""
+    rd_valid), read cyclically. The two stores are never paused. `nominal`: no pause anywhere (the scored timing)."""
     if nominal:
         return [0] * n
     rng = rng or random.Random(f"gemm-stall-{seed}")
@@ -447,15 +457,17 @@ def stalls(seed, n=4096, rng=None, nominal=False):
 # --------------------------------------------------------------------------------------------------- the trace
 def parse_trace(text):
     """The events env/tb.sv writes, one per line:
-       J cyc k                          job k accepted
-       Q cyc addr len                   request accepted
-       D cyc                            memory beat transferred
-       X cyc                            activation beat transferred
-       Y cyc vec row data               result beat transferred (data in hex)
-       S cyc bits addr len vec row      the design's control outputs changed (bits: job_ready rq_valid
-                                        rd_ready x_ready y_valid, then the request and result positions)
+       J cyc k                          job k accepted (in progress from the next cycle)
+       Q cyc addr len                   a request to the weights' memory accepted
+       D cyc                            a beat of the weights' memory transferred
+       R cyc vec seg                    a read of the activation store (its data in the next cycle)
+       W cyc vec seg data               a write of the result store (data in hex), taken at this edge
+       C cyc k                          job k's job_done (its results are judged at this edge)
+       S cyc bits addr len              the design's other control outputs changed (bits: job_ready rq_valid
+                                        rd_ready, then the request)
        E cyc words...                   a protocol violation the environment saw
-       F cyc                            every expected result arrived (the run's last line)
+       H cyc n                          the most memory beats due and not taken at once, and when
+       F cyc                            every job is done (the run's last line)
        T cyc                            the run timed out
     """
     out = []
@@ -463,10 +475,10 @@ def parse_trace(text):
         p = line.split()
         if not p:
             continue
-        if p[0] in "JQDXFT":
+        if p[0] in "JQDRCFTH":
             out.append((p[0], int(p[1]), *map(int, p[2:])))
-        elif p[0] == "Y":
-            out.append(("Y", int(p[1]), int(p[2]), int(p[3]), int(p[4], 16)))
+        elif p[0] == "W":
+            out.append(("W", int(p[1]), int(p[2]), int(p[3]), int(p[4], 16)))
         elif p[0] == "S":
             out.append(("S", int(p[1]), p[2], *map(int, p[3:])))
         else:
@@ -486,38 +498,85 @@ def beat_edge(memory, k):
     return -(-(memory["tlat"] + k * memory["tbeat"]) // memory["period"])
 
 
+def _mismatch(lge, data, want):
+    """The first entry of a segment where `data` differs from `want`: (entry, got, reference)."""
+    k = next(m for m in range(1 << lge) if (data >> 16 * m) & 0xFFFF != (want >> 16 * m) & 0xFFFF)
+    return k, (data >> 16 * k) & 0xFFFF, (want >> 16 * k) & 0xFFFF
+
+
 def check_trace(point, job_list, images, events, memory=None):
     """What is wrong with a run, in words (an empty list: nothing).
 
-    The results: every (vector, beat) of every job exactly once, job after job, with the reference's data. The
-    design's side of the protocol: every requested beat inside the current job's image, a length of at least 1
-    (the environment also reports a valid or a payload dropped before its transfer, as `E` events). The
-    environment's side (a check of the testbench itself): beat k of a burst no earlier than `beat_edge(memory, k)`
-    edges after its request (`memory_times`), one burst at a time."""
+    The results (decided 2026-12-02): job by job, the result store is replayed from the design's writes in order (the
+    last write of a segment holds) and judged at the job's job_done: every segment of the job written during the job
+    and holding the reference's value. A segment never written is wrong whatever the store held before: the design
+    has no port that reads the store, and the check does not model what it held. Every job has exactly one job_done,
+    after its acceptance. The design's side of the protocol besides: every read and every write inside the job in
+    progress (a vector below its batch, a segment below N/E), none outside a job; every requested beat inside the
+    current job's image, a length of at least 1 (the environment also reports a request dropped before its transfer,
+    as `E` events). The environment's side (a check of the testbench itself): the next job accepted only after the
+    last one's job_done; beat k of a burst no earlier than `beat_edge(memory, k)` edges after its request
+    (`memory_times`), one burst at a time."""
     lge = point["LGE"]
+    e_ = 1 << lge
     mem = memory_times(point, memory)
     bad = [f"cycle {e[1]}: {e[2]}" for e in events if e[0] == "E"]
     if any(e[0] == "T" for e in events):
-        bad.append(f"timeout at cycle {[e[1] for e in events if e[0] == 'T'][0]}: not every result arrived")
+        bad.append(f"timeout at cycle {[e[1] for e in events if e[0] == 'T'][0]}: not every job_done came")
     elif not any(e[0] == "F" for e in events):
         bad.append("the run did not finish (no end marker)")
-    want = [y_beats(j, lge) for j in job_list]
-    got = [dict() for _ in job_list]
-    cur_job, out_job, burst = -1, 0, None
+    cur, active, store, burst, dones = -1, False, {}, None, []
     for e in events:
-        if e[0] == "J":
-            cur_job = e[2]
-        elif e[0] == "Q":
+        kind = e[0]
+        if kind == "J":
+            if active:
+                bad.append(f"cycle {e[1]}: testbench: job {e[2]} accepted while job {cur} is in progress")
+            if e[2] != cur + 1:
+                bad.append(f"cycle {e[1]}: testbench: job {e[2]} accepted after job {cur}")
+            cur, active, store = e[2], True, {}
+        elif kind in "RW":
+            vec, seg = e[2], e[3]
+            what = "read" if kind == "R" else "write"
+            if not active:
+                bad.append(f"cycle {e[1]}: a {what} (vector {vec}, segment {seg}) with no job in progress")
+                continue
+            j = job_list[cur]
+            if not (vec < j["batch"] and seg < 1 << (j["lgn"] - lge)):
+                bad.append(f"cycle {e[1]}: a {what} of segment {seg} of vector {vec}, outside job {cur} "
+                           f"({j['batch']} vectors of {1 << (j['lgn'] - lge)} segments)")
+            elif kind == "W":
+                store[(vec, seg)] = e[4]
+        elif kind == "C":
+            if not active or e[2] != cur:
+                bad.append(f"cycle {e[1]}: job_done of job {e[2]} with job {cur} {'in progress' if active else 'done'}")
+                continue
+            active = False
+            dones.append(cur)
+            j = job_list[cur]
+            want = y_segments(j, lge)
+            missing = [p for p in want if p not in store]
+            if missing:
+                bad.append(f"cycle {e[1]}: job {cur} ({j.get('tag', '')}): at its job_done {len(missing)} of "
+                           f"{len(want)} result segments were never written in the job (first: vector "
+                           f"{missing[0][0]}, segment {missing[0][1]})")
+            for (vec, seg), w in want.items():
+                got = store.get((vec, seg))
+                if got is not None and got != w:
+                    k, g, r = _mismatch(lge, got, w)
+                    bad.append(f"cycle {e[1]}: job {cur} ({j.get('tag', '')}): at its job_done the result store's "
+                               f"vector {vec} row {seg * e_ + k} holds {g}, the reference is {r}")
+                    break
+        elif kind == "Q":
             _, cyc, addr, length = e
             if burst is not None and burst[1] > 0:
                 bad.append(f"cycle {cyc}: testbench: a request accepted while a burst is outstanding")
-            if cur_job < 0:
+            if cur < 0:
                 bad.append(f"cycle {cyc}: a memory request before any job was accepted")
-            elif length < 1 or addr + length > len(images[cur_job]):
-                bad.append(f"cycle {cyc}: request of {length} beats at {addr} leaves job {cur_job}'s image "
-                           f"({len(images[cur_job])} beats)")
+            elif length < 1 or addr + length > len(images[cur]):
+                bad.append(f"cycle {cyc}: request of {length} beats at {addr} leaves job {cur}'s image "
+                           f"({len(images[cur])} beats)")
             burst = [cyc, length, 0]
-        elif e[0] == "D":
+        elif kind == "D":
             if burst is None or burst[1] <= 0:
                 bad.append(f"cycle {e[1]}: testbench: a memory beat without a burst")
             else:
@@ -526,52 +585,35 @@ def check_trace(point, job_list, images, events, memory=None):
                                f"the request, before its time ({mem})")
                 burst[1] -= 1
                 burst[2] += 1
-        elif e[0] == "Y":
-            _, cyc, vec, row, data = e
-            while out_job < len(job_list) and len(got[out_job]) == len(want[out_job]):
-                out_job += 1
-            if out_job >= len(job_list):
-                bad.append(f"cycle {cyc}: a result beat after every job's results")
-                continue
-            if (vec, row) not in want[out_job]:
-                bad.append(f"cycle {cyc}: result position (vector {vec}, beat {row}) is not one of job {out_job}")
-            elif (vec, row) in got[out_job]:
-                bad.append(f"cycle {cyc}: result (vector {vec}, beat {row}) of job {out_job} sent twice")
-            else:
-                got[out_job][(vec, row)] = data
-                if data != want[out_job][(vec, row)]:
-                    e_ = 1 << lge
-                    k = next(m for m in range(e_) if (data >> 16 * m) & 0xFFFF != (want[out_job][(vec, row)] >> 16 * m) & 0xFFFF)
-                    bad.append(f"cycle {cyc}: job {out_job} ({job_list[out_job].get('tag', '')}) vector {vec} row "
-                               f"{row * e_ + k}: got {(data >> 16 * k) & 0xFFFF}, the reference is "
-                               f"{(want[out_job][(vec, row)] >> 16 * k) & 0xFFFF}")
-    for k, (g, w) in enumerate(zip(got, want)):
-        if len(g) != len(w) and not any(e[0] == "T" for e in events):
-            bad.append(f"job {k}: {len(w) - len(g)} of {len(w)} result beats never arrived")
+    if not any(e[0] == "T" for e in events):
+        for k in range(len(job_list)):
+            if k not in dones:
+                bad.append(f"job {k}: no job_done")
     return bad
 
 
 def control_trace(events):
-    """What must not depend on the data: every event with its cycle, the result beats without their data."""
-    return [e[:4] if e[0] == "Y" else e for e in events]
+    """What must not depend on the data: every event with its cycle, the writes without their data."""
+    return [e[:4] if e[0] == "W" else e for e in events]
 
 
-def job_period(events, job_list, lge):
-    """The cycles between the last result beats of consecutive jobs: a list, one per job after the first."""
-    ends, k, left = [], 0, None
-    for e in events:
-        if e[0] != "Y":
-            continue
-        if left is None:
-            left = job_list[k]["batch"] << (job_list[k]["lgn"] - lge)
-        left -= 1
-        if left == 0:
-            ends.append(e[1])
-            k += 1
-            left = None
-            if k == len(job_list):
-                break
+def job_period(events, job_list=None, lge=None):
+    """The cycles between consecutive jobs' job_done (decided 2026-12-02: a job ends at its job_done): a list, one per
+    job after the first."""
+    ends = [e[1] for e in events if e[0] == "C"]
     return [b - a for a, b in zip(ends, ends[1:])]
+
+
+def beats_per_job(events):
+    """The weights' beats each job read: the memory beats transferred from its acceptance to the next job's (the last
+    job's to the run's end), a list, one per job."""
+    out = []
+    for e in events:
+        if e[0] == "J":
+            out.append(0)
+        elif e[0] == "D" and out:
+            out[-1] += 1
+    return out
 
 
 # ------------------------------------------------------------------------------------------------- the self-test
@@ -606,7 +648,7 @@ def _selftest():
         for j in jobs({"LGE": 2, "LAT": 3}, seed):
             assert legal_job({"LGE": 2, "LAT": 3}, j) is None, j["tag"]
             n = 1 << j["lgn"]
-            assert len(j["W"]) == n and len(j["X"]) == j["batch"] and len(x_beats(j, 2)) == j["batch"] * n // 4
+            assert len(j["W"]) == n and len(j["X"]) == j["batch"] and len(x_image(j, 2)) == j["batch"] * n // 4
             ys = [v for vec in reference(j) for v in vec]
             assert all(0 <= v < 65536 for v in ys)
             if j["tag"].startswith(("small", "random")) and j["shift"] not in (0, 1, 63) and j["mul"] > 1 \
@@ -637,12 +679,40 @@ def _selftest():
     assert [[j[f] for f in JOB_FIELDS] for j in a] == [[j[f] for f in JOB_FIELDS] for j in b]
     assert any(x["W"] != y["W"] for x, y in zip(a, b))
     j = jobs(pt, 0)[:1]
-    ev = [("J", 5, 0), ("Q", 6, 0, 2), ("D", 8), ("D", 9)]
-    ev += [("Y", 20 + k, v, r, d) for k, ((v, r), d) in enumerate(sorted(y_beats(j[0], 1).items()))] + [("F", 30)]
-    assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev) == []
-    assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev[:-2] + [("T", 40)])
-    assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], [("J", 5, 0), ("Q", 6, 1, 2)] + ev[2:])
-    assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev[:2] + [("D", 7)] + ev[3:])
+    img = [image(j[0]["W"], 1, 1)]
+    ys = sorted(y_segments(j[0], 1).items())
+    ev = [("J", 5, 0), ("Q", 6, 0, 2), ("D", 8), ("D", 9), ("R", 10, 0, 0)]
+    ev += [("W", 20 + k, v, r, d) for k, ((v, r), d) in enumerate(ys)] + [("C", 29, 0), ("F", 30)]
+    assert check_trace(pt, j, img, ev) == []
+    assert beats_per_job(ev) == [2] and job_period(ev + [("C", 40, 1)]) == [11]
+    assert control_trace(ev)[5][:4] == ev[5][:4] and len(control_trace(ev)[5]) == 4    # a write's data is not control
+    assert check_trace(pt, j, img, ev[:-2] + [("T", 40)])
+    assert check_trace(pt, j, img, [("J", 5, 0), ("Q", 6, 1, 2)] + ev[2:])
+    assert check_trace(pt, j, img, ev[:2] + [("D", 7)] + ev[3:])
+
+    def said(evs, words):                       # the run is refused, and a finding names the rule
+        found = check_trace(pt, j, img, evs)
+        assert found and any(words in f for f in found), (words, found)
+    w = [e for e in ev if e[0] == "W"]
+    said(ev[:5] + w[1:] + ev[-2:], "never written in the job")                    # a missing segment
+    v0, r0, d0 = w[0][2:]
+    said(ev[:5] + [("W", 19, v0, r0, d0 ^ 1)] + w[1:] + ev[-2:], "holds")          # a wrong word
+    assert check_trace(pt, j, img, ev[:5] + [("W", 19, v0, r0, d0 ^ 1)] + w + ev[-2:]) == []   # the last write holds
+    said(ev[:5] + w[:-1] + [("C", 28, 0), w[-1]] + ev[-1:], "no job in progress")  # a write after job_done
+    said(ev[:5] + w + [("C", 29, 0), ("C", 30, 0), ("F", 31)], "job_done of job 0")   # two job_done
+    said(ev[:-2] + [("F", 30)], "no job_done")                                     # none
+    said(ev[:4] + [("R", 10, 0, 1 << 5)] + ev[5:], "outside job 0")                  # a read outside the job
+    said(ev[:4] + [("R", 10, j[0]["batch"], 0)] + ev[5:], "outside job 0")
+    said([("R", 4, 0, 0)] + ev, "with no job in progress")                         # a read before the job
+    said(ev[:5] + [("W", 19, j[0]["batch"], 0, 0)] + w + ev[-2:], "outside job 0")   # a write outside the job
+    two = jobs(pt, 0)[:2]
+    assert check_trace(pt, two, img * 2, ev[:-1] + [("J", 31, 1), ("F", 40)])[-1] == "job 1: no job_done"
+    said2 = check_trace(pt, two, img * 2, ev[:-2] + [("J", 29, 1), ("C", 30, 0), ("F", 40)])
+    assert any("accepted while job 0 is in progress" in f for f in said2), said2      # the environment's own rule
+    assert legal_job(pt, dict(j[0], lgn=2, batch=65535)) is None                   # the stores' size (2^17)
+    assert legal_job(pt, dict(j[0], lgn=3, batch=65535)) and legal_job({"LGE": 7, "LAT": 3},
+                                                                       dict(j[0], lgn=12, batch=4096)) is None
+    assert legal_job({"LGE": 7, "LAT": 3}, dict(j[0], lgn=12, batch=4097))
     assert sum(stalls(3)) > 0 and sum(stalls(3, nominal=True)) == 0
     # the memory in time: beat k at the first edge at or after tlat + k * tbeat; a beat per cycle is LAT cycles, then
     # full rate; a later beat before its time is the environment's fault and is reported
@@ -651,8 +721,8 @@ def _selftest():
     assert memory_times(pt) == {"period": 1, "tlat": 2, "tbeat": 1} and [beat_edge(memory_times(pt), k) for k in range(3)] == [2, 3, 4]
     assert [beat_edge({"period": 1000, "tlat": 2000, "tbeat": 400}, k) for k in range(3)] == [2, 3, 3]   # the port caps it
     ev2 = [("J", 5, 0), ("Q", 6, 0, 2), ("D", 9), ("D", 10)] + ev[4:]
-    assert check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev2, {"period": 1000, "tlat": 2700, "tbeat": 1000}) == []
-    late = check_trace(pt, j, [image(j[0]["W"], 1, 1)], ev2, slow)
+    assert check_trace(pt, j, img, ev2, {"period": 1000, "tlat": 2700, "tbeat": 1000}) == []
+    late = check_trace(pt, j, img, ev2, slow)
     assert len(late) == 1 and "beat 1 of a burst 4 cycles after the request" in late[0], late
     # the boundary rows: every row's sum is its target; at LGE 4 and N = 32E the sums reach 2^39, so sum*M at M = 2^15
     # reaches 2^54 with every lower bit zero; every job is legal and its results are in range
