@@ -175,6 +175,17 @@ The gate therefore:
      iterator itself, `n` a nonzero unsized decimal literal (refused: a step on a select
      `i[0]++`, a non-constant amount `i += d`, `i = i + i`, `i *= 2`, a second step).
 
+8. With `interfaces=False` (`gate_text(..., interfaces=False)`, `--no-interfaces`; check.py passes it for an
+   EXPLORATION task, decided 2026-12-02 for `gemm`) it also REJECTS every SystemVerilog interface: the keywords
+   `interface` (an interface declaration, a generic `interface` port) and `modport`, an interface port (`bus_if.sink
+   a`, slang's `InterfacePortHeader`) and a virtual interface type. Found on slang's syntax tree, not by a regex: an
+   interface named in a comment or a string is not a finding. Why: an exploration task's score synthesizes every
+   module in a Yosys of its own (score/hier.py), and the pinned Yosys reads a module with interface ports, alone,
+   WITHOUT an error, declaring `a.data`, `b.valid` and the like as implicit one-bit wires (measured 2026-12-02 with
+   the rating build): a silently wrong circuit is weighed. Packed structs (the task's own package of port types)
+   group signals and pass every tool; the extractor of the proofs marks interfaces unsupported anyway, and the
+   ranked tasks' `design` stage refuses them there by name.
+
 What the gate does NOT cover: two tools that read the same text but give a
 construct different semantics in some other way (a Yosys or ls-sv bug, a
 synthesis don't-care not listed here). Those are ls-sv/Yosys
@@ -188,7 +199,7 @@ gate keeps the submitted text's lines and columns and every finding points at
 the ORIGINAL `file:line:col`.
 
 Usage:
-  python3.12 score/srcgate.py FILE.sv [--write OUT.sv] [--clock CLK]
+  python3.12 score/srcgate.py FILE.sv [--write OUT.sv] [--clock CLK] [--no-interfaces]
 Prints JSON {passed, findings, canonical_sha256}; exit status 0 = passes,
 1 = rejected.
 """
@@ -342,7 +353,7 @@ def _slang_scan(text, name):
     TK, TV, SK = parsing.TokenKind, parsing.TriviaKind, syntax.SyntaxKind
     res = {"tokens": [], "comments": 0, "directives": [], "attributes": [],
            "qualifiers": [], "skipped": [], "xz_literals": [], "wildcards": [],
-           "system_names": [], "escaped_dollar": [], "dpi": []}
+           "system_names": [], "escaped_dollar": [], "dpi": [], "interfaces": []}
 
     def where(loc):
         try:
@@ -365,6 +376,8 @@ def _slang_scan(text, name):
                 elif k in (TV.DisabledText, TV.SkippedTokens, TV.SkippedSyntax):
                     res["skipped"].append((str(k).split(".")[-1], where(node.location)))
             kind = str(node.kind).split(".")[-1]
+            if kind in INTERFACE_TOKENS:
+                res["interfaces"].append((INTERFACE_TOKENS[kind], where(node.location)))
             if kind in SYNTH_QUALIFIERS:
                 res["qualifiers"].append((SYNTH_QUALIFIERS[kind], where(node.location)))
             if node.kind == TK.SystemIdentifier:
@@ -376,6 +389,9 @@ def _slang_scan(text, name):
         elif node.kind in (SK.DPIImport, SK.DPIExport):
             res["dpi"].append((DPI_KINDS[str(node.kind).split(".")[-1]],
                                " ".join(str(node).split())[:50], where(node.sourceRange.start)))
+        elif str(node.kind).split(".")[-1] in INTERFACE_NODES:
+            res["interfaces"].append((INTERFACE_NODES[str(node.kind).split(".")[-1]] + " "
+                                      + repr(" ".join(str(node).split())[:40]), where(node.sourceRange.start)))
         elif node.kind == SK.AttributeInstance:
             res["attributes"].append((str(node).strip(), where(node.sourceRange.start)))
         elif node.kind in (SK.IntegerVectorExpression, SK.UnbasedUnsizedLiteralExpression):
@@ -402,6 +418,16 @@ def _slang_scan(text, name):
 
     tree.root.visit(cb)
     return res
+
+
+# SystemVerilog interfaces (item 8 of the docstring), refused when the caller asks: the keywords by token kind, the
+# interface port and the virtual interface type by syntax kind.
+INTERFACE_TOKENS = {"InterfaceKeyword": "`interface`", "ModPortKeyword": "`modport`"}
+INTERFACE_NODES = {"InterfacePortHeader": "an interface port", "VirtualInterfaceType": "a virtual interface type"}
+INTERFACE_WHY = ("an exploration task's design may not declare or use a SystemVerilog interface or modport (its "
+                 "modules are synthesized one at a time, and the scoring synthesizer reads a module with interface "
+                 "ports alone without an error, making `a.data` an implicit one-bit wire); group signals with packed "
+                 "structs instead, as the task's package does")
 
 
 # The clocked rules (item 6 of the docstring), by slang syntax kind.
@@ -969,9 +995,10 @@ def xz_literal_findings(scan):
     return out
 
 
-def gate_text(text, name="design.sv", clock=None):
+def gate_text(text, name="design.sv", clock=None, interfaces=True):
     """(canonical text or None, findings). Findings are `name:line:col: msg`. With `clock`
-    (a clocked task's clock port), the clocked rules (item 6) apply too."""
+    (a clocked task's clock port), the clocked rules (item 6) apply too; with `interfaces` False, item 8 (no
+    SystemVerilog interface or modport)."""
     found = {}   # "name:line:col" -> message (the first finding at a location)
 
     def at(offset, msg):
@@ -1035,6 +1062,9 @@ def gate_text(text, name="design.sv", clock=None):
                "(P-NO-HOST-ACCESS, P-SAME-PROGRAM)")
     for kind, text, loc in orig["dpi"]:
         at_loc(loc, f"host access: DPI {kind} {text!r} calls native code (LRM 35); {HOST_WHY}")
+    if not interfaces:
+        for what, loc in orig["interfaces"]:
+            at_loc(loc, f"{what}: {INTERFACE_WHY}")
     for q, loc in orig["qualifiers"]:
         at_loc(loc, f"`{q}` qualifier (Yosys reads it as full_case/parallel_case, a "
                "synthesis don't-care; ls-sv runs the first matching arm)")
@@ -1062,7 +1092,7 @@ def _finding_key(f):
     return (int(m.group(1)), int(m.group(2)), f) if m else (0, 0, f)
 
 
-def gate_file(path, name=None, clock=None):
+def gate_file(path, name=None, clock=None, interfaces=True):
     """(canonical text or None, findings) for the file at `path`."""
     with open(path, "rb") as fh:
         raw = fh.read()
@@ -1071,7 +1101,7 @@ def gate_file(path, name=None, clock=None):
         text = raw.decode("utf-8")
     except UnicodeDecodeError as e:
         return None, [f"{name}: not UTF-8 ({e})"]
-    return gate_text(text, name, clock)
+    return gate_text(text, name, clock, interfaces)
 
 
 def canonicalize(path, out_path, name=None):
@@ -1090,8 +1120,9 @@ def main(argv=None):
     ap.add_argument("source")
     ap.add_argument("--write", help="write the canonical text here")
     ap.add_argument("--clock", help="a clocked task's clock port: apply the clocked rules (item 6)")
+    ap.add_argument("--no-interfaces", action="store_true", help="refuse SystemVerilog interfaces (item 8)")
     args = ap.parse_args(argv)
-    canon, findings = gate_file(args.source, clock=args.clock)
+    canon, findings = gate_file(args.source, clock=args.clock, interfaces=not args.no_interfaces)
     res = {"passed": not findings, "findings": findings}
     if canon is not None:
         res["canonical_sha256"] = hashlib.sha256(canon.encode()).hexdigest()

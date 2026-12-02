@@ -1942,11 +1942,11 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     if not unproved:
         raise RuntimeError(f"task {task['name']} is an exploration task: it has no trusted statement yet, so a proof "
                            "cannot be checked against it; run with --unproved (and --declare)")
-    # source gate
+    # source gate (an exploration task's design declares no SystemVerilog interface: srcgate.py item 8)
     sv = os.path.join(stage, "design.sv")
     shown = os.path.basename(sv_path)
     try:
-        canon, findings = envelope.gate(sv_path, name=shown, clock=task["clock"])
+        canon, findings = envelope.gate(sv_path, name=shown, clock=task["clock"], interfaces=False)
     except envelope.InfraError as e:
         raise RuntimeError(str(e))
     st["source"] = {"sha256": sha256_file(sv_path), "findings": findings}

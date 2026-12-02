@@ -626,6 +626,46 @@ class GateTest(unittest.TestCase):
                                capture_output=True, text=True, timeout=300)
             self.assertEqual(p.returncode, 0, (f, p.stderr[-400:] + p.stdout[-400:]))
 
+    # item 8 (decided 2026-12-02): an exploration task's design declares no interface or modport; the four designs
+    # measured that day: packed struct ports (passes), interface ports with modports, a type-parameterized interface,
+    # a module whose own ports are interface ports
+    IFC = {
+        "struct": ("package p1; typedef struct packed { logic [3:0] lgn; logic [15:0] mul; } job_t; endpackage\n"
+                   "module t1 (input logic clk, input p1::job_t job, output logic [15:0] q);\n"
+                   "  always_ff @(posedge clk) q <= job.mul + {12'b0, job.lgn};\nendmodule\n", []),
+        "modports": ("interface s16_if; logic valid, ready; logic [15:0] data;\n"
+                     "  modport source (output valid, data, input ready);  modport sink (input valid, data, output ready);\n"
+                     "endinterface\n"
+                     "module t2_stage (input logic clk, s16_if.sink a, s16_if.source b);\n"
+                     "  assign a.ready = b.ready;\n"
+                     "  always_ff @(posedge clk) begin b.valid <= a.valid; b.data <= a.data + 16'd1; end\nendmodule\n",
+                     ["1:1: `interface`", "2:3: `modport`", "2:54: `modport`", "4:35: an interface port",
+                      "4:50: an interface port"]),
+        "typeparam": ("interface stream_if #(parameter type T = logic); logic valid, ready; T data; endinterface\n"
+                      "module t3 (input logic clk);\n  typedef logic [15:0] v_t;\n  stream_if #(v_t) a();\nendmodule\n",
+                      ["1:1: `interface`"]),
+        "generic": ("module t4 (input logic clk, interface.sink a);\n  assign a.ready = 1'b1;\nendmodule\n",
+                    ["1:29: an interface port"]),
+    }
+
+    def test_interfaces_are_refused_when_the_caller_asks(self):
+        for name, (text, want) in self.IFC.items():
+            with self.subTest(design=name):
+                canon, findings = srcgate.gate_text(text, "t.sv", interfaces=False)
+                self.assertEqual(canon is None, bool(want), findings)
+                for w in want:
+                    self.assertTrue(any(f.startswith(f"t.sv:{w}") for f in findings), (w, findings))
+                self.assertTrue(all("packed structs" in f for f in findings))
+                canon, findings = srcgate.gate_text(text, "t.sv")           # the other tasks: not this item
+                self.assertEqual(findings, [])
+
+    def test_an_interface_named_in_prose_is_not_a_finding(self):
+        text = ("// an interface would be refused here; modport too\n"
+                "module band(input logic a, output logic y);\n"
+                "  localparam string S = \"interface modport\";\n  assign y = a;\nendmodule\n")
+        canon, findings = srcgate.gate_text(text, "t.sv", interfaces=False)
+        self.assertEqual(findings, [])
+
     def test_non_ascii_outside_comments(self):
         canon, findings = srcgate.gate_text(
             "module m(input logic a, output logic y); assign y = a; endmodule\n")

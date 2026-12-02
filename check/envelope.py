@@ -171,9 +171,10 @@ def load_task(task_dir):
 # the two steps
 # ---------------------------------------------------------------------------
 
-def gate(sv_path, name=None, clock=None):
+def gate(sv_path, name=None, clock=None, interfaces=True):
     """The source gate: (canonical text or None, findings); `clock`: a clocked task's clock
-    port (the gate's clocked rules, srcgate.py item 6)."""
+    port (the gate's clocked rules, srcgate.py item 6); `interfaces` False: no SystemVerilog interface or modport
+    (item 8, an exploration task's)."""
     if os.path.join(SVGOLF, "score") not in sys.path:
         sys.path.insert(0, os.path.join(SVGOLF, "score"))
     try:
@@ -183,7 +184,7 @@ def gate(sv_path, name=None, clock=None):
         raise InfraError(f"the source gate (score/srcgate.py) cannot run under {sys.executable}: "
                          f"{e}. It needs pyslang: install it for this interpreter "
                          "(`python3.12 -m pip install pyslang`), or run with a Python that has it")
-    return srcgate.gate_file(sv_path, name=name, clock=clock)
+    return srcgate.gate_file(sv_path, name=name, clock=clock, interfaces=interfaces)
 
 
 # What to do when lean-surfaces (and with it the pinned extractor) is not where it should be: Lake fetches it into
