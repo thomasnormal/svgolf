@@ -121,6 +121,30 @@ class Parse(unittest.TestCase):
         self.refused("strash; " + "balance -l -d -s -x; " * 50 + "&get -n", "characters, over the cap of 1000")
         self.refused(7, "a string of ABC commands")
 
+    def test_the_search_draws_from_the_allowed_set_only(self):
+        """score/abc_search.py: every profile, the prior, every unit before every tail render to a script the parser
+        takes; random draws and climbing steps from a fixed seed repeat exactly."""
+        import random
+        import abc_search
+        for name, (units, tail) in {**abc_search.PROFILES, **abc_search.PRIOR}.items():
+            with self.subTest(profile=name):
+                self.assertIsNotNone(abc_search.render(units, tail))
+        for unit in abc_search.UNITS:
+            for tail in abc_search.TAILS:
+                self.assertIsNotNone(abc_search.render([unit], tail), (unit, tail))
+        self.assertEqual(abc_search.render(*abc_search.PROFILES["today"]), TODAY_DECLARED)
+
+        def draws(seed):
+            rng, out = random.Random(seed), []
+            search = abc_search.Search.__new__(abc_search.Search)
+            units, tail = search.random_script(rng)
+            for _ in range(20):
+                units, tail = search.mutate(rng, units, tail)
+                out.append(abc_search.render(units, tail))
+            return out
+        self.assertEqual(draws(1), draws(1))
+        self.assertTrue(all(s is None or abc_script.canonical(s) == s for s in draws(2)))
+
     def test_the_table_lists_every_command(self):
         table = abc_script.table_markdown()
         for cmd in abc_script.ALLOWED:

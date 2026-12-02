@@ -641,13 +641,18 @@ def par_text():
 
 
 NAMES = ("par", "fip", "s1", "s2", "s2s")
+# par's declared ABC script (decided 2026-12-01: par is re-scored at its best script when the rule lands): the best of
+# the bounded search `python3.12 score/abc_search.py tasks/gemm tasks/gemm/reference/par.sv
+# tasks/gemm/reference/par.json --screen gemm_cell,gemm_row,gemm_scale --seed 1 --random 24 --climb 36 --top 4`
+# (73 evaluations; the task README states the budget), run on par as it requests its tiles since the memory rule
+PAR_ABC_SCRIPT = "strash; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f"
 
 
 def designs():
     """{name: (text function, declaration function)}: par here, the others in the generators beside this file
     (gen_fip.py: the inner-product form; gen_strassen.py: Strassen at one and two levels), which build on par's
     module texts."""
-    out = {"par": (par_text, lambda: {"cycles": par_cycles(), "layout": None})}
+    out = {"par": (par_text, lambda: {"cycles": par_cycles(), "layout": None, "abc_script": PAR_ABC_SCRIPT})}
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     if os.path.isfile(os.path.join(HERE, "gen_fip.py")):
