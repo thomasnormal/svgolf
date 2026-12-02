@@ -365,7 +365,7 @@ Change one module of your copy, then:
 2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run checks it only
    after its first synthesis of every module at the scored parameters, each module's netlist checked equivalent to
    the module before the ABC script (since 2026-12-02): par's scored run reached it after 7 minutes, 44 s of the
-   earlier stages and 373 s of that synthesis, two modules at a time (measured 2026-12-02 at a load of about 90);
+   earlier stages and 373 s of that synthesis, two modules at a time (measured 2026-12-02);
 3. run the cheap check: every result right at every check point, the declared cycles, the same schedule on other data.
    A change of schedule needs a new cycle formula in the declaration, true at every legal job (the check draws jobs
    at random) and at every memory timing; par's is in [`par.json`](reference/par.json);
