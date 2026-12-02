@@ -32,6 +32,13 @@ renders the writeups (`task_page`, for the titles the board and the charts show)
 THE COURSE (2026-12-01): an exploration page's numbers are on neither course the header's selector offers (sky130,
 ASAP7 placed and routed), so its pages show the one course they are on, `COURSE`, in the selector's place
 (page.pdk_fixed); the reader's choice is kept for the ranked pages.
+
+A TASK'S DOCUMENTS (2026-12-02, the owner: the task text "should be a few pages at most"): the README is what a new
+player needs, and a task may keep the rest in Markdown files of its own beside it, each a page of its own
+(content/tasks/<t>.json `documents`: [{"file": "RULES.md", "label": "The rules"}], drawn by `document_page` at
+explore/<t>/<file's stem, lower case>.html), linked from the task page's head; a link of the README or of a document
+to one of them, `RULES.md#anchor`, lands on that page. A document's `## Contents` section is for a reader of the file:
+the page draws its contents beside the text from its level-2 headings instead.
 """
 import html
 import json
@@ -109,9 +116,67 @@ class ExploreTask:
         self.dir = f"svgolf/tasks/{name}"
         self.page = f"explore/{name}/index.html"       # (not under tasks/: those are the ranked tasks' pages)
         self.writeups = {}                  # entry name -> (title, body HTML, source path): a player's (`task_page`)
+        self.anchors = {}                   # a heading id of a document's page -> that page (`document_page`)
         self.title = info.get("title") or task.get("title", name)
         self.subtitle = info.get("subtitle", "")
         self.number = None
+
+
+def documents(t, build_error):
+    """The task's documents beside its README (content/tasks/<t>.json `documents`, 2026-12-02): [(file, label, page)],
+    `file` a Markdown file of the task's directory, `page` where the site shows it. A malformed list fails the
+    build."""
+    path = f"site/content/tasks/{t.name}.json"
+    docs = t.info.get("documents", [])
+    out = []
+    for d in docs if isinstance(docs, list) else [None]:
+        if not (isinstance(d, dict) and set(d) == {"file", "label"}
+                and all(isinstance(v, str) and v for v in d.values())
+                and re.fullmatch(r"[A-Za-z0-9_-]+\.md", d["file"]) and d["file"] != "README.md"):
+            raise build_error(f"{path}: `documents` is a list of {{\"file\": \"<NAME>.md\" (in the task's directory, "
+                              "not README.md), \"label\"}}")
+        out.append((d["file"], d["label"], f"explore/{t.name}/{d['file'][:-len('.md')].lower()}.html"))
+    if len({p for _, _, p in out}) != len(out):
+        raise build_error(f"{path}: two `documents` on one page")
+    return out
+
+
+def rule_href(t, anchor):
+    """Where the task page links a rule's anchor: on the document's page that holds it (`t.anchors`), else on the task
+    page itself."""
+    dest = t.anchors.get(anchor)
+    return f"{posixpath.relpath(dest, posixpath.dirname(t.page))}#{anchor}" if dest else f"#{anchor}"
+
+
+def document_page(site, t, rel, label, dest, read_text, course):
+    """A task's document as a page of its own (`documents`): the crumbs back to the task, its `# ` title as the page's,
+    its level-2 headings as the contents beside the text (its own `## Contents` section left out: the page draws
+    them), every heading's id kept in `t.anchors`."""
+    src = f"{t.dir}/{rel}"
+    text = read_text(src)
+    lines = text.split("\n")
+    for level, title, start, end in md.split_sections(text):
+        if level == 2 and title == "Contents":
+            lines[start:end] = [""] * (end - start)        # blanked, so that line numbers in errors stay right
+    r = site.render_md("\n".join(lines), source=src, here=dest)
+    body, head = r.html, esc(label)
+    m = re.match(r"\s*<h1\b[^>]*>(.*?)</h1>", body, re.S)
+    if m:
+        head = re.sub(r'\s*<a class="anchor"[^>]*>#</a>', "", m.group(1))
+        body = body[m.end():]
+    for _, _, hid in r.headings:
+        t.anchors.setdefault(hid, dest)
+    up = posixpath.relpath(t.page, posixpath.dirname(dest))
+    top = posixpath.relpath("index.html", posixpath.dirname(dest))
+    shown = src[len("svgolf/"):] if src.startswith("svgolf/") else src
+    page_head = page.page_head(
+        crumbs_html=(f'<a href="{top}"><span class="back" aria-hidden="true">‹</span>Tasks</a> / '
+                     f'<a href="{up}">{esc(t.name)}</a> / {esc(label)}'),
+        title_html=head, sub_html=f"From {code(shown)} of the repository; the task page says what to build and how to "
+                                  f"start: {page.link(up, esc(t.title))}.")
+    plain = html.unescape(re.sub(r"<[^>]+>", "", head)).strip()
+    site.page(dest, plain, page_head + page.doc(body, [(i, h) for lv, h, i in r.headings if lv == 2]),
+              description=f"svGolf exploration task {t.name}: {label.lower()}, from {shown}.", course=course)
 
 
 def collect(site, lbx, names, tasks_dir, listing, build_error):
@@ -346,8 +411,9 @@ def par_script_note(lbx, t):
            f"1 of the {len(others)} does")
     return (f'<p class="fine" id="par-script">× par: par is scored at its own ABC script, the best a stated search '
             f'found for it; an entry that declares no script is scored at the pinned one. Any entry may declare its '
-            f'own (<a href="#the-abc-script">the rule</a>); {who}. So an entry\'s × par compares a design mapped at '
-            f'the pinned script with par mapped at its best, not the whole gap between the two designs.</p>')
+            f'own (<a href="{esc(rule_href(t, "the-abc-script"))}">the rule</a>); {who}. So an entry\'s × par '
+            f'compares a design mapped at the pinned script with par mapped at its best, not the whole gap between the '
+            f'two designs.</p>')
 
 
 def board_table_html(lbx, t, here, rel_link, writeups=()):
@@ -522,6 +588,13 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
             writeups[e["name"]] = (w_title, w_body, src)
     t.writeups = writeups
     site.task_pages[readme] = here
+    # the task's documents (`documents`): links to them resolve to their pages, and they are drawn before the task page,
+    # whose rule links (`rule_href`) find their anchors there
+    docs = documents(t, build_error)
+    for rel, _, dest in docs:
+        site.task_pages[f"{t.dir}/{rel}"] = dest
+    for rel, label, dest in docs:
+        document_page(site, t, rel, label, dest, read_text, course)
     text = read_text(readme)
     lines = text.split("\n")
     secs = {title: (start, end) for level, title, start, end in md.split_sections(text) if level in (2, 3)}
@@ -549,6 +622,9 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
         tags_html=" ".join([status_badge(), page.badge("clocked, stream", "plain"),
                             page.badge(f"scored at {point_text(t)}", "plain"),
                             page.badge("ASAP7 · composed score", "plain")]),
+        lead_html=('<div class="btn-row head-docs">' + "".join(
+            page.button(rel_link(here, dest), esc(label), "quiet sm", arrow=True) for _, label, dest in docs)
+            + "</div>") if docs else None,
         aside_html=f'<section id="numbers">{numbers_html(lbx, t, notes=True)}</section>')
     open_secs = "".join(
         f'<section id="{esc(slugger.slug(title))}"><h3>{esc(title)}</h3>{section(title)}</section>'
