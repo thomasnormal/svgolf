@@ -348,15 +348,16 @@ class Files(unittest.TestCase):
                                                      explore.scored_memory(TASK, 2000)),
                                    2 * (job["batch"] << (job["lgn"] - sp["LGE"])))
 
-    def test_the_readme_shows_the_task_jsons_ports(self):
-        """The README's interface: the package file verbatim (its field order is the bit layout), then the module,
-        each port of task.json with its type or width, in the same order per direction; each struct's width in
-        task.json is the sum of its fields' (decided 2026-12-02)."""
+    def test_the_rules_show_the_task_jsons_ports(self):
+        """The rules' interface (RULES.md, since 2026-12-02 the task's complete rules): the package file verbatim (its
+        field order is the bit layout), then the module, each port of task.json with its type or width, in the same
+        order per direction; each struct's width in task.json is the sum of its fields' (decided 2026-12-02). The
+        README's interface at a glance names every port in its table's direction column, each once."""
         import re
-        readme = read("tasks/gemm/README.md")
+        readme, rules = read("tasks/gemm/README.md"), read("tasks/gemm/RULES.md")
         pkg = read(os.path.join("tasks", "gemm", TASK["package"]))
-        self.assertIn("```systemverilog\n" + pkg + "```", readme)
-        block = re.search(r"```systemverilog\n(module gemm .*?\);)\n```", readme, re.S).group(1)
+        self.assertIn("```systemverilog\n" + pkg + "```", rules)
+        block = re.search(r"```systemverilog\n(module gemm .*?\);)\n```", rules, re.S).group(1)
         got = {"input": [], "output": []}
         for d, typ, names in re.findall(r"^\s*(input|output)\s+(gemm_pkg::\w+|logic(?:\s*\[[^\]]+\])?)\s+([\w, ]+?),?\s*(?://.*)?$",
                                         block, re.M):
@@ -375,6 +376,12 @@ class Files(unittest.TestCase):
             if "type" in p:
                 self.assertEqual(int(p["width"]), widths[p["type"].split("::")[1]], p["name"])
         self.assertIn("exploration, unproved entries", readme)
+        glance = readme[readme.index("\n## The interface\n"):readme.index("\n## Scoring\n")]
+        named = [n for row in re.findall(r"^\| [^|]+ \| ([^|]+) \|", glance, re.M)[1:]
+                 for n in re.findall(r"`(\w+)`", row)]
+        types = {p["type"].split("::")[1] for p in TASK["ports"]["inputs"] + TASK["ports"]["outputs"] if "type" in p}
+        self.assertEqual(sorted(n for n in named if n not in types),
+                         sorted(p["name"] for p in TASK["ports"]["inputs"] + TASK["ports"]["outputs"]))
 
     def test_the_stores_hold_the_scored_job_and_bound_the_drawn_jobs(self):
         self.assertEqual(ORACLE.STORE_SEGS, TASK["scoring"]["job"]["batch"] << (TASK["scoring"]["job"]["lgn"]

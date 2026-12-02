@@ -85,14 +85,19 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("no wires, no clock tree", text)
                 self.assertIn("which a wrong design can pass too", text)
                 self.assertIn("The cycles per job were measured by running the scored job with identity weights", text)
-                # the limits and the first entries' standing are sections the page shows open, and the foot links them
+                # the limits are a section the page shows open, and the foot links it; the first entries' standing
+                # and what a proof will have to show are on the task's rules page (2026-12-02), linked from here
                 self.assertIn('href="#what-the-check-does-not-show"', page)
                 self.assertRegex(page, r'<section id="what-the-check-does-not-show"><h3>')
-                self.assertRegex(page, r'<section id="the-first-entries"><h3>')
                 self.assertIn("No entry of this task is proved.", text)
-                self.assertIn("As arithmetic on the board's figures, not a measurement", text)
                 self.assertIn("none yet: every entry is unproved", text)
-                self.assertIn("What a proof will have to show", text)
+                self.assertIn('href="rules.html#what-a-proof-will-have-to-show"', page)
+                self.assertIn('href="rules.html#the-first-entries"', page)
+                rules = self.read(f"explore/{t}/rules.html")
+                self.assertRegex(rules, r'<h2 id="the-first-entries">')
+                self.assertRegex(rules, r'<h2 id="what-a-proof-will-have-to-show">')
+                self.assertIn("As arithmetic on the board's figures, not a measurement", text_of(rules))
+                self.assertIn("No entry of this task is proved.", text_of(rules))
                 # the memory is timed in picoseconds, and the page says at what (decided 2026-11-30)
                 self.assertIn("40 000 ps to a burst's first beat and 1 875 ps a beat", text)    # thin spaces, squeezed
                 # none of the words that would claim a proof: no record, no leaderboard card, no route to submit one
@@ -317,7 +322,7 @@ class ExplorePages(unittest.TestCase):
         figures = re.findall(r'<figure class="wfig" id="task-figure-(\d+)">(.*?)</figure>', task, re.S)
         self.assertEqual([k for k, _ in figures], ["1"])
         fig = figures[0][1]
-        self.assertLess(task.index('id="task-figure-1"'), task.index('id="the-first-entries"'))
+        self.assertLess(task.index('id="task-figure-1"'), task.index('id="the-interface"'))
         self.assertIn('<span class="wfig-n">Figure 1.</span> The inner-product machine of the entry', fig)
         self.assertIn("Drawn at the scoring size, LGE = 7. Figure by the maintainers, generated from "
                       "<code>fip.sv</code>", fig)
@@ -332,6 +337,45 @@ class ExplorePages(unittest.TestCase):
         task_.name = "gemm"
         with self.assertRaisesRegex(build.BuildError, "is no figure drawn from a design of gemm"):
             build.task_figures_html(site, task_, "explore/gemm/index.html", designs={})
+
+    def test_a_tasks_rules_are_a_page_of_their_own(self):
+        """A task's documents beside its README (content/tasks/<t>.json `documents`, 2026-12-02, the owner: the task
+        text "should be a few pages at most"): gemm's RULES.md is explore/gemm/rules.html, linked from the task page's
+        head; its crumbs lead back to the task, its `# ` title is the page's, and its contents are its level-2 headings
+        beside the text, its own `## Contents` section left out; the README's links into it land on its anchors (the
+        build checks every fragment), and the board's note on par's script links the ABC rule there. A malformed
+        `documents` fails the build."""
+        import explorepage
+        import md
+        page = self.read("explore/gemm/index.html")
+        rules = self.read("explore/gemm/rules.html")
+        at = page.index('<header class="page-head">')
+        head = page[at:page.index("</header>", at)]
+        self.assertIn('<a class="btn btn-quiet btn-sm" href="rules.html">The rules <span class="arrow"', head)
+        self.assertIn('<a href="index.html">gemm</a> / The rules', rules)
+        self.assertIn("<h1>Task <code>gemm</code>: the rules</h1>", rules)
+        self.assertIn("<title>Task gemm: the rules | svGolf</title>", rules)
+        with open(os.path.join(SVGOLF, "tasks", "gemm", "RULES.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        h2 = [title for level, title, _, _ in md.split_sections(text) if level == 2]
+        self.assertEqual(h2[0], "Contents")
+        toc = re.search(r'<aside class="doc-side"><nav class="toc"[^>]*><ul>(.*?)</ul>', rules, re.S).group(1)
+        self.assertEqual(re.findall(r'<a href="#[^"]+">(.*?)</a>', toc), h2[1:])
+        self.assertNotIn('id="contents"', rules)
+        for anchor in ("the-interface", "the-declaration", "scoring", "the-abc-script", "the-first-entries"):
+            self.assertIn(f'href="rules.html#{anchor}"', page)
+            self.assertIn(f'id="{anchor}"', rules)
+        self.assertIn('href="rules.html#the-abc-script">the rule</a>', page)          # par's script note, the board
+        self.assertIn('href="index.html#set-up-once"', rules)                           # and back to the task page
+        t = explorepage.ExploreTask("gemm", {}, {}, {"entries": []})
+        self.assertEqual(explorepage.documents(t, build.BuildError), [])
+        self.assertEqual(explorepage.rule_href(t, "the-abc-script"), "#the-abc-script")
+        for bad in ([{"file": "README.md", "label": "x"}], [{"file": "a.txt", "label": "x"}], [{"file": "A.md"}],
+                    "RULES.md", [{"file": "../A.md", "label": "x"}],
+                    [{"file": "a.md", "label": "x"}, {"file": "A.md", "label": "y"}]):
+            with self.subTest(documents=bad), self.assertRaises(build.BuildError):
+                explorepage.documents(explorepage.ExploreTask("gemm", {}, {"documents": bad}, {"entries": []}),
+                                      build.BuildError)
 
     def test_a_task_with_no_entry_has_no_score_card(self):
         import explorepage

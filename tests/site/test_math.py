@@ -46,9 +46,12 @@ needs_node = unittest.skipUnless(NODE, "needs node (the site build typesets form
 # generated `{{range}}` line is typeset too (build.py `param_range_md`): one formula per parameter and one for the
 # conditions, counted with the text that holds the placeholder.
 FORMULAS = {
-    "svgolf/tasks/gemm/README.md": 48,      # 2026-11-30: + the layout rule's c_k and {-1, +1}; + the memory in time;
-                                            # 2026-12-02: + T_BEAT in the rule that the memory buffers nothing;
-                                            # 2026-12-02, the stores: + the stores' size, - the condensed history
+    # 2026-12-02, the task text cut to what a new player needs: the README keeps the layer, its terms, the interface at
+    # a glance (+ the job's fields, the weights' timing) and the score; RULES.md, the complete rules, has every other
+    # formula of the README before, each once (the README's 48 counted "What a pass looks like" twice: the entry
+    # pages render it too, and its T_BEAT is now in RULES.md only)
+    "svgolf/tasks/gemm/README.md": 20,
+    "svgolf/tasks/gemm/RULES.md": 42,
     "svgolf/site/content/tasks/add.md": 6,
     "svgolf/site/content/tasks/fdivp.md": 4,
     "svgolf/site/content/tasks/matmul.md": 9,
