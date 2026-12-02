@@ -109,6 +109,13 @@ inner-product entries, whose loader is fip's, leave 34 to 39 beats waiting at th
 at the scored job (12,928 already at the check point of LGE 4). The × par figures in this section are those of the
 records when each entry was made; the board shows the current ones.
 
+The eighth, `n2`, by the second player, is `n1` made again under that rule: the weights of each tile are one burst of
+`E` beats, requested only when the array can take all of them, and `rd_ready` stays high through every burst, so every
+beat is taken as it is offered (at most 1 due and not taken at every check point); and every broadcast between modules
+is registered at the module boundary. 4.177 mm² × 4,509,585 cycles × 622 ps (its output stage) = 11.72 mm²·ms, 0.416 ×
+par, the best ranked entry (par at its own searched script, `n2` at the pinned one: an entry may declare its own
+script, and none has yet).
+
 The periods above are those of the current rule, in which a catalogue block's read and write times count (the rows
 gained 2 to 3 ps by their memory blocks' setup, decided 2026-11-30; par's row 3 ps, from 2,119 ps).
 

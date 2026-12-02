@@ -488,6 +488,12 @@
       "declare": "reference/n1.json",
       "player": "ember-stoat",
       "note": "n1: a player's entry (ember-stoat), the files as submitted (no generator of this repository writes them; the player's own script generated them). A design of its own on fip's inner-product identity: the weight offset by 2^15 once when it is captured, a three-stage carry-save cell of nine 6 x 6 sub-products and no carry-propagate adder, a row accumulator whose 44-bit sum is kept in five short limbs with delayed carries in its two memory blocks, a 13-stage output stage, sliced peripherals, and chunks of 4E activation vectors (512 at the scored size) with one weight burst per chunk, which halves the weight passes. The declaration's formula has the memory's time terms (1,060 characters)."
+    },
+    {
+      "sv": "reference/n2.sv",
+      "declare": "reference/n2.json",
+      "player": "ember-stoat",
+      "note": "n2: a player's entry (ember-stoat), the files as submitted (no generator of this repository writes them; the player's own script generated them). n1 re-made under the memory rule (decided 2026-12-01: the memory buffers nothing): the weights of each tile are one burst of E beats, requested only when the array can take all of them, and rd_ready stays high through every burst; every broadcast between modules is registered at the module boundary. The declaration's formula has the memory's time terms (871 characters)."
     }
   ]
 }
