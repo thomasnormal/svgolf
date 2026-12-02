@@ -1,12 +1,12 @@
 {
-  "title": "A streamed inference layer",
-  "subtitle": "Weights read from an external memory, activation vectors in, results out; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
+  "title": "An inference layer beside its memories",
+  "subtitle": "Weights read from an external memory, activations read from a store, results written to a store; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
   "notice": {"title": "A rule change is decided", "date": "2026-12-02",
              "text": "The activations will be read from a store the environment provides (read only, one segment of a vector a read, in any order), the results will be written to a store the environment provides (write only, in any order, the last write of a segment holding), and the module's ports will be grouped with packed structs from a package the task supplies; neither store counts in an entry's area, and every partial sum stays on the chip, in it. When the change lands, the published entries, made for the activation and result streams, will be listed and not ranked until they are made again. The weights' memory and its rules do not change: off chip, read in bursts, timed in picoseconds, buffering nothing. The interface, with its structs, will be on this page with the change."},
   "sections": ["The first entries", "The interface", "Scoring", "What the check does not show", "Set up (once)",
                "Checking an entry", "The golfing loop", "Submitting an entry"],
   "folded": ["What a design may use", "What a proof will have to show"],
-  "files": ["task.json", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"],
+  "files": ["task.json", "gemm_pkg.sv", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"],
   "figures": [
     {
       "name": "gemm-machine",

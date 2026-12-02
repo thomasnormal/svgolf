@@ -337,11 +337,9 @@
    "sv_sha256": "ec663a1c634a2f05d53930971181aaa9a62c11cb51cdc023e85990723474a3bb",
    "title": "The inner-product form with a carry-select row adder",
    "unranked": {
-    "bound": 2,
-    "count": 37,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 37 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation front end, its result path and its formula's fill term; its loader also predates the memory rule, up to 37 beats waiting)"
    }
   },
   {
@@ -514,11 +512,9 @@
    "sv_sha256": "e1512359e3b6ce5394c694884d7d755aa495f988e4cbd5cfa880d99e16284608",
    "title": "The inner-product form with 4-bit carry-select slices",
    "unranked": {
-    "bound": 2,
-    "count": 36,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 36 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation front end, its result path and its formula's fill term; its loader also predates the memory rule, up to 36 beats waiting)"
    }
   },
   {
@@ -691,11 +687,9 @@
    "sv_sha256": "0b77059d37671f8f45ef89dd63bad6c01bfe3058c3ab3c3508d9c5453405a13b",
    "title": "The inner-product form with a 17-bit offset cell product",
    "unranked": {
-    "bound": 2,
-    "count": 36,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 36 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation front end, its result path and its formula's fill term; its loader also predates the memory rule, up to 36 beats waiting)"
    }
   },
   {
@@ -868,11 +862,9 @@
    "sv_sha256": "3fb0787ff55c5a32583402bace158be6a990c2ed3c18ea869d929657eb9b1679",
    "title": "The inner-product form with an offset cell and 3-bit slices",
    "unranked": {
-    "bound": 2,
-    "count": 34,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 34 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation front end, its result path and its formula's fill term; its loader also predates the memory rule, up to 34 beats waiting)"
    }
   },
   {
@@ -953,11 +945,9 @@
    "sv_sha256": "1390d91ef5b084f311db6bd45d3ac6a665089629e6ed5c5d629129b535162334",
    "title": "The inner-product form with an 8-entry result FIFO and a 44-bit row add",
    "unranked": {
-    "bound": 2,
-    "count": 34,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 34 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation front end, its result path and its formula's fill term; its loader also predates the memory rule, up to 34 beats waiting)"
    }
   },
   {
@@ -1130,11 +1120,9 @@
    "sv_sha256": "9c5b8296376826d98954eba1da332348203a7510b7c13fedd2ea52bc15702a9b",
    "title": "The inner-product form with a sign-row product",
    "unranked": {
-    "bound": 2,
-    "count": 39,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 39 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation front end, its result path and its formula's fill term; its loader also predates the memory rule, up to 39 beats waiting)"
    }
   },
   {
@@ -1410,11 +1398,9 @@
    "sv_sha256": "74ad3291a4900fe2fd74ef4011ca33778c62ced6970e1e04a35dded61f0efd0b",
    "title": "Three-stage carry-save array and redundant-carry row",
    "unranked": {
-    "bound": 2,
-    "count": 40831,
-    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
     "since": "2026-12-02",
-    "why": "it leaves up to 40,831 memory beats due and not taken, at the scored job; 12,928 at the check point of LGE 4, and over the bound at every point: it takes a chunk's weights as one burst while it computes"
+    "why": "made for the streamed interface: its ports are not the task's; superseded by n2 (n1 also left up to 40,831 memory beats waiting)"
    }
   },
   {
@@ -2025,7 +2011,12 @@
    },
    "sv": "tasks/gemm/reference/n2.sv",
    "sv_sha256": "bc62f6763b7462128513159adce82e20cc96b3f0d3a43ea29a6ba8dce35eec33",
-   "title": "Boundary-registered carry-save array with zero-wait bursts"
+   "title": "Boundary-registered carry-save array with zero-wait bursts",
+   "unranked": {
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
+    "since": "2026-12-02",
+    "why": "made for the streamed interface: its ports are not the task's (to rank it again: its activation buffer banks, its result FIFO and skid slices and its formula's fill term; its schedule stays)"
+   }
   },
   {
    "checked": {
@@ -2333,7 +2324,12 @@
    },
    "sv": "tasks/gemm/reference/s1.sv",
    "sv_sha256": "237692ec4f19a05acedf947716d954d99642e362f26cb7e95259e9a850282d22",
-   "title": "One level of Strassen, one shared array"
+   "title": "One level of Strassen, one shared array",
+   "unranked": {
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
+    "since": "2026-12-02",
+    "why": "made for the streamed interface: its ports are not the task's; not made again yet (a product needs the sum of two activation segments, and the store has one read port)"
+   }
   },
   {
    "checked": {
@@ -2562,7 +2558,12 @@
    },
    "sv": "tasks/gemm/reference/s2.sv",
    "sv_sha256": "128eac78e1f62aa48b2793f4d370ca7cd9585d9cfaad4d409755b16856c0de74",
-   "title": "Two levels of Strassen, three arrays"
+   "title": "Two levels of Strassen, three arrays",
+   "unranked": {
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
+    "since": "2026-12-02",
+    "why": "made for the streamed interface: its ports are not the task's; not made again yet (a product needs the sum of two activation segments, and the store has one read port)"
+   }
   },
   {
    "checked": {
@@ -2719,7 +2720,12 @@
    },
    "sv": "tasks/gemm/reference/s2s.sv",
    "sv_sha256": "dce187aabb370de3ed4afb346447c2fc5fceafd6d87675fab5650f9bf1674d89",
-   "title": "Two levels of Strassen, one shared array"
+   "title": "Two levels of Strassen, one shared array",
+   "unranked": {
+    "rule": "the stores of 2026-12-02 (activations read from a store, results written to a write-only store, the ports grouped with packed structs)",
+    "since": "2026-12-02",
+    "why": "made for the streamed interface: its ports are not the task's; not made again yet (a product needs the sum of two activation segments, and the store has one read port)"
+   }
   }
  ],
  "task": "gemm",

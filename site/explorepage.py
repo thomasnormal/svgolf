@@ -229,6 +229,36 @@ def factors(e):
     return f"{fmt_area(s['area_um2'])} mm² × {s['cycles'] * s['period_ps'] / 1e9:.2f} ms"
 
 
+def shown(e):
+    """What an entry's board row and page show beside its score, not scored (decided 2026-12-02: the weights' port is
+    free in the score): (the weights' traffic of the scored job, in words, or None; the time of the small job, in
+    words, or None). The traffic is the beats the scored job's second run read, times the beat's 16 E bits, and the
+    passes over the job's N x N 16-bit weights that makes; the small job's time is the declared formula at the entry's
+    period (task.json `scoring.small_job`, run at the scored point too). An entry made before has neither."""
+    s = e["score"]
+    traffic = small = None
+    if isinstance(s.get("weight_beats"), int) and s.get("params") and s.get("job"):
+        bits = s["weight_beats"] * (16 << s["params"]["LGE"])
+        passes = bits / ((1 << (2 * s["job"]["lgn"])) * 16)
+        traffic = f"{bits / 1e9:.2f} Gbit of weights read, {passes:g} pass{'' if passes == 1 else 'es'}"
+    sj = s.get("small_job")
+    if isinstance(sj, dict) and isinstance(sj.get("time_ps"), int):
+        small = f"batch {sj['job']['batch']}: {sj['time_ps'] / 1e6:,.0f} µs"
+    return traffic, small
+
+
+def shown_html(e):
+    """What a board row's meta line adds for `shown` (after the date and the marks), else empty: in the meta line,
+    which wraps, not under the score, which does not."""
+    parts = [x for x in shown(e) if x]
+    return "".join(f" · {esc(x)}" for x in parts)
+
+
+SHOWN_NOTE = ("Beside each score, not scored: the weights the scored job reads (the memory's port is free in the score) "
+              "and the time of a job of 16 vectors by the entry's own formula. An entry made before 2026-12-02 has "
+              "neither.")
+
+
 def under_par(lbx, t):
     """How far the best entry is below par, as a share of par's score (a ranked page's Under par), or None."""
     b, p = best(lbx, t), lbx.par_entry(t.board)
@@ -284,21 +314,23 @@ def board_html(lbx, t, here, rel_link, writeups=()):
             out.append(page.BoardRow("", page.link(dest, code(e["name"])) + title,
                                      f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
                                                                                        if when else "")
-                                     + abc_mark(lbx, e) + stale_mark(lbx, t, e),
+                                     + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e),
                                      score_text(lbx, e), esc(factors(e)), v / worst, "par"))
             continue
         name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
         if not lbx.is_ranked(e):                          # listed after the ranked rows, with no rank and its reason
             when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + unranked_mark(lbx, e)
-            out.append(page.BoardRow("–", name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, None))
+            out.append(page.BoardRow("–", name + title, when + shown_html(e), score_text(lbx, e), esc(factors(e)),
+                                     v / worst, None))
             continue
         k += 1
         if v != prev:
             rank, prev = k, v
         lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
-        when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e)
+        when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e)
         out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, lead))
-    return page.board(out) + par_script_note(lbx, t) + board_table_html(lbx, t, here, rel_link, writeups)
+    note = f'<p class="fine" id="shown-note">{esc(SHOWN_NOTE)}</p>' if any(any(shown(e)) for e in rows) else ""
+    return page.board(out) + note + par_script_note(lbx, t) + board_table_html(lbx, t, here, rel_link, writeups)
 
 
 def par_script_note(lbx, t):

@@ -7009,8 +7009,16 @@ def entry_dashboard_html(s, xt, e, st, par_e):
                                          "ps a beat") + (esc(f"; LAT = {lat} at this period") if lat else "")))
     else:
         time_facts.append(("memory", "in cycles, under the earlier memory rule"))
+    traffic, small = explorepage.shown(e)          # beside the score, not scored (decided 2026-12-02)
+    if traffic:
+        time_facts.append(("weights read", esc(f"{traffic.replace(' of weights read', '')}, by the scored job (not "
+                                               "scored: the port is free)")))
+    if small:
+        sj = sc["small_job"]
+        time_facts.append(("small job", esc(f"{small} (N = {1 << sj['job']['lgn']:,}; "
+                                            f"{thin(sj['cycles'])} cycles by the formula, not scored)")))
     used = {"area_e5um2", "area_um2", "cells", "flops", "sram_area_um2", "sram_bits", "cycles", "cycles_measured",
-            "period_ps", "time_ps", "module_period_ps", "declared_period_ps"}
+            "period_ps", "time_ps", "module_period_ps", "declared_period_ps", "weight_beats"}
     score_facts = [("score", esc(f"{exact} µm² × {thin(sc['cycles'])} cycles × {thin(sc['period_ps'])} ps"))]
     if sc.get("version"):
         score_facts.append(("composed by", code(sc["version"])))

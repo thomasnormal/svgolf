@@ -527,7 +527,8 @@ class ExplorePages(unittest.TestCase):
                 if e.get("par"):
                     self.assertIn("par , the bar to beat: never ranked", text_of(compare))
                 elif not xb.is_ranked(e):                 # no rank of its own; its neighbours are ranked entries
-                    self.assertIn(f"not ranked ({xb.unranked_count(e)}): it fails", text_of(compare))
+                    n = xb.unranked_count(e)                   # with the measured count when the mark has one
+                    self.assertIn(f"not ranked ({n}): it fails" if n else "not ranked : it fails", text_of(compare))
                     self.assertNotIn("by score on the exploration board Pareto", text_of(compare))
                     self.assertIn("this entry, not ranked", text_of(compare))
                 else:
@@ -644,6 +645,32 @@ class ExplorePages(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.out, "data", "tasks", "gemm.json")))
         self.assertNotIn("gemm", self.read("latest.html"))
         self.assertFalse(os.path.exists(os.path.join(self.out, "tasks", "gemm")))           # no page among the tasks' pages
+
+    def test_the_weights_traffic_and_the_small_job_stand_beside_the_score(self):
+        """Decided 2026-12-02: the memory's port is free in the score, so the board shows under each score the weights
+        the scored job read and the time of a small job (task.json `scoring.small_job`), neither scored; an entry made
+        before has neither. Its page has both among the Time facts."""
+        import explorepage
+        for t in self.tasks:
+            board = xb.load(t)
+            page = self.read(f"explore/{t}/index.html")
+            m = re.search(r'<section class="card[^"]*" id="board">(.*?)</section>', page, re.S)
+            for e in board["entries"]:
+                traffic, small = explorepage.shown(e)
+                with self.subTest(entry=e["name"]):
+                    self.assertEqual(traffic is None, "weight_beats" not in e["score"])
+                    self.assertEqual(small is None, "small_job" not in e["score"])
+                    if traffic:
+                        sc = e["score"]
+                        bits = sc["weight_beats"] * (16 << sc["params"]["LGE"])
+                        self.assertIn(f"{bits / 1e9:.2f} Gbit of weights read", traffic)
+                        self.assertIn(" ".join(traffic.split()), text_of(m.group(1)))
+                        self.assertIn("weights read", text_of(self.entry_html(t, e)))
+                    if small:
+                        self.assertEqual(e["score"]["small_job"]["job"], xb.task_scoring(t)["small_job"])
+                        self.assertIn(" ".join(small.split()), text_of(m.group(1)))
+                        self.assertIn("small job", text_of(self.entry_html(t, e)))
+            self.assertEqual('id="shown-note"' in page, any(any(explorepage.shown(e)) for e in board["entries"]))
 
     def test_a_board_whose_file_changed_fails_the_build(self):
         site = build.Site(build.load_config())
