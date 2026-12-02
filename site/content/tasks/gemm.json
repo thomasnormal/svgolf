@@ -2,10 +2,8 @@
   "title": "An inference layer beside its memories",
   "subtitle": "Weights read from an external memory, activations read from a store, results written to a store; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
   "notice": {"title": "The stores are in force", "date": "2026-12-02",
-             "text": "Since 2026-12-02 the activations are read from a read-only store and the results written to a write-only store, both the environment's and outside an entry's area, and the ports are grouped with packed structs from the task's package ([the interface](#the-interface)); every partial sum stays on the chip, in the area, and the weights' memory and its rules are unchanged. The references par and fip were made again (17.22 and 22.04 mm²·ms); every entry made before, the Strassen references included, is listed and not ranked until it is made again, its reason on its row ([the first entries](#the-first-entries)). Beside each score the board now shows, not scored, the weights the scored job reads and the time of a job of 16 vectors."},
-  "sections": ["The first entries", "The interface", "Scoring", "What the check does not show", "Set up (once)",
-               "Checking an entry", "The golfing loop", "Submitting an entry"],
-  "folded": ["What a design may use", "What a proof will have to show"],
+             "text": "Since 2026-12-02 the activations are read from a store and the results written to one, both outside the entry's area ([the interface](#the-interface)); par and fip were made again, and every entry made before is listed, not ranked, until it is made again."},
+  "sections": ["The interface", "Scoring", "Start here", "What the check does not show", "The rules"],
   "documents": [{"file": "RULES.md", "label": "The rules"}],
   "files": ["task.json", "gemm_pkg.sv", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"],
   "figures": [
