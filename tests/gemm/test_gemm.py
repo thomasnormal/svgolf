@@ -8,6 +8,7 @@ The simulation tests need Verilator 5 and a C++ compiler and are SKIPPED without
 reference `par` with one edit, and must be refused by the check that is there for it:
   a dropped weight sign and a wrong rounding      refused by the results
   a schedule that depends on the activations      refused by the data-independence check (its results are right)
+  a read whose issue depends on the activations   refused by the data-independence check (its results are right)
   a schedule that waits on all-zero weight beats  refused by the data-independence check: its second data set is of
                                                   another kind (two identity matrices would agree)
   an output stage wrong at one shift              refused by the results of the sweep (a job per shift)
@@ -21,6 +22,16 @@ The memory timed in picoseconds (decided 2026-11-30), measured on par at (LGE, L
   par's formula without its time terms            refused by the cycle check at a slow memory
   the same at the scored job, period < T_BEAT     refused by the run of the scored job
   a formula fitted to the checked jobs            refused at a fixed identity job (the board's FIFO term at LGE 2)
+The two stores (decided 2026-12-02), on par with one edit each:
+  reads in reverse vector order, writes forward   passes: any order, both stores, every point and memory timing
+  a vector used without its read                  refused by the results: the store drives garbage then
+  every segment written twice, a wrong word first passes: a segment holds its last write
+  one segment never written                       refused at job_done: never written in the job
+  job_done one cycle before the last write        refused: a write with no job in progress, a segment never written
+  a read between jobs (read-ahead)                refused: a read with no job in progress
+  job_ready held high through the job             passes: the environment offers a job only after job_done
+  (reading the result store back, writing the activation store, a second read port: no such port exists; a design
+  that declares one fails the port check, tests/checker/test_explore.py)
 """
 import copy
 import importlib.util
@@ -474,6 +485,16 @@ class Simulation(unittest.TestCase):
         msg = self.refused("datadep", self.held_once("x_data[0]"))
         self.assertIn("the schedule depends on the data", msg)
 
+    def test_a_read_that_depends_on_the_activations_is_refused_by_the_independence_check(self):
+        """One more read of the activation store, inside the job, when the data of the last read has bit 0 set:
+        the reads are the schedule too (decided 2026-12-02)."""
+        old = "        M_TILE: begin\n          if (start_pass) begin"
+        text = self.edit(old, "        M_TILE: begin\n          if (~start_pass & ~x_rd & x_data[0]) begin\n"
+                              "            x_rd   <= 1'b1;\n            x_addr <= {vbase, cc};\n          end\n"
+                              "          if (start_pass) begin")
+        msg = self.refused("readdep", text)
+        self.assertIn("the schedule depends on the data", msg)
+
     def test_a_schedule_keyed_on_zero_weight_beats_is_refused_by_the_independence_check(self):
         """One more cycle before a pass when the tile's last beat is all zero. Two identity matrices agree on those
         beats; the second data set is of another kind, so the two runs part."""
@@ -672,6 +693,77 @@ class Simulation(unittest.TestCase):
             with self.subTest(point=p["params"]):
                 self.assertIsNotNone(p["held_max"])
                 self.assertLessEqual(p["held_max"], explore.hold_bound(TASK))
+
+    # ---- the two stores (decided 2026-12-02)
+    NOCYC = {"cycles": None, "layout": None}
+
+    def test_reads_and_writes_in_any_order_pass(self):
+        """par reading each pass's vectors in reverse order (the accumulator at address a holds vector c-1-a) and
+        reading them out from the top address down, so that its writes go forward: right in both stores' any order."""
+        t = self.par
+        for old, new in (("            x_addr  <= {vbase, cc};", "            x_addr  <= {vbase + 16'(cnt) - 16'd1, cc};"),
+                         ("          x_addr <= {vbase + 16'(rv), cc};",
+                          "          x_addr <= {vbase + 16'(cnt) - 16'd1 - 16'(rv), cc};"),
+                         ("          r_v   <= rv[VW-1:0];", "          r_v   <= VW'(cnt - 1'b1 - rv);")):
+            self.assertEqual(t.count(old), 1, old)
+            t = t.replace(old, new)
+        self.check("order", t, self.NOCYC, task=small_task(points=4, seeds=2, timings=[FULL, SLOW15, SLOW25,
+                                                                                       [1652, 100, 1875]]))
+
+    def test_data_used_without_a_read_is_wrong(self):
+        """The activation store's output is defined only in the cycle after a read: par that skips the read of each
+        pass's second vector (its address still set) computes with the garbage the store drives instead."""
+        msg = self.refused("noread", self.edit("          x_rd   <= 1'b1;\n          x_addr <= {vbase + 16'(rv), cc};",
+                                               "          x_rd   <= (rv != (VW+1)'(1));\n"
+                                               "          x_addr <= {vbase + 16'(rv), cc};"), self.NOCYC)
+        self.assertTrue("the reference is" in msg or "SRAM-RULE" in msg, msg)
+
+    def twice(self):
+        """par whose read-out issues a segment every other cycle and writes each segment twice: in the cycle before
+        its value leaves the output stage the inverted word, then the value."""
+        t = self.par
+        for old, new in (("        M_RO: begin                                  // the result store never refuses a write: one a cycle\n",
+                          "        M_RO: if (~r_rd) begin\n"),
+                         ("  assign y_wr   = t_valid[5];\n  assign y_addr = t_tag[5*21 +: 21];\n  assign y_data = ya;\n",
+                          "  assign y_wr   = t_valid[5] | t_valid[4];\n"
+                          "  assign y_addr = t_valid[4] ? t_tag[4*21 +: 21] : t_tag[5*21 +: 21];\n"
+                          "  assign y_data = t_valid[4] ? ~ya : ya;\n")):
+            self.assertEqual(t.count(old), 1, old)
+            t = t.replace(old, new)
+        return t
+
+    def test_a_segment_holds_its_last_write(self):
+        self.check("twice", self.twice(), self.NOCYC)
+
+    def test_a_segment_never_written_is_refused_at_job_done(self):
+        msg = self.refused("skip", self.edit("  assign y_wr   = t_valid[5];",
+                                             "  assign y_wr   = t_valid[5] & (t_tag[5*21 +: 21] != 21'd1);"), self.NOCYC)
+        self.assertIn("were never written in the job (first: vector 0, segment 1)", msg)
+
+    def test_a_job_done_before_the_last_write_is_refused(self):
+        """job_done in the cycle before the job's last write (the read-out pipeline's last two stages not yet empty):
+        that write comes with no job in progress, and at job_done its segment was not written."""
+        msg = self.refused("early", self.edit("          if (~r_rd & (t_valid == 6'd0)) begin",
+                                              "          if (~r_rd & (t_valid[2:0] == 3'd0)) begin"), self.NOCYC)
+        self.assertIn("with no job in progress (after the job's job_done)", msg)
+        self.check("on_time", self.edit("          if (~r_rd & (t_valid == 6'd0)) begin",       # in the write's cycle
+                                        "          if (~r_rd & (t_valid[3:0] == 4'd0)) begin"), self.NOCYC)
+
+    def test_a_read_between_jobs_is_refused(self):
+        """Read-ahead across the job boundary: a read of the activation store while no job is in progress (the next
+        job's activations are not there yet: the store holds a job's only while it is in progress)."""
+        msg = self.refused("ahead", self.edit("          end else\n            job_ready <= 1'b1;\n",
+                                              "          end else begin\n            job_ready <= 1'b1;\n"
+                                              "            x_rd      <= 1'b1;\n            x_addr    <= '0;\n"
+                                              "          end\n"), self.NOCYC)
+        self.assertIn("read the activation store (vector 0, segment 0) with no job in progress", msg)
+
+    def test_the_environment_offers_a_job_only_after_job_done(self):
+        """par with job_ready high through the whole job: had the environment offered the next job before job_done,
+        par would take it as a transfer outside M_IDLE and lose it (the run would time out); it passes."""
+        text = self.edit("          if (job_valid & job_ready) begin\n            job_ready <= 1'b0;",
+                         "          if (job_valid & job_ready) begin\n            job_ready <= 1'b1;")
+        self.check("readyhigh", text)
 
     def test_without_a_formula_the_check_reports_the_measured_cycles(self):
         rec = self.check("nocycles", self.par, {"cycles": None, "layout": None})
