@@ -139,10 +139,66 @@ class Explore(unittest.TestCase):
         self.assertNotIn("extract", res["stages"])
 
     def test_another_port_width_is_refused_at_extract(self):
-        sv = self.design("wide.sv", "  output logic [4:0]             y_row,", "  output logic [5:0]             y_row,")
+        sv = self.design("wide.sv", "  output gemm_pkg::seg_t         y_addr,", "  output logic [21:0]            y_addr,")
         rc, res, err = run_check(TASK, sv, "--unproved", "--declare", PAR_DECL, "--no-score")
         self.assertEqual((rc, res["stage"]), (1, "extract"), err)
-        self.assertIn("`y_row` is 6 bits wide, the task's is 5 bits", res["errors"][0])
+        self.assertIn("`y_addr` is 22 bits wide, the task's is 21 bits", res["errors"][0])
+
+    def test_a_struct_port_may_be_a_plain_vector_of_its_width(self):
+        """The check compares names, directions and widths: a port declared as a vector of the struct's width carries
+        the same bits in the same order (the package's field order is the layout). Shown on a design that passes the
+        port check and is refused at the next stage, for a banned operator."""
+        with open(PAR) as fh:
+            text = fh.read()
+        for old, new in (("  output gemm_pkg::seg_t         y_addr,", "  output logic [20:0]            y_addr,"),
+                         ("            lgq   <= 3'(job.lgn - 4'(LGE));",
+                          "            lgq   <= 3'((job.lgn - 4'(LGE)) / job.lgn[1:0]);")):
+            self.assertEqual(text.count(old), 1, old)
+            text = text.replace(old, new)
+        sv = os.path.join(self.tmp, "plain.sv")
+        with open(sv, "w") as fh:
+            fh.write(text)
+        rc, res, err = run_check(TASK, sv, "--unproved", "--declare", PAR_DECL, "--no-score")
+        self.assertEqual((rc, res["stage"]), (1, "banlist"), err)
+        self.assertEqual(len(res["stages"]["extract"]["points"]), 5)          # the port check passed at every point
+
+    def test_a_port_the_stores_do_not_have_is_refused_at_extract(self):
+        """Decided 2026-12-02: the result store has no read path, the activation store no write path, and each store
+        one port. A design cannot read results back, write activations or read two segments a cycle: it has no port
+        for it, and a design that declares one is refused by the port check, by name."""
+        for name, old, new, words in (
+                ("readback.sv", "  output logic                   y_wr,",
+                 "  input  logic [16*(1<<LGE)-1:0] y_q,\n  output logic                   y_wr,", "y_q"),
+                ("xwrite.sv", "  output logic                   x_rd,",
+                 "  output logic                   x_wr,\n  output logic                   x_rd,", "x_wr"),
+                ("tworeads.sv", "  input  logic [16*(1<<LGE)-1:0] x_data,",
+                 "  input  logic [16*(1<<LGE)-1:0] x_data,\n  output gemm_pkg::seg_t         x_addr2,", "x_addr2")):
+            with self.subTest(design=name):
+                rc, res, err = run_check(TASK, self.design(name, old, new), "--unproved", "--declare", PAR_DECL,
+                                         "--no-score")
+                self.assertEqual((rc, res["stage"]), (1, "extract"), err)
+                self.assertIn("its ports are not the task's", res["errors"][0])
+                self.assertIn(f"'{words}'", res["errors"][0])
+
+    def test_an_interface_is_refused_at_the_source_gate(self):
+        """Decided 2026-12-02: an exploration task's design declares no SystemVerilog interface or modport (the
+        pinned Yosys reads a module with interface ports alone without an error, as implicit one-bit wires);
+        refused by name before anything runs."""
+        sv = self.design("ifc.sv", "module gemm #(", "interface bus_if;\n  logic v;\n  modport m (input v);\n"
+                         "endinterface\nmodule gemm #(")
+        rc, res, err = run_check(TASK, sv, "--unproved", "--declare", PAR_DECL, "--no-score")
+        self.assertEqual((rc, res["stage"]), (1, "source"), err)
+        self.assertIn("`interface`", res["errors"][0])
+        self.assertIn("`modport`", res["errors"][0])
+        self.assertNotIn("extract", res["stages"])
+
+    def test_the_tasks_package_is_not_the_designs(self):
+        with open(os.path.join(TASK, "gemm_pkg.sv")) as fh:
+            pkg = fh.read()
+        sv = self.design("ownpkg.sv", "module gemm #(", pkg + "module gemm #(")
+        rc, res, err = run_check(TASK, sv, "--unproved", "--declare", PAR_DECL, "--no-score")
+        self.assertEqual((rc, res["stage"]), (1, "source"), err)
+        self.assertIn("declares the package `gemm_pkg`, which the task provides", res["errors"][0])
 
     def test_another_parameter_is_refused_at_extract(self):
         sv = self.design("param.sv", "module gemm #(parameter int LGE = 2, parameter int LAT = 3) (",
@@ -152,8 +208,8 @@ class Explore(unittest.TestCase):
         self.assertIn("must have exactly the parameters ['LGE', 'LAT']", res["errors"][0])
 
     def test_a_banned_operator_is_refused(self):
-        sv = self.design("div.sv", "            lgq   <= 3'(job_lgn - 4'(LGE));",
-                         "            lgq   <= 3'((job_lgn - 4'(LGE)) / job_lgn[1:0]);")
+        sv = self.design("div.sv", "            lgq   <= 3'(job.lgn - 4'(LGE));",
+                         "            lgq   <= 3'((job.lgn - 4'(LGE)) / job.lgn[1:0]);")
         rc, res, err = run_check(TASK, sv, "--unproved", "--declare", PAR_DECL, "--no-score")
         self.assertEqual((rc, res["stage"]), (1, "banlist"), err)
 

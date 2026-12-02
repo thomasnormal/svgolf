@@ -1861,7 +1861,10 @@ def lifted_sentence(lifted, unproved=False):
 # The EXPLORATION kind (`explore-stream`: tasks/gemm, 2026-11-25): a task that has no trusted statement yet. Only
 # `--unproved` runs exist for it; nothing of it is ever accepted, and its entries are shown on an exploration board,
 # apart from proved records. The stages, in order (README.md, "Exploration tasks"):
-#   source         the source gate, with the clocked rules (one clock, rising edge, synchronous reset)
+#   source         the source gate, with the clocked rules (one clock, rising edge, synchronous reset) and no
+#                  SystemVerilog interface or modport (srcgate.py item 8, 2026-12-02); the task's package of port types
+#                  (task.json `package`, 2026-12-02) gated too, and not declared by the design: every later stage
+#                  reads it before the design (the extractor: its text on one line, then the design's)
 #   declare        the entry's declaration (`--declare`): the steady-state cycle formula, the memory layout, the
 #                  optional clock period and the optional ABC script (score/abc_script.py: checked here, before
 #                  anything runs; the hier stage's synthesis runs it for every module, absent: the pinned script)
@@ -1880,7 +1883,8 @@ def lifted_sentence(lifted, unproved=False):
 #                  the same result runs on the gate NETLIST the pinned passes write (hierarchy kept, as scored) at
 #                  the points marked `netlist`; and at the scored parameters the SCORED JOB itself, twice, with
 #                  identity weights: its results, and its measured cycles against the declared formula
-#   score          the composed score: area x cycles x the effective period (labelled `composed`)
+#   score          the composed score: area x cycles x the effective period (labelled `composed`); beside it, not
+#                  scored (2026-12-02), the weights' beats the scored job read and the small job's time
 # NOT run for this kind: the Lean stages (trusted, design, solution, verify, axioms). ls-sv has not loaded the design.
 EXPLORE_KINDS = ("explore-stream",)
 EXPLORE_NOTE = ("--unproved: every check of an exploration task passed (source, declare, extract, banlist, fourstate, "
@@ -1897,7 +1901,7 @@ def explore_ports_task(task, point):
     return {"ports": {"inputs": at(task["ports"]["inputs"]), "outputs": at(task["ports"]["outputs"])}}
 
 
-def scored_hier(task, sv, top, declared, work, log, script=None):
+def scored_hier(task, srcs, top, declared, work, log, script=None):
     """The composed columns at the scored parameters, whose LAT depends on the effective period, which depends on the
     composed period those parameters give: synthesize at LAT = ceil(T_LAT / P0) (P0 the declared period, else T_BEAT),
     take P = max(declared, composed); when P gives another LAT, synthesize again there and require the same LAT back
@@ -1911,7 +1915,7 @@ def scored_hier(task, sv, top, declared, work, log, script=None):
         stage_start("hier", "the pinned passes on every module at " + point_str(params) + ", hierarchy kept "
                     "(minutes)")
         try:
-            cols = hier.score_design([sv], top, params, os.path.join(work, f"hier{k or ''}"), progress=log,
+            cols = hier.score_design(list(srcs), top, params, os.path.join(work, f"hier{k or ''}"), progress=log,
                                      script=script)
         except hier.RuleError as e:
             raise Reject("hier", str(e) + " (README.md, \"Exploration tasks\": the hierarchy rule)", findings=e.findings)
@@ -1955,6 +1959,30 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     with open(sv, "w", newline="") as fh:
         fh.write(canon)
     st["source"]["canonical_sha256"] = sha256_file(sv)
+    # the task's package of port types (task.json `package`, decided 2026-12-02 for gemm): every tool reads it before
+    # the design; the design uses it as it is. The extractor reads one file: the package's text on ONE line, then the
+    # design's, so that every line number it reports is the design's own
+    try:
+        pkg_src = explore.package_path(task_dir, task)
+    except explore.InfraError as e:
+        raise RuntimeError(str(e))
+    pkg, ext_sv = None, sv
+    if pkg_src is not None:
+        pname = explore.package_name(pkg_src)
+        if pname in explore.declared_packages(canon, shown):
+            raise Reject("source", f"the design declares the package `{pname}`, which the task provides "
+                         f"({task.get('package')}): the check reads the task's own before the design; use it as it is")
+        pcanon, pfind = envelope.gate(pkg_src, name=os.path.basename(pkg_src))
+        if pfind:
+            raise RuntimeError(f"the task's package {task.get('package')} does not pass the source gate: {pfind[:3]}")
+        pkg = os.path.join(stage, os.path.basename(pkg_src))
+        with open(pkg, "w", newline="") as fh:
+            fh.write(pcanon)
+        ext_sv = os.path.join(stage, "design_with_package.sv")
+        with open(ext_sv, "w", newline="") as fh:
+            fh.write(" ".join(pcanon.split()) + " " + canon)
+        st["source"]["package"] = {"path": task.get("package"), "name": pname, "sha256": sha256_file(pkg_src)}
+    srcs = ([pkg] if pkg else []) + [sv]
     # the declaration
     try:
         oracle = explore.load_oracle(task_dir, task)
@@ -1993,7 +2021,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         env_path = os.path.join(stage, f"design_{k}.sv.json")
         stage_start("extract", "the pinned extractor at " + point_str(pt))
         try:
-            proc, _ = envelope.run_extractor(sv, top, [pt], env_path)
+            proc, _ = envelope.run_extractor(ext_sv, top, [pt], env_path)
         except envelope.InfraError as e:
             raise RuntimeError(str(e))
         if proc.returncode != 0 or not os.path.exists(env_path):
@@ -2030,15 +2058,15 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     # the extractor, the banlist's front check, the simulation and the hierarchy-kept synthesis
     small = [p for p, pt in zip(points, task["explore"]["points"]) if pt.get("static", True)]
     ops, _ = banlist.task_banlist(dict(task, scoring={"params": points[0]}))
-    front, diags = banlist.front_check([sv, sram], top, ops, points)
-    back = banlist.backstop_check([sv, sram], top, ops, small)
+    front, diags = banlist.front_check(srcs + [sram], top, ops, points)
+    back = banlist.backstop_check(srcs + [sram], top, ops, small)
     front, back, diags = ([f.replace(sv, shown) for f in xs] for xs in (front, back, diags))
     st["banlist"] = {"operators": ops, "front": front, "backstop": back, "diagnostics": diags}
     if front or back or diags:
         raise Reject("banlist", f"banned run-time operators (or the design does not elaborate): {(front + back + diags)[:6]}")
     stage_start("fourstate", "the 4-state rules at " + " ".join(point_str(p) for p in small))
     try:
-        fs = fourstate.check_points([sv, sram], top, small)
+        fs = fourstate.check_points(srcs + [sram], top, small)
     except fourstate.InfraError as e:
         raise RuntimeError(f"fourstate: {e}")
     fs["findings"] = [f.replace(os.path.realpath(sv), shown).replace(sv, shown) for f in fs["findings"]]
@@ -2053,7 +2081,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         # the scored parameters, hierarchy kept: the rule, the composed area and the modules' periods; LAT follows
         # from the effective period, the larger of the declared one and the composed one (decided 2026-11-30)
         try:
-            cols, sparams, period = scored_hier(task, sv, top, declared, work, log, script)
+            cols, sparams, period = scored_hier(task, srcs, top, declared, work, log, script)
         except Reject as r:
             if r.info.get("findings") is not None:
                 st["hier"] = {"rule": "fails", "findings": r.info["findings"][:20]}
@@ -2072,7 +2100,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
             p = dict(pt["params"])
             stage_start("hier", "the pinned passes, hierarchy kept, at " + point_str(p) + " (the simulated netlist)")
             try:
-                nl, facts = hier.synthesize([sv], top, p, os.path.join(work, f"net_{k}"), script=script)
+                nl, facts = hier.synthesize(srcs, top, p, os.path.join(work, f"net_{k}"), script=script)
             except hier.HierError as e:
                 raise Reject("hier", f"at {point_str(p)}: {e}")
             netlists[explore.point_text(p)] = nl
@@ -2118,6 +2146,18 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
                         "abc_script": script, "abc_script_sha256": st["declare"]["abc_script_sha256"],
                         "area_x_time_um2s": cols["area_e5um2"] * cycles * period / 1e5 / 1e12,
                         "ranked": []}
+        # shown beside the score, not scored (decided 2026-12-02): the weights' traffic of the scored job, the beats
+        # its second run read (the memory's port is free), and the time of a small job (task.json
+        # `scoring.small_job`) by the declared formula at the effective period, run at the scored point too
+        if ran[0].get("weight_beats") is not None:
+            res["score"]["weight_beats"] = ran[0]["weight_beats"]
+        small = task["scoring"].get("small_job")
+        if small:
+            sc = explore.cycles_at(declare, sparams, small["lgn"], small["batch"], memory)
+            rows = [r for p in st["explore"]["points"] if p.get("scored_job") for r in p.get("draws") or []
+                    if (r["lgn"], r["batch"]) == (small["lgn"], small["batch"]) and r.get("memory") == memory]
+            res["score"]["small_job"] = {"job": dict(small), "cycles": sc, "time_ps": sc * period,
+                                         "cycles_measured": rows[0]["measured"][0] if rows else None}
     res["stage"] = "unproved"
     res.setdefault("notes", []).append(EXPLORE_NOTE.format(score=", hier, explore, score" if do_score else ", explore"))
     res["unproved_ok"] = True

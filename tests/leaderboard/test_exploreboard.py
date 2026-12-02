@@ -87,6 +87,16 @@ class Board(unittest.TestCase):
         self.assertEqual(xb.abc_script_of(e), "strash; dc2; &get -n")
         self.assertEqual(e["score"]["abc_script_sha256"], "ab" * 32)
 
+    def test_an_entry_keeps_what_is_shown_beside_its_score(self):
+        """2026-12-02: the weights' beats the scored job read and the small job's time (shown, not scored); an entry
+        made before has neither, and its score is unchanged by them."""
+        self.assertNotIn("weight_beats", self.entry()["score"])
+        small = {"job": {"lgn": 12, "batch": 16}, "cycles": 363735, "time_ps": 382649220, "cycles_measured": 363735}
+        self.result["score"].update(weight_beats=1048576, small_job=small)
+        e = self.entry()
+        self.assertEqual((e["score"]["weight_beats"], e["score"]["small_job"]), (1048576, small))
+        self.assertEqual(xb.score_value(e), 400000050000 * 4600000 * 2100)
+
     def test_what_add_refuses(self):
         def bad(change):
             r = copy.deepcopy(self.result)
