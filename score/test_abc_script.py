@@ -151,10 +151,14 @@ class Parse(unittest.TestCase):
             self.assertIn(f"| `{cmd}` |", table)
 
     def test_the_generated_table_is_the_committed_one(self):
-        """score/abc_allowed.md is `abc_script.py --table`'s output (the task README links it)."""
+        """score/abc_allowed.md is `abc_script.py --table`'s output (the task's rules link it), and it links the rule
+        itself: the section "The ABC script" of tasks/gemm/RULES.md (2026-12-02; before, the task README's Scoring)."""
         with open(os.path.join(HERE, "abc_allowed.md"), encoding="utf-8") as fh:
             self.assertEqual(fh.read(), abc_script.table_file(),
                              "python3.12 score/abc_script.py --table > score/abc_allowed.md")
+        self.assertIn("([the task's rule](../tasks/gemm/RULES.md#the-abc-script))", abc_script.table_file())
+        with open(os.path.join(HERE, "..", "tasks", "gemm", "RULES.md"), encoding="utf-8") as fh:
+            self.assertIn("\n### The ABC script\n", fh.read())
 
 
 def have_yosys():
