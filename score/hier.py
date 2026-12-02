@@ -74,6 +74,11 @@ VERSION = "composed_asap7_v3"          # v2 (2026-11-30): a catalogue block's pi
 #                                        v3 (2026-12-02): stage 2 runs every module in a Yosys of its own
 JOBS_ENV = "SVGOLF_HIER_JOBS"           # how many modules stage 2 synthesizes at once
 JOBS_DEFAULT = 2
+# the wall clock one module's Yosys run in stage 2 may take, and each step of its equivalence check: three times the
+# flow's 1,800 s (score.YOSYS_TIMEOUT_S, the bound of one flat run), as for the scored point's simulations
+# (task.json `run_seconds`). Measured 2026-12-02 on a shared machine at a load of 125: s2s's skew stage did not finish
+# its synthesis in 1,800 s; s2's took 973 s and its equivalence check 962 s at a load of 100 to 110.
+MODULE_TIMEOUT_S = 5400
 CANON_HIER = os.path.join(HERE, "canon_hier.ys")
 SEQ_HIER = os.path.join(HERE, "svgolf_seq_hier.ys")
 SRAM_TABLE = os.path.join(HERE, "sram_asap7.json")
@@ -243,9 +248,9 @@ def equivalence(yosys, name, d, scored, sat_s=None, netlist_text=None):
     if re.search(r"[\s,;'\"]", status):
         raise HierError(f"module {shown}: the work directory's path {status!r} cannot be named in an ABC script")
     try:
-        score.run_yosys(yosys, gold_script(scored, before), d, "equiv_gold")
+        score.run_yosys(yosys, gold_script(scored, before), d, "equiv_gold", timeout=MODULE_TIMEOUT_S)
         score.run_yosys(yosys, EQUIV_MITER.format(before=before, after=after, cut=cut, top=name, outcmp="")
-                        + EQUIV_ABC.format(status=status), d, "equiv_abc")
+                        + EQUIV_ABC.format(status=status), d, "equiv_abc", timeout=MODULE_TIMEOUT_S)
         if os.path.isfile(status):
             abc = abc_verdict(status)
         else:
@@ -402,7 +407,7 @@ def synth_module(yosys, name, text, d, script=None, equiv=False, raw_abc=None):
     t0 = time.time()
     shown = show(name.lstrip("\\"))
     try:
-        score.run_yosys(yosys, script, d, "synth")
+        score.run_yosys(yosys, script, d, "synth", timeout=MODULE_TIMEOUT_S)
     except score.ScoreError as e:
         said = str(e)
         oom, words = _memory_error(said, f" on module {shown}")
