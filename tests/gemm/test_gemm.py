@@ -74,8 +74,8 @@ def small_task(points=1, seeds=2, timings=None, draws=0):
 
 
 FULL, PORT, SLOW15, SLOW25 = [1000, 0, 1000], [1000, 0, 400], [1000, 0, 1500], [1000, 300, 2500]
-PAR_AT_23 = {  # par's six cycle shapes at (2, 3) under each timing: measured in the round that decided the rule
-    "full": [32, 36, 69, 173, 449, 689], "slow15": [34, 38, 75, 183, 499, 801], "slow25": [37, 41, 84, 198, 574, 969]}
+PAR_AT_23 = {  # par's six cycle shapes at (2, 3) under each timing: measured when the stores came (2026-12-02)
+    "full": [33, 37, 70, 112, 262, 674], "slow15": [35, 39, 76, 114, 276, 788], "slow25": [38, 42, 85, 121, 315, 959]}
 
 
 def untimed(formula):
@@ -168,7 +168,7 @@ class Oracle(unittest.TestCase):
 
     def test_the_environment_drives_garbage_on_idle_lines(self):
         tb = read("tasks/gemm/env/tb.sv")
-        for line in ("if (!e_rdv) e_rdd = garbage(lfsr);", "if (!e_xv) e_xd = garbage(", "if (!e_jv) begin"):
+        for line in ("if (!e_rdv) e_rdd = garbage(lfsr);", "e_xd = x_ok ? xs[x_at] : garbage(", "if (!e_jv) begin"):
             self.assertIn(line, tb)
 
     def test_a_malformed_layout_is_refused(self):
@@ -234,7 +234,8 @@ class Memory(unittest.TestCase):
         for lgn, batch, mem in a + b:
             q = lgn - point["LGE"]
             self.assertTrue(0 <= q <= 5 and 1 <= batch and batch << (2 * q) <= max(work, 1 << (2 * q)))
-            self.assertLessEqual(2 * batch << q, 1 << 14)
+            self.assertLessEqual(batch << q, min(1 << 14, ORACLE.STORE_SEGS))   # one job's activations: the two runs
+            #                                                                    of an identity job share them
             self.assertIn(mem, timings)
         lge4 = next(p for p in TASK["explore"]["points"] if p["params"]["LGE"] == 4)
         p4, t4, s4 = explore.point_setup(TASK, lge4, 2000)
@@ -337,10 +338,41 @@ class Files(unittest.TestCase):
                                    2 * (job["batch"] << (job["lgn"] - sp["LGE"])))
 
     def test_the_readme_shows_the_task_jsons_ports(self):
+        """The README's interface: the package file verbatim (its field order is the bit layout), then the module,
+        each port of task.json with its type or width, in the same order per direction; each struct's width in
+        task.json is the sum of its fields' (decided 2026-12-02)."""
+        import re
         readme = read("tasks/gemm/README.md")
+        pkg = read(os.path.join("tasks", "gemm", TASK["package"]))
+        self.assertIn("```systemverilog\n" + pkg + "```", readme)
+        block = re.search(r"```systemverilog\n(module gemm .*?\);)\n```", readme, re.S).group(1)
+        got = {"input": [], "output": []}
+        for d, typ, names in re.findall(r"^\s*(input|output)\s+(gemm_pkg::\w+|logic(?:\s*\[[^\]]+\])?)\s+([\w, ]+?),?\s*(?://.*)?$",
+                                        block, re.M):
+            got[d] += [(n.strip(), typ) for n in names.split(",") if n.strip()]
+        for d, key in (("input", "inputs"), ("output", "outputs")):
+            self.assertEqual([n for n, _ in got[d]], [p["name"] for p in TASK["ports"][key]])
+            for (n, typ), p in zip(got[d], TASK["ports"][key]):
+                self.assertEqual(typ if typ.startswith("gemm_pkg::") else None, p.get("type"), n)
+        widths = {}
+        for name, body in re.findall(r"typedef struct packed \{(.*?)\}\s*(\w+);", pkg, re.S)[:0] or \
+                [(m.group(2), m.group(1)) for m in re.finditer(r"typedef struct packed \{(.*?)\}\s*(\w+);", pkg, re.S)]:
+            widths[name] = sum((int(a) - int(b) + 1) * len([x for x in names.split(",") if x.strip()])
+                               for a, b, names in re.findall(r"logic \[(\d+):(\d+)\]\s+([\w, ]+);", body))
+        self.assertEqual(widths, {"job_t": 90, "burst_t": 56, "seg_t": 21})
         for p in TASK["ports"]["inputs"] + TASK["ports"]["outputs"]:
-            self.assertIn(p["name"], readme)
+            if "type" in p:
+                self.assertEqual(int(p["width"]), widths[p["type"].split("::")[1]], p["name"])
         self.assertIn("exploration, unproved entries", readme)
+
+    def test_the_stores_hold_the_scored_job_and_bound_the_drawn_jobs(self):
+        self.assertEqual(ORACLE.STORE_SEGS, TASK["scoring"]["job"]["batch"] << (TASK["scoring"]["job"]["lgn"]
+                                                                              - TASK["scoring"]["params"]["LGE"]))
+        pt = TASK["explore"]["points"][1]                                 # (2, 1): a point of the largest batches
+        point, timings, seedpt = explore.point_setup(TASK, pt, 2000)
+        cfg = dict(explore.config(TASK), _depth=(1 << 19, 1 << 30), _store=1 << 10, draws={"count": 40, "work": 1 << 30})
+        for lgn, batch, _ in explore.draws(TASK, point, cfg, dict(pt, identity_shapes=[]), timings, seedpt):
+            self.assertLessEqual(batch << (lgn - point["LGE"]), 1 << 10)
 
 
 @needs_sim
@@ -377,7 +409,7 @@ class Simulation(unittest.TestCase):
         point = {"LGE": 2, "LAT": 3}
         cfg = dict(explore.config(TASK), _depth=(1 << 16, 1 << 14))
         exe, why = explore.build(d, "b", point, [sv, sram], os.path.join(TASK_DIR, "env", "tb.sv"),
-                                 (1 << 16, 1 << 14, 4096))
+                                 (1 << 16, 1 << 14, 4096), package=explore.package_path(TASK_DIR, TASK))
         self.assertIsNotNone(exe, why)
         mems = [{"period": p, "tlat": p * 3 - s, "tbeat": t} for p, s, t in timings]
         return explore.cycles_runs(TASK, point, exe, ORACLE, declare or {"cycles": None, "layout": None}, cfg, d, "c",
@@ -425,25 +457,27 @@ class Simulation(unittest.TestCase):
         msg = self.refused("round", self.edit("($signed({q20[19], q20}) + 21'sd1) >>> 1", "($signed({q20[19], q20})) >>> 1"))
         self.assertIn("the reference is", msg)
 
+    START = "assign start_pass = (ms == M_TILE) & sh_full & ~x_rd;"
+    DECL = "  logic        start_pass, rd_take;"
+
+    def held_once(self, cond):
+        """par whose pass waits one cycle more when `cond` holds in the cycle it could start (`zdel`: once)."""
+        text = self.edit(self.START, self.START[:-1] + f" & (zdel | ~({cond}));")
+        self.assertEqual(text.count(self.DECL), 1)
+        text = text.replace(self.DECL, "  logic        start_pass, rd_take, zdel;")
+        self.assertEqual(text.count("    if (rd_take) wbeat <= rd_data;\n"), 1)
+        return text.replace("    if (rd_take) wbeat <= rd_data;\n", "    if (rd_take) wbeat <= rd_data;\n"
+                            "    zdel <= (ms == M_TILE) & sh_full & ~x_rd & ~start_pass;\n")
+
     def test_a_schedule_that_reads_the_data_is_refused_by_the_independence_check(self):
-        text = self.edit("        M_INGEST: begin\n          if (x_take) begin\n",
-                         "        M_INGEST: begin\n          if (~x_ready) x_ready <= 1'b1;\n          if (x_take) begin\n"
-                         "            if (x_data[0] & (ic != nbm)) x_ready <= 1'b0;\n")
-        msg = self.refused("datadep", text)
+        """A pass waits a cycle when the last activation read (its data in this cycle) has bit 0 set."""
+        msg = self.refused("datadep", self.held_once("x_data[0]"))
         self.assertIn("the schedule depends on the data", msg)
 
     def test_a_schedule_keyed_on_zero_weight_beats_is_refused_by_the_independence_check(self):
         """One more cycle before a pass when the tile's last beat is all zero. Two identity matrices agree on those
         beats; the second data set is of another kind, so the two runs part."""
-        text = self.edit("assign start_pass = (ms == M_TILE) & sh_full & ~xb_rd;",
-                         "assign start_pass = (ms == M_TILE) & sh_full & ~xb_rd & (zdel | (wbeat != '0));")
-        self.assertEqual(text.count("  logic        x_take, y_take, start_pass, ro_go, rd_take;"), 1)
-        text = text.replace("  logic        x_take, y_take, start_pass, ro_go, rd_take;",
-                            "  logic        x_take, y_take, start_pass, ro_go, rd_take, zdel;")
-        self.assertEqual(text.count("    if (rd_take) wbeat <= rd_data;\n"), 1)
-        text = text.replace("    if (rd_take) wbeat <= rd_data;\n", "    if (rd_take) wbeat <= rd_data;\n"
-                            "    zdel <= (ms == M_TILE) & sh_full & ~xb_rd & ~start_pass;\n")
-        msg = self.refused("zeroskip", text)
+        msg = self.refused("zeroskip", self.held_once("wbeat == '0"))
         self.assertIn("the schedule depends on the data", msg)
 
     def test_an_output_stage_wrong_at_one_shift_is_refused_by_the_sweep(self):
@@ -485,7 +519,7 @@ class Simulation(unittest.TestCase):
         self.assertIn("the simulation of that job measures", cm.exception.msg)
 
     def test_a_request_past_the_image_is_refused(self):
-        msg = self.refused("request", self.edit("rq_len   <= 24'(E);", "rq_len   <= 24'(E + 1);"))
+        msg = self.refused("request", self.edit("rq.len   <= 24'(E);", "rq.len   <= 24'(E + 1);"))
         self.assertTrue("leaves" in msg or "timeout" in msg, msg)
 
     def test_a_cycle_formula_off_by_one_is_refused_by_the_cycle_check(self):
@@ -506,8 +540,8 @@ class Simulation(unittest.TestCase):
         self.cycles_at_23("untimed_full", self.par, [FULL], old)          # right while the memory gives a beat a cycle
         with self.assertRaises(explore.Reject) as cm:
             self.cycles_at_23("untimed_slow", self.par, [SLOW15], old)
-        self.assertIn("the declared cycle formula gives 32", cm.exception.msg)
-        self.assertIn("measures 34", cm.exception.msg)
+        self.assertIn("the declared cycle formula gives 33", cm.exception.msg)
+        self.assertIn("measures 35", cm.exception.msg)
 
     def test_a_loader_that_only_works_at_the_clocks_rate_is_refused(self):
         """After a burst's first beat this loader takes a beat in every cycle it is ready, valid or not: right while the
@@ -520,8 +554,8 @@ class Simulation(unittest.TestCase):
         self.assertEqual([r["measured"][-1] for r in rows], PAR_AT_23["full"])
         with self.assertRaises(explore.Reject) as cm:
             self.cycles_at_23("fixed_slow", text, [SLOW15])
-        self.assertTrue("the reference is" in cm.exception.msg or "timeout" in cm.exception.msg
-                        or "never arrived" in cm.exception.msg, cm.exception.msg)
+        self.assertTrue(any(w in cm.exception.msg for w in ("the reference is", "timeout", "never written",
+                                                            "no job_done")), cm.exception.msg)
 
     def test_the_scored_job_at_a_period_below_tbeat_needs_the_time_terms(self):
         """A point marked `memory: scored` at LGE 2, the job N = 32 with 9 vectors, run at 1,000 ps (LAT = 40,
@@ -555,7 +589,8 @@ class Simulation(unittest.TestCase):
     def test_a_vector_index_cut_to_12_bits_is_refused_at_a_batch_above_4096(self):
         """par with its result's vector index cut to 12 bits: right at every batch up to the scored job's 4,096, wrong
         at the fixed identity job of 4,097 vectors that the point (2, 1) runs (decided 2026-12-01)."""
-        cut = self.edit("  assign y_vec   = f_dout[MEMW+5 +: 16];", "  assign y_vec   = {4'b0, f_dout[MEMW+5 +: 12]};")
+        cut = self.edit("  assign y_addr = t_tag[5*21 +: 21];",
+                        "  assign y_addr = {4'b0, t_tag[5*21+5 +: 12], t_tag[5*21 +: 5]};")
         t = small_task(seeds=1)
         self.check("cut12_ok", cut, task=t)                               # the job lists cannot see it
         t["explore"]["points"][0]["identity_shapes"] = [[0, 4097]]

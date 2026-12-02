@@ -10,8 +10,8 @@
   "figures": [
     {
       "name": "gemm-machine",
-      "alt": "The inner-product machine at LGE = 7: the weight memory outside; the control, the weight correction, the activation buffer and the skew, an array of 128 rows of 64 cells with their sums and output stages, and the result FIFO; nothing marked.",
-      "caption": "The inner-product machine of the entry `fip`, which the six inner-product entries build on: the weight memory outside, read in bursts; the control, the weight correction, the activation buffer and the skew; an array of 128 rows of 64 cells, each row with its sums in two SRAM blocks and an output stage; and the result FIFO. Each of those entries' writeups draws it again with what that entry changes in the accent."
+      "alt": "The inner-product machine at LGE = 7: the weight memory and the activation store outside; the control, the weight correction and the skew, an array of 128 rows of 64 cells with their sums and output stages, writing to the result store outside; nothing marked.",
+      "caption": "The inner-product machine of the entry `fip`: the weight memory outside, read in bursts, and the activation store outside, read one segment a cycle into the skew; the control and the weight correction; an array of 128 rows of 64 cells, each row with its sums in two SRAM blocks and an output stage, whose results go to the result store outside. The six inner-product entries were built on fip as it was under the streamed interface, with an activation buffer and a result FIFO; each of their writeups draws that machine with what the entry changes in the accent."
     }
   ]
 }

@@ -3,11 +3,11 @@
   {
    "checked": {
     "equivalence": {
-     "abc_proved": 9,
-     "equivalent": 10,
-     "modules": 10,
-     "seconds": 656.2,
-     "yosys_sat_proved": 5
+     "abc_proved": 7,
+     "equivalent": 8,
+     "modules": 8,
+     "seconds": 548.8,
+     "yosys_sat_proved": 4
     },
     "flow": {
      "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
@@ -16,15 +16,15 @@
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "5e2c8983d55a742ab00bf9c56a46cb63ea55ebe262f428a2c252f376c8437809",
+    "hier_script_sha256": "2edc7d04ea50b9f671a55e50eed19da933340347417eeac378eac22d6bcbe89c",
     "modules": [
      {
-      "area_e5um2": 183648222,
-      "cells": 14749,
-      "flops": 3777,
+      "area_e5um2": 185125176,
+      "cells": 14827,
+      "flops": 3836,
       "instances": 1,
       "module": "gemm",
-      "period_ps": 566
+      "period_ps": 684
      },
      {
       "area_e5um2": 0,
@@ -43,20 +43,12 @@
       "period_ps": 1862
      },
      {
-      "area_e5um2": 2322031212,
-      "cells": 213167,
-      "flops": 35187,
-      "instances": 1,
-      "module": "gemm_fifo",
-      "period_ps": 857
-     },
-     {
-      "area_e5um2": 11926440,
-      "cells": 1170,
-      "flops": 131,
+      "area_e5um2": 12043080,
+      "cells": 1186,
+      "flops": 132,
       "instances": 128,
       "module": "gemm_rowf",
-      "period_ps": 1804
+      "period_ps": 1788
      },
      {
       "area_e5um2": 57146310,
@@ -67,12 +59,12 @@
       "period_ps": 1426
      },
      {
-      "area_e5um2": 3443634162,
-      "cells": 268739,
+      "area_e5um2": 3228176754,
+      "cells": 238000,
       "flops": 71112,
       "instances": 1,
       "module": "gemm_skewp",
-      "period_ps": 1234
+      "period_ps": 1235
      },
      {
       "area_e5um2": 147214260,
@@ -89,14 +81,6 @@
       "instances": 1,
       "module": "gemm_wcorr",
       "period_ps": 1113
-     },
-     {
-      "area_e5um2": 2840184,
-      "cells": 344,
-      "flops": 3,
-      "instances": 1,
-      "module": "gemm_xbuf",
-      "period_ps": 425
      }
     ],
     "netlist_points": [
@@ -129,24 +113,24 @@
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(2*e))*(max((2*e)*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((2*e)+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+((n//e)-1)*max(2*(2*e)+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+2*(2*e)+(e+e//2+1)+13)+min(batch%(2*e),1)*(max((batch%(2*e))*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+((n//e)-1)*max(2*(batch%(2*e))+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+2*(batch%(2*e))+(e+e//2+1)+13)+1",
+   "cycles_formula": "(batch//(4*e))*(max(max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((4*e)+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+((n//e)-1)*max(2*(4*e)+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+2*(4*e)+(e+e//2+1)+13)+min(batch%(4*e),1)*(max(max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(4*e))+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+((n//e)-1)*max(2*(batch%(4*e))+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+2*(batch%(4*e))+(e+e//2+1)+13)+2",
    "declare": "tasks/gemm/reference/fip.json",
-   "declare_sha256": "f1d5f801c1467f4c04b34ef6e58a3a96465efa0ec56a9a8f8bed4ebce836554e",
+   "declare_sha256": "be664432b6cf2d7ad6b4968d62da01d3add8a8348d86c450a0fb69097daf63b3",
    "layout": "canonical",
    "name": "fip",
-   "note": "Half the multipliers per row on operands two bits wider; the weight term once per loaded tile row, the activation term once per slice. The rest is the plain array's machine.",
+   "note": "Half the multipliers per row on operands two bits wider; the weight term once per loaded tile row, the activation term once per segment. The rest is the plain array's machine.",
    "par": false,
    "proved": false,
    "score": {
     "abc_script": null,
     "abc_script_sha256": null,
-    "area_e5um2": 332868628764,
-    "area_um2": 3328686.28764,
-    "cells": 26631765,
-    "cycles": 4573825,
-    "cycles_measured": 4573825,
+    "area_e5um2": 269932278546,
+    "area_um2": 2699322.78546,
+    "cells": 26389641,
+    "cycles": 4385282,
+    "cycles_measured": 4385282,
     "declared_period_ps": null,
-    "flops": 1573007,
+    "flops": 1538004,
     "job": {
      "batch": 4096,
      "lgn": 12
@@ -164,13 +148,23 @@
     "period_ps": 1862,
     "period_source": "measured",
     "slowest_module": "gemm_cellf",
-    "sram_area_um2": 752945.72544,
-    "sram_bits": 19922944,
-    "time_ps": 8516462150,
-    "version": "composed_asap7_v3"
+    "small_job": {
+     "cycles": 198978,
+     "cycles_measured": 198978,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 370497036
+    },
+    "sram_area_um2": 148821.44256,
+    "sram_bits": 3145728,
+    "time_ps": 8165395084,
+    "version": "composed_asap7_v3",
+    "weight_beats": 1048576
    },
    "sv": "tasks/gemm/reference/fip.sv",
-   "sv_sha256": "0e372693407cbddab89c0af1c6440e55878a3e0951045fda2c7ed7a2fb2ac9c6",
+   "sv_sha256": "92b723669538dbfaae3c8eeb5b285dba80dd676352711ef8bd35e4329cbb888e",
    "title": "The inner-product form"
   },
   {
@@ -2036,10 +2030,10 @@
   {
    "checked": {
     "equivalence": {
-     "abc_proved": 7,
-     "equivalent": 8,
-     "modules": 8,
-     "seconds": 605.9,
+     "abc_proved": 4,
+     "equivalent": 6,
+     "modules": 6,
+     "seconds": 623.0,
      "yosys_sat_proved": 4
     },
     "flow": {
@@ -2049,15 +2043,15 @@
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "f01e7fc3c43a59c90ab680483e74a49846431af83e9b572830042d2125cb67f2",
+    "hier_script_sha256": "2edc7d04ea50b9f671a55e50eed19da933340347417eeac378eac22d6bcbe89c",
     "modules": [
      {
-      "area_e5um2": 183442644,
-      "cells": 14096,
-      "flops": 3895,
+      "area_e5um2": 186647328,
+      "cells": 14234,
+      "flops": 4017,
       "instances": 1,
       "module": "gemm",
-      "period_ps": 622
+      "period_ps": 574
      },
      {
       "area_e5um2": 0,
@@ -2076,20 +2070,12 @@
       "period_ps": 1052
      },
      {
-      "area_e5um2": 2326243374,
-      "cells": 213989,
-      "flops": 35187,
-      "instances": 1,
-      "module": "gemm_fifo",
-      "period_ps": 748
-     },
-     {
-      "area_e5um2": 5935518,
-      "cells": 716,
-      "flops": 11,
+      "area_e5um2": 6024456,
+      "cells": 729,
+      "flops": 12,
       "instances": 128,
       "module": "gemm_row",
-      "period_ps": 666
+      "period_ps": 653
      },
      {
       "area_e5um2": 59426622,
@@ -2100,20 +2086,12 @@
       "period_ps": 957
      },
      {
-      "area_e5um2": 4649671350,
-      "cells": 295209,
+      "area_e5um2": 4433999616,
+      "cells": 264448,
       "flops": 132224,
       "instances": 1,
       "module": "gemm_skew",
-      "period_ps": 357
-     },
-     {
-      "area_e5um2": 2840184,
-      "cells": 344,
-      "flops": 3,
-      "instances": 1,
-      "module": "gemm_xbuf",
-      "period_ps": 425
+      "period_ps": 83
      }
     ],
     "netlist_points": [
@@ -2146,24 +2124,24 @@
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(2*e))*(max((2*e)*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((2*e)+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+((n//e)-1)*max(2*(2*e)+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*(2*e)+2*e+13)+min(batch%(2*e),1)*(max((batch%(2*e))*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+((n//e)-1)*max(2*(batch%(2*e))+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*(batch%(2*e))+2*e+13)+1",
+   "cycles_formula": "(batch//(4*e))*(max(max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((4*e)+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+((n//e)-1)*max(2*(4*e)+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*(4*e)+2*e+13)+min(batch%(4*e),1)*(max(max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(4*e))+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+((n//e)-1)*max(2*(batch%(4*e))+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*(batch%(4*e))+2*e+13)+2",
    "declare": "tasks/gemm/reference/par.json",
-   "declare_sha256": "5aba7515e33405a651b43dc87411081cb6cafa72bb1bbadf4d963c3e525e61fd",
+   "declare_sha256": "f35e484b2a89860d60e73b1164228f5123ebcfa80c1b9b75b430364d38154014",
    "layout": "canonical",
    "name": "par",
-   "note": "E x E multiply-accumulate cells, one tile row per memory beat, weight tiles double-buffered in the cells, an on-chip buffer of 2 E activation vectors, a two-block accumulator memory and an output stage per row.",
+   "note": "E x E multiply-accumulate cells, one tile row per memory beat, weight tiles double-buffered in the cells, activations read from the store, chunks of 4 E vectors in a two-block accumulator memory and an output stage per row, results written to the store.",
    "par": true,
    "proved": false,
    "score": {
     "abc_script": "strash; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
     "abc_script_sha256": "7d97323668529a3bd16ba5a26335668eff5f0d118a98fe0d3288277f043002b1",
-    "area_e5um2": 434665153584,
-    "area_um2": 4346651.53584,
-    "cells": 39137526,
-    "cycles": 6161537,
-    "cycles_measured": 6161537,
+    "area_e5um2": 371722558752,
+    "area_um2": 3717225.58752,
+    "cells": 38894234,
+    "cycles": 4402330,
+    "cycles_measured": 4402330,
     "declared_period_ps": null,
-    "flops": 1787181,
+    "flops": 1752241,
     "job": {
      "batch": 4096,
      "lgn": 12
@@ -2181,13 +2159,23 @@
     "period_ps": 1052,
     "period_source": "measured",
     "slowest_module": "gemm_cell",
-    "sram_area_um2": 752945.72544,
-    "sram_bits": 19922944,
-    "time_ps": 6481936924,
-    "version": "composed_asap7_v3"
+    "small_job": {
+     "cycles": 363735,
+     "cycles_measured": 363735,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 382649220
+    },
+    "sram_area_um2": 148821.44256,
+    "sram_bits": 3145728,
+    "time_ps": 4631251160,
+    "version": "composed_asap7_v3",
+    "weight_beats": 1048576
    },
    "sv": "tasks/gemm/reference/par.sv",
-   "sv_sha256": "657f094571a316e2cb5f25b48a4b5f71eb8b71e9c357177a75adc9ed39734403",
+   "sv_sha256": "0e0d58f333b84babf5da8b4b9c61373209da6334a78418dbae9cf0630a0b9548",
    "title": "The plain classical array"
   },
   {

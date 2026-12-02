@@ -605,6 +605,10 @@ class ModelTest(unittest.TestCase):
         for entry, (sha, base, changed, lgd) in matmul.GEMM_ENTRIES.items():
             with self.subTest(entry=entry):
                 self.assertEqual(by_name[entry], sha)
+                if base == "fip":           # fip as it was under the streamed interface: no longer on the board
+                    self.assertNotIn(matmul.GEMM_STREAMED_FIP, EXPLORE)
+                    self.assertNotEqual(by_name[base], matmul.GEMM_STREAMED_FIP)
+                    continue
                 mine, theirs = modules(sha), modules(by_name[base])
                 self.assertEqual(sorted(changed), sorted(k for k in set(mine) | set(theirs)
                                                         if mine.get(k) != theirs.get(k)))
@@ -615,6 +619,9 @@ class ModelTest(unittest.TestCase):
         plain = figs.svg_of(figs.get("gemm-machine"), alt="a", uid="u")
         self.assertNotIn("b-hot", plain)
         self.assertNotIn("Marked", plain)
+        self.assertIn("activation store", plain)                       # since the stores (2026-12-02)
+        self.assertNotIn("result FIFO", plain)
+        self.assertIn("result FIFO", figs.svg_of(figs.get("gemm-fip-sign"), alt="a", uid="u"))
         self.assertIn("b-hot", figs.svg_of(figs.get("gemm-fip-sign"), alt="a", uid="u"))
         m = matmul.gemm_system()
         self.assertEqual((m["rows"], m["cells_per_row"], m["cells"]), (128, 64, 8192))
@@ -676,7 +683,8 @@ class GemmHierarchyTest(unittest.TestCase):
             for entry, (sha, _, _, lgd) in drawn:
                 with self.subTest(entry=entry):
                     out = os.path.join(tmp, "h.json")
-                    subprocess.run(yosys_cmd() + ["-q", "-p", f"read_verilog -sv {EXPLORE[sha][2]} {sram}; "
+                    pkg = os.path.join(SVGOLF, "tasks", "gemm", "gemm_pkg.sv")      # the port types (2026-12-02)
+                    subprocess.run(yosys_cmd() + ["-q", "-p", f"read_verilog -sv {pkg} {EXPLORE[sha][2]} {sram}; "
                                                   f"hierarchy -top gemm -chparam LGE {matmul.GEMM_LGE} -chparam LAT 32; "
                                                   f"proc -noopt; write_json {out}"], check=True, capture_output=True)
                     with open(out, encoding="utf-8") as fh:
@@ -691,6 +699,11 @@ class GemmHierarchyTest(unittest.TestCase):
                         inst[base(name)] = counts
                         muls[base(name)] = sum(c["type"] == "$mul" for c in mod["cells"].values())
                     m = matmul.gemm_system(fifo_lgd=lgd)
+                    if entry == "fip":      # since the stores (2026-12-02): no activation buffer, no result FIFO
+                        self.assertEqual(inst["gemm"], {"gemm_skewp": 1, "gemm_wcorr": 1, "gemm_arrayf": 1})
+                        self.assertEqual(inst["gemm_rowf"], {"gemm_cellf": m["cells_per_row"],
+                                                             "srambank_64x4x48_6t122": m["row_srams"], "gemm_scale": 1})
+                        continue
                     self.assertEqual(inst["gemm"], {"gemm_xbuf": 1, "gemm_skewp": 1, "gemm_wcorr": 1, "gemm_arrayf": 1,
                                                     "gemm_fifo": 1})
                     self.assertEqual(inst["gemm_arrayf"], {"gemm_rowf": m["rows"]})
