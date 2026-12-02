@@ -1,6 +1,6 @@
 {
   "name": "gemm",
-  "title": "A streamed inference layer: read-only 16-bit weights from an external memory, activation vectors in, results out, exact arithmetic; throughput per area",
+  "title": "An inference layer beside its memories: read-only 16-bit weights from an external memory, activations read from a store, results written to a store, exact arithmetic; throughput per area",
   "status": "exploration",
   "_status": [
     "Stage 1 (2026-11-25): an exploration task. There is no trusted statement yet; entries are UNPROVED, checked by simulation against oracle.py (check/explore.py) and scored by composition (score/hier.py). Nothing of it is ranked with the proved records.",
@@ -19,8 +19,9 @@
       "range": "1 <= LAT <= 1024"
     }
   ],
-  "_range_comment": "E = 2^LGE entries per stream beat (a beat is 16*E bits; 2048 bits at LGE = 7); LAT is the memory's first-beat latency in whole cycles. At the scored parameters LAT = ceil(T_LAT / P) follows from the entry's clock period (decided 2026-11-30: the memory is timed in picoseconds), so the range is wide enough for every period the ASAP7 view allows; no published design reads LAT. The layer size N is a run-time value, E <= N <= 32*E (128..4096 at LGE = 7), and so is the batch, 1..65535.",
+  "_range_comment": "E = 2^LGE entries per memory beat and per store segment (16*E bits; 2048 bits at LGE = 7); LAT is the memory's first-beat latency in whole cycles. At the scored parameters LAT = ceil(T_LAT / P) follows from the entry's clock period (decided 2026-11-30: the memory is timed in picoseconds), so the range is wide enough for every period the ASAP7 view allows; no published design reads LAT. The layer size N is a run-time value, E <= N <= 32*E (128..4096 at LGE = 7), and so is the batch, 1..65535, with batch x N/E at most 2^17 segments (a store's size, decided 2026-12-02: the scored job's).",
   "ports": {
+    "_comment": "Grouped with packed structs (decided 2026-12-02): the types are the task's package (`package`, gemm_pkg.sv), whose field order is the bit layout; a width here is the struct's. The inputs, then the outputs, each in declaration order (the module declares them interleaved by channel).",
     "inputs": [
       {
         "name": "clk",
@@ -35,32 +36,9 @@
         "width": "1"
       },
       {
-        "name": "job_lgn",
-        "width": "4"
-      },
-      {
-        "name": "job_batch",
-        "width": "16"
-      },
-      {
-        "name": "job_mul",
-        "width": "16"
-      },
-      {
-        "name": "job_shift",
-        "width": "6"
-      },
-      {
-        "name": "job_zp",
-        "width": "16"
-      },
-      {
-        "name": "job_lo",
-        "width": "16"
-      },
-      {
-        "name": "job_hi",
-        "width": "16"
+        "name": "job",
+        "width": "90",
+        "type": "gemm_pkg::job_t"
       },
       {
         "name": "rq_ready",
@@ -75,16 +53,8 @@
         "width": "16*2**LGE"
       },
       {
-        "name": "x_valid",
-        "width": "1"
-      },
-      {
         "name": "x_data",
         "width": "16*2**LGE"
-      },
-      {
-        "name": "y_ready",
-        "width": "1"
       }
     ],
     "outputs": [
@@ -93,36 +63,39 @@
         "width": "1"
       },
       {
+        "name": "job_done",
+        "width": "1"
+      },
+      {
         "name": "rq_valid",
         "width": "1"
       },
       {
-        "name": "rq_addr",
-        "width": "32"
-      },
-      {
-        "name": "rq_len",
-        "width": "24"
+        "name": "rq",
+        "width": "56",
+        "type": "gemm_pkg::burst_t"
       },
       {
         "name": "rd_ready",
         "width": "1"
       },
       {
-        "name": "x_ready",
+        "name": "x_rd",
         "width": "1"
       },
       {
-        "name": "y_valid",
+        "name": "x_addr",
+        "width": "21",
+        "type": "gemm_pkg::seg_t"
+      },
+      {
+        "name": "y_wr",
         "width": "1"
       },
       {
-        "name": "y_vec",
-        "width": "16"
-      },
-      {
-        "name": "y_row",
-        "width": "5"
+        "name": "y_addr",
+        "width": "21",
+        "type": "gemm_pkg::seg_t"
       },
       {
         "name": "y_data",
@@ -130,6 +103,8 @@
       }
     ]
   },
+  "package": "gemm_pkg.sv",
+  "_package_comment": "The task's package of port types (decided 2026-12-02): the check reads it before an entry's design, with every tool; an entry uses it as it is and declares no package of its name. Packed structs, not SystemVerilog interfaces: an exploration task's design declares no interface or modport (score/srcgate.py item 8).",
   "clock": "clk",
   "reset": {
     "port": "rst",
@@ -137,8 +112,8 @@
   },
   "_clock_comment": "One clock (rising edge) and a synchronous, active-high reset held at least one cycle. Every output is a register (Moore).",
   "protocol": {
-    "contract": "streams with valid/ready",
-    "_comment": "README.md, \"The interface\": the job channel (the layer's size, batch and output-stage parameters), the memory request and data channels (sequential bursts, one at a time; the memory timed in picoseconds: beat k of a burst no earlier than the first clock edge at or after the request's time + T_LAT + k T_BEAT, at most one beat per cycle), the activation channel, the result channel with its position tag (both timed in cycles: on-chip neighbours). A transfer happens where valid and ready are both 1; a sender holds valid and payload until then."
+    "contract": "a job channel and the weights' memory with valid/ready; an activation store and a result store",
+    "_comment": "README.md, \"The interface\": the job channel (the layer's size, batch and output-stage parameters, a job_t) and job_done; the weights' memory, request and data channels (sequential bursts, one at a time; the memory timed in picoseconds: beat k of a burst no earlier than the first clock edge at or after the request's time + T_LAT + k T_BEAT, at most one beat per cycle; it buffers nothing); the activation store (read only: a segment read in one cycle is x_data in the next; any segment of the job in progress, any order, one read a cycle, never paused) and the result store (write only: a segment written at the edge that ends a cycle with y_wr; any segment, any order, the last write holding, never paused, no read path). On the two valid/ready channels a transfer happens where valid and ready are both 1; a sender holds valid and payload until then. A job is in progress from the cycle after its acceptance to its job_done; the environment offers the next job only after it."
   },
   "banlist": {
     "operators": [
@@ -156,6 +131,11 @@
       "lgn": 12,
       "batch": 4096
     },
+    "small_job": {
+      "lgn": 12,
+      "batch": 16
+    },
+    "_small_job_comment": "Shown beside the score, not scored (decided 2026-12-02): the time of this job, the declared formula at the entry's effective period, which the check also runs at the scored point (`identity_shapes`). The weights' traffic of the scored job (the beats its second run read) is shown too: the memory's port is free in the score.",
     "course": "asap7",
     "label": "composed",
     "version": "composed_asap7_v3",
@@ -199,7 +179,7 @@
             65535
           ]
         ],
-        "x_beats": 131072
+        "x_segs": 131072
       },
       {
         "params": {
@@ -230,7 +210,7 @@
             300
           ]
         ],
-        "x_beats": 65536
+        "x_segs": 65536
       },
       {
         "params": {
@@ -289,7 +269,13 @@
         "scored_job": true,
         "run_seconds": 5400,
         "mem_beats": 1048576,
-        "x_beats": 262144
+        "x_segs": 131072,
+        "identity_shapes": [
+          [
+            5,
+            16
+          ]
+        ]
       }
     ],
     "shapes": [
@@ -416,7 +402,7 @@
       "count": 3,
       "work_per_entry": 65536
     },
-    "_comment": "The simulated points (check/explore.py): at each, `seeds` runs of a job list (`shapes`: [log2(N/E), batch] per job, or the word `sweep`: the oracle's 64 jobs, one per shift of the output stage; the seed picks the list) from a random power-up state under random pauses, each repeated on data of another kind (the schedule must not change), the cycle check at `cycle_shapes` (four identical jobs back to back, nominal timing), and `draws`: `count` jobs drawn from the run's salted random source (the scale uniform, the batch uniform from 1 to the most that keeps batch x (N/E)^2 within `work`, or within work_per_entry x E at a point that names no `work`), each run twice with identity weights, whose cycles the formula must give too (decided 2026-11-30: a formula describes the design at every legal job, not only at the checked shapes); `identity_shapes` are fixed jobs run the same way. The MEMORY is timed in picoseconds (decided 2026-11-30): a small point has no clock period of its own and runs under the notional `timings`, [period, ps short of LAT whole periods, tbeat] (a beat per cycle as before; a beat per 1.5 cycles; a beat per 2.5 cycles with the first beat 0.3 of a cycle short of LAT; and the task's tbeat_ps at a clock near the board's fastest), the result runs taking them in turn and the cycle check at all of them. At the point marked `netlist` the result runs are repeated on the gate netlist the pinned passes write with the hierarchy kept, as for the score. Batches above 2*E exercise more than one chunk of a design that buffers 2*E vectors. `boundary` (decided 2026-12-01): at each listed scale q, one run of the oracle's boundary jobs (N = 2^(LGE+q), one vector), whose every row's exact sum sits on a decision edge of the output stage: sum*M on and around every power of two with all lower bits zero or one, the rounding's half-way points, the clamp's edges; at LGE 4 and 7 the sums reach the top bits of sum*M. The point (LGE, LAT) = (2, 1) runs two jobs of N = E with the first batch a 12-bit vector index cannot hold (4,097) and the largest legal batch (65,535), so that a design that cuts the vector index short returns results at the wrong vectors and is refused (decided 2026-12-01: no check point ran a batch above the scored job's 4,096 before). The point at LGE = 4 runs a design's text at a size between the small points and the scored one (a `generate` on LGE >= 4 is simulated there too), with two jobs of N = 32*E and 16*E and hundreds of vectors. The last point is the SCORED parameters (`memory`: `scored`): LAT = ceil(T_LAT / P) and the memory at the entry's effective period P, its random sources keyed on LGE alone so that every entry sees the same jobs: the design text as it is scored, on its own job lists (`shapes`, `cycle_shapes`: N = 128 and 256 with a few vectors, and the largest layer, N = 4096, with one vector), drawn jobs, and, marked `scored_job`, the scored job itself twice back to back at nominal timing with identity weights, whose measured cycles must equal the declared formula there (`mem_beats`, `x_beats`: the environment's memory depths, here and for every point; a declared layout stores more beats than the canonical one, and a job list that needs more than the depth is reported as the task's fault). It is marked `static: false`: the stages that flatten the design in Yosys (the banlist's backstop, the 4-state rules) run at the other points, which the rating build can flatten. `run_seconds` (since 2026-12-02): the wall clock one result or cycle run there may take, 5,400 s as for its drawn and scored jobs; at the other points 900 s. The largest design's first result run there took 1,502 s at a load of 96 on a shared machine (s2, measured 2026-12-01), past the 900 s every run had before. `hold_beats` (decided 2026-12-01: the memory buffers nothing): each beat of a burst falls due at its time (the picosecond rule, at most one a cycle) whether or not the design is ready, and nothing is kept for it off the chip; the HOLD count, in every cycle of every run, is the beats due and not yet taken, the one on offer included, counted on the memory's own schedule, so that the environment's pauses and a clock slower than the beat time never add to it and the design's own not-ready does. A run in which it exceeds `hold_beats` is refused, naming the error. The bound is 2: a design that takes every beat in the cycle it is offered holds 1, and one whose ready is a register, raised when its request is accepted, takes the first beat one cycle late and stays one behind. A design paces its reads by WHEN it requests them, or buffers them on the chip, in its own area.",
+    "_comment": "The simulated points (check/explore.py): at each, `seeds` runs of a job list (`shapes`: [log2(N/E), batch] per job, or the word `sweep`: the oracle's 64 jobs, one per shift of the output stage; the seed picks the list) from a random power-up state under random pauses, each repeated on data of another kind (the schedule, the reads and the writes' places must not change), the cycle check at `cycle_shapes` (four identical jobs back to back, nominal timing), and `draws`: `count` jobs drawn from the run's salted random source (the scale uniform, the batch uniform from 1 to the most that keeps batch x (N/E)^2 within `work`, or within work_per_entry x E at a point that names no `work`), each run twice with identity weights, whose cycles the formula must give too (decided 2026-11-30: a formula describes the design at every legal job, not only at the checked shapes); `identity_shapes` are fixed jobs run the same way. The MEMORY is timed in picoseconds (decided 2026-11-30): a small point has no clock period of its own and runs under the notional `timings`, [period, ps short of LAT whole periods, tbeat] (a beat per cycle as before; a beat per 1.5 cycles; a beat per 2.5 cycles with the first beat 0.3 of a cycle short of LAT; and the task's tbeat_ps at a clock near the board's fastest), the result runs taking them in turn and the cycle check at all of them. At the point marked `netlist` the result runs are repeated on the gate netlist the pinned passes write with the hierarchy kept, as for the score. Batches above 4*E exercise more than one chunk of a design whose accumulators hold 4*E vectors. `boundary` (decided 2026-12-01): at each listed scale q, one run of the oracle's boundary jobs (N = 2^(LGE+q), one vector), whose every row's exact sum sits on a decision edge of the output stage: sum*M on and around every power of two with all lower bits zero or one, the rounding's half-way points, the clamp's edges; at LGE 4 and 7 the sums reach the top bits of sum*M. The point (LGE, LAT) = (2, 1) runs two jobs of N = E with the first batch a 12-bit vector index cannot hold (4,097) and the largest legal batch (65,535), so that a design that cuts the vector index short returns results at the wrong vectors and is refused (decided 2026-12-01: no check point ran a batch above the scored job's 4,096 before). The point at LGE = 4 runs a design's text at a size between the small points and the scored one (a `generate` on LGE >= 4 is simulated there too), with two jobs of N = 32*E and 16*E and hundreds of vectors. The last point is the SCORED parameters (`memory`: `scored`): LAT = ceil(T_LAT / P) and the memory at the entry's effective period P, its random sources keyed on LGE alone so that every entry sees the same jobs: the design text as it is scored, on its own job lists (`shapes`, `cycle_shapes`: N = 128 and 256 with a few vectors, and the largest layer, N = 4096, with one vector), drawn jobs, the small job of `scoring.small_job` (N = 4096, batch 16) run twice with identity weights as an `identity_shapes` job, and, marked `scored_job`, the scored job itself twice back to back at nominal timing with identity weights, whose measured cycles must equal the declared formula there (`mem_beats`, `x_segs`: the environment's depths of the weights' memory and the activation store, here and for every point; a declared layout stores more beats than the canonical one, and a job list that needs more than the depth is reported as the task's fault). It is marked `static: false`: the stages that flatten the design in Yosys (the banlist's backstop, the 4-state rules) run at the other points, which the rating build can flatten. `run_seconds` (since 2026-12-02): the wall clock one result or cycle run there may take, 5,400 s as for its drawn and scored jobs; at the other points 900 s. The largest design's first result run there took 1,502 s at a load of 96 on a shared machine (s2, measured 2026-12-01), past the 900 s every run had before. `hold_beats` (decided 2026-12-01: the memory buffers nothing): each beat of a burst falls due at its time (the picosecond rule, at most one a cycle) whether or not the design is ready, and nothing is kept for it off the chip; the HOLD count, in every cycle of every run, is the beats due and not yet taken, the one on offer included, counted on the memory's own schedule, so that the environment's pauses and a clock slower than the beat time never add to it and the design's own not-ready does. A run in which it exceeds `hold_beats` is refused, naming the error. The bound is 2: a design that takes every beat in the cycle it is offered holds 1, and one whose ready is a register, raised when its request is accepted, takes the first beat one cycle late and stays one behind. A design paces its reads by WHEN it requests them, or buffers them on the chip, in its own area. THE STORES (decided 2026-12-02): the result runs pause the job channel and the weights' memory only; a run's activations are the activation store's image, its results judged in the result store at every job_done.",
     "mem_beats": 524288,
     "x_beats": 16384
   },
@@ -425,27 +411,27 @@
     {
       "sv": "reference/par.sv",
       "declare": "reference/par.json",
-      "note": "par: the plain classical array (own code, generated by reference/gen.py). E x E multiply-accumulate cells, double-buffered weight tiles, an on-chip activation buffer of 2 E vectors, a two-block accumulator memory and an output stage per row."
+      "note": "par: the plain classical array (own code, generated by reference/gen.py). E x E multiply-accumulate cells, double-buffered weight tiles, activations read from the activation store, chunks of 4 E vectors in a two-block accumulator memory and an output stage per row, results written to the result store."
     },
     {
       "sv": "reference/fip.sv",
       "declare": "reference/fip.json",
-      "note": "fip: the inner-product form (own code, generated by reference/gen_fip.py). Half the multipliers per row on operands two bits wider; the weight term once per loaded tile row, the activation term once per slice. The rest is par's machine."
+      "note": "fip: the inner-product form (own code, generated by reference/gen_fip.py). Half the multipliers per row on operands two bits wider; the weight term once per loaded tile row, the activation term once per segment. The rest is par's machine."
     },
     {
       "sv": "reference/s1.sv",
       "declare": "reference/s1.json",
-      "note": "s1: one level of Strassen (the original form) on one shared array (own code, generated by reference/gen_strassen.py). Seven stored 17-bit weight combinations in a declared layout, activation sums formed from a four-bank buffer, each product added with its signs into the result blocks it feeds."
+      "note": "s1: one level of Strassen (the original form) on one shared array (own code, generated by reference/gen_strassen.py). Seven stored 17-bit weight combinations in a declared layout, activation sums formed from a four-bank buffer, each product added with its signs into the result blocks it feeds. Made for the streamed interface (an activation stream, a result stream): listed, not ranked, since the stores (2026-12-02); not made again yet."
     },
     {
       "sv": "reference/s2.sv",
       "declare": "reference/s2.json",
-      "note": "s2: two levels of Strassen on three arrays, one per class of leaf products, running the same schedule side by side (own code, generated by reference/gen_strassen.py). 49 stored 18-bit weight combinations. Its record was made under the earlier rule (the memory in cycles) and stands until it is checked again: its declaration with the time terms is in place, but its synthesis did not finish within the flow's 1,800 s limit when the board was checked again (2026-12-01)."
+      "note": "s2: two levels of Strassen on three arrays, one per class of leaf products, running the same schedule side by side (own code, generated by reference/gen_strassen.py). 49 stored 18-bit weight combinations. Its record was made under the earlier rule (the memory in cycles) and stands until it is checked again: its declaration with the time terms is in place, but its synthesis did not finish within the flow's 1,800 s limit when the board was checked again (2026-12-01). Made for the streamed interface (an activation stream, a result stream): listed, not ranked, since the stores (2026-12-02); not made again yet."
     },
     {
       "sv": "reference/s2s.sv",
       "declare": "reference/s2s.json",
-      "note": "s2s: two levels of Strassen on one shared array (own code, generated by reference/gen_strassen.py). 49 stored 18-bit weight combinations."
+      "note": "s2s: two levels of Strassen on one shared array (own code, generated by reference/gen_strassen.py). 49 stored 18-bit weight combinations. Made for the streamed interface (an activation stream, a result stream): listed, not ranked, since the stores (2026-12-02); not made again yet."
     },
     {
       "sv": "reference/fip_sign.sv",

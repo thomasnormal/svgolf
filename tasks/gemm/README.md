@@ -1,7 +1,6 @@
-# Task `gemm`: a streamed inference layer (exploration)
+# Task `gemm`: an inference layer beside its memories (exploration)
 
-Build an accelerator for one neural-network layer beside an external read-only memory. A job is a layer applied to
-a batch of activation vectors:
+Build an accelerator for one neural-network layer. A job is a layer applied to a batch of activation vectors:
 
 $$
 \begin{aligned}
@@ -14,10 +13,27 @@ for $0 \le i < N$ and $0 \le b < \mathit{batch},$ where $\operatorname{round}(v)
 rounds half up and $\operatorname{clamp}(v, \mathit{lo}, \mathit{hi}) = \min(\max(v, \mathit{lo}), \mathit{hi}),$ as
 [`oracle.py`](oracle.py)'s `scale` computes them in integers.
 
-`W` is an `N x N` matrix of signed 16-bit weights that the design reads from the memory in bursts. `X` arrives as
-a stream of unsigned 16-bit activations, vector by vector. `Y`, unsigned 16-bit, leaves as a stream from the
-design's own accumulators. The sums are exact for every weight matrix and every batch. The score is throughput
-per area on ASAP7.
+The design sits between three memories it does not build (decided 2026-12-02):
+
+| matrix | where | the design may | timed | in the entry's area |
+|---|---|---|---|---|
+| `W`, signed 16-bit weights | an external memory, off chip | read, in bursts | in picoseconds: 40,000 ps to a burst's first beat, 1,875 ps a beat | no |
+| `X`, unsigned 16-bit activations | an activation store | read only: any segment, any order, one a cycle | in cycles: the data one cycle after the read | no |
+| `Y`, unsigned 16-bit results | a result store | write only: any segment, any order, one a cycle | in cycles: taken at the cycle's edge | no |
+
+Everything else is the design's and counts in its area: the arrays, the weight registers, the accumulators that hold
+partial sums between weight tiles, the output stage, every pipeline register. The design cannot read a result back,
+so no partial sum can be kept anywhere but on the chip. The sums are exact for every weight matrix and every batch.
+The score is the area times the time of a job on ASAP7.
+
+A **segment** is `E = 2^LGE` consecutive entries of one vector, `16 E` bits (2,048 at the scored `LGE = 7`): segment
+`k` of vector `b` of `X` is `X[kE .. kE+E-1][b]`, of `Y` it is `Y[kE .. kE+E-1][b]`; entry `m` of a segment is bits
+`[16m+15:16m]`. A beat of the weights' memory has the same width.
+
+**Why the stores are free.** In an inference chip the activations come from the previous layer and the results go to
+the next, held in large on-chip memories sized for the whole model, not for one layer's engine. The task measures the
+engine: how it schedules the weights, how much it keeps on chip, how fast and how small its datapath is. The weights'
+memory is where the engine waits, and the partial sums are what it must hold.
 
 **Status: exploration, unproved entries.** The task has no trusted statement yet. Entries are checked by
 simulation against [`oracle.py`](oracle.py) and shown on an exploration board, apart from the proved records of the
@@ -34,8 +50,9 @@ memory layout ([Checking an entry](#checking-an-entry)). To take part: [set up o
 | file | what |
 |---|---|
 | [`task.json`](task.json) | kind `explore-stream`, the ports, the check points, the scored job |
+| [`gemm_pkg.sv`](gemm_pkg.sv) | the types of the ports (packed structs): the check reads it before every design |
 | [`oracle.py`](oracle.py) | the software model: the arithmetic, the memory image, the stimulus, the protocol and result checks |
-| [`env/tb.sv`](env/tb.sv) | the environment: the external memory, the activation source, the result sink |
+| [`env/tb.sv`](env/tb.sv) | the environment: the weights' memory, the activation store, the result store |
 | [`env/sram_asap7.sv`](env/sram_asap7.sv) | behavioural models of the SRAM catalogue blocks, for simulation |
 | [`reference/par.sv`](reference/par.sv), [`par.json`](reference/par.json) | par: the plain classical array, and its declaration |
 | `reference/<name>.sv`, `<name>.json` | the other entries (`task.json` lists them), each with its declaration: the maintainers' made by the generators, a player's as submitted |
@@ -139,45 +156,86 @@ its beats come a cycle apart or more), so its score falls by 30 % and every "× 
 
 ## The interface
 
+The ports are grouped with packed structs (decided 2026-12-02) whose types the task provides in
+[`gemm_pkg.sv`](gemm_pkg.sv). The check reads that file before an entry's design, with every tool it runs; an entry
+uses it as it is and declares no package of that name. A packed struct's first field is its most significant bits, so
+the order of the fields is the bit layout the environment drives and reads:
+
+```systemverilog
+// gemm_pkg: the types of the ports of task `gemm` (README.md, "The interface"; decided 2026-12-02).
+//
+// The task provides this file and the check reads it before an entry's design: an entry uses the types as they are
+// and does not declare a package of this name. A packed struct's FIRST field is its MOST significant bits, so the
+// order of the fields below is the bit layout the environment drives and reads. A design may use the types inside
+// its own modules too.
+package gemm_pkg;
+
+  // A job: the layer's size, its batch and its output stage (90 bits).
+  typedef struct packed {
+    logic [3:0]  lgn;      // log2 N
+    logic [15:0] batch;    // the number of vectors
+    logic [15:0] mul;      // M
+    logic [5:0]  shift;    // s
+    logic [15:0] zp;       // the zero point
+    logic [15:0] lo;       // the clamp's least result
+    logic [15:0] hi;       // the clamp's largest result
+  } job_t;
+
+  // A burst request to the weights' memory: `len` beats from beat `addr` of the job's image (56 bits).
+  typedef struct packed {
+    logic [31:0] addr;
+    logic [23:0] len;
+  } burst_t;
+
+  // A segment of the activation store or of the result store: segment `seg` of vector `vec`, its entries
+  // seg*E .. seg*E + E - 1 (21 bits).
+  typedef struct packed {
+    logic [15:0] vec;
+    logic [4:0]  seg;
+  } seg_t;
+
+endpackage
+```
+
 ```systemverilog
 module gemm #(parameter int LGE = 7, parameter int LAT = 32) (
   input  logic                   clk, rst,
-  input  logic                   job_valid,            // a job: the layer's size, batch and output stage
-  input  logic [3:0]             job_lgn,              //   log2 N
-  input  logic [15:0]            job_batch, job_mul,   //   the number of vectors; M
-  input  logic [5:0]             job_shift,            //   s
-  input  logic [15:0]            job_zp, job_lo, job_hi,
-  input  logic                   rq_ready,             // the memory accepts a burst request
-  input  logic                   rd_valid,             // a beat of the burst
-  input  logic [16*(1<<LGE)-1:0] rd_data,
-  input  logic                   x_valid,              // a beat of activations
-  input  logic [16*(1<<LGE)-1:0] x_data,
-  input  logic                   y_ready,              // the sink takes a result beat
+  input  logic                   job_valid,          // the job channel
+  input  gemm_pkg::job_t         job,
   output logic                   job_ready,
-  output logic                   rq_valid,             // a burst: rq_len beats from beat rq_addr
-  output logic [31:0]            rq_addr,
-  output logic [23:0]            rq_len,
+  output logic                   job_done,           // one cycle: the job's last result is written
+  output logic                   rq_valid,           // the weights' memory: a burst request
+  output gemm_pkg::burst_t       rq,
+  input  logic                   rq_ready,
+  input  logic                   rd_valid,           // the weights' memory: a beat of the burst
+  input  logic [16*(1<<LGE)-1:0] rd_data,
   output logic                   rd_ready,
-  output logic                   x_ready,
-  output logic                   y_valid,              // a result beat and its position
-  output logic [15:0]            y_vec,                //   the vector b
-  output logic [4:0]             y_row,                //   the beat in the vector: rows y_row*E .. y_row*E + E - 1
+  output logic                   x_rd,               // the activation store: read one segment
+  output gemm_pkg::seg_t         x_addr,
+  input  logic [16*(1<<LGE)-1:0] x_data,             //   the segment read in the previous cycle
+  output logic                   y_wr,               // the result store: write one segment
+  output gemm_pkg::seg_t         y_addr,
   output logic [16*(1<<LGE)-1:0] y_data
 );
 ```
 
-`E = 2^LGE` entries make a beat (`16*E` bits; 128 entries, 2048 bits, at the scored `LGE = 7`); entry `k` is bits
-`[16k+15:16k]`. On every channel a transfer happens in a cycle where valid and ready are both 1, and a sender
-holds valid and its payload until then. Every output is a register.
+Names: a channel's valid and ready are plain signals beside its struct, `<channel>_valid` and `<channel>_ready`;
+a store's strobe is named for what it does, `x_rd` and `y_wr`, beside its address struct; the data buses, whose width
+depends on `LGE`, are ports of their own. The check compares each port's name, direction and width with
+[`task.json`](task.json); a port declared as a plain vector of a struct's width carries the same bits. Every output is
+a register. On the job channel and the weights' two channels a transfer happens in a cycle where valid and ready are
+both 1, and a sender holds valid and its payload until then.
 
-- **Job.** `N = 2^job_lgn` with `E <= N <= 32*E` (128 to 4096 at the scored point), `1 <= batch`,
-  `lo <= hi`. `round` is half up: $\operatorname{round}(\sigma M / 2^s) = \lfloor (\sigma M + 2^{s-1}) / 2^s \rfloor$
-  for $s \ge 1,$ and $\sigma M$ for $s = 0.$
-- **Memory.** It is off chip, so it is timed in picoseconds, not in the design's cycles: it does not get faster or
-  slower with the design's clock (decided 2026-11-30). It is addressed in beats and holds the job's weights in the
-  entry's [declared layout](#the-memory-layout). Two constants of the task time it: $T_\mathit{LAT}$ = 40,000 ps from
-  a request's transfer to its first beat, and $T_\mathit{BEAT}$ = 1,875 ps between consecutive beats of a burst (a
-  beat of the scored width, 2,048 bits: about a bit per picosecond). Bursts are sequential: a request is accepted
+- **Job.** `N = 2^job.lgn` with `E <= N <= 32*E` (128 to 4096 at the scored point), `1 <= batch`, `lo <= hi`, and
+  `batch x N/E` at most $2^{17}$ segments, the stores' size (the scored job fills a store exactly). `round` is half up:
+  $\operatorname{round}(\sigma M / 2^s) = \lfloor (\sigma M + 2^{s-1}) / 2^s \rfloor$ for $s \ge 1,$ and $\sigma M$
+  for $s = 0.$ A job is **in progress** from the cycle after its acceptance to its `job_done`, both included; the
+  environment offers the next job only after that `job_done`: jobs do not overlap.
+- **The weights' memory.** It is off chip, so it is timed in picoseconds, not in the design's cycles: it does not get
+  faster or slower with the design's clock (decided 2026-11-30). It is addressed in beats and holds the job's weights
+  in the entry's [declared layout](#the-memory-layout). Two constants of the task time it: $T_\mathit{LAT}$ = 40,000 ps
+  from a request's transfer to its first beat, and $T_\mathit{BEAT}$ = 1,875 ps between consecutive beats of a burst
+  (a beat of the scored width, 2,048 bits: about a bit per picosecond). Bursts are sequential: a request is accepted
   only when the previous burst has ended. With the design's clock period $P$ ([Scoring](#scoring)), a request
   transferred at the clock edge at time $cP$ has its beat $k$ valid no earlier than the first edge at or after
   $cP + T_\mathit{LAT} + k\,T_\mathit{BEAT}$. The port moves at most one beat per cycle. The parameter `LAT` is the
@@ -192,15 +250,39 @@ holds valid and its payload until then. Every output is a register.
   and one whose `rd_ready` is a register raised when its request is accepted takes the first beat a cycle late and
   stays one behind. A design that cannot take a burst yet requests it later: it paces its reads by when it requests
   them, never by holding `rd_ready` low.
-- **Activations.** After its job is accepted, vector by vector, `N/E` beats per vector. The activation source and the
-  result sink are the neighbouring layers on the same chip and share its clock, so these two streams are timed in
-  cycles. Off-chip resources are in time; on-chip neighbours are in cycles.
-- **Results.** Every `(y_vec, y_row)` of a job exactly once, in any order, all of a job before any of the next.
-  A result beat is `E` consecutive rows of one vector, whatever the design's own tile.
-- **Timing.** The environment may pause any channel for any finite time and drives garbage on data lines whose
-  valid is 0. The design starts from an arbitrary power-up state.
-- **Data-independence.** The requests, every valid and ready the design drives and the result positions must not
-  depend on weights or activations.
+- **The activation store** (decided 2026-12-02). While a job is in progress it holds that job's `X`, exactly as given:
+  no layout, no copy in another form, nothing else. If `x_rd` is 1 in a cycle, `x_data` in the next cycle is segment
+  `x_addr.seg` of vector `x_addr.vec`. In every other cycle `x_data` is garbage, different every cycle, so the store's
+  output is no place to keep anything. One read a cycle, any segment of the job (`vec < batch`, `seg < N/E`), in any
+  order, as often as the design likes; a read outside the job, or with no job in progress, is refused, naming it. The
+  store never refuses, delays or pauses a read, and nothing can be written to it.
+- **The result store** (decided 2026-12-02). If `y_wr` is 1 in a cycle, the store takes `y_data` as segment
+  `y_addr.seg` of vector `y_addr.vec` at the edge that ends it. One write a cycle, any segment of the job, in any
+  order; a segment may be written any number of times and holds its last write. A write outside the job, or with no
+  job in progress (after the job's `job_done` in particular), is refused, naming it. The store never refuses, delays
+  or pauses a write, and the design has no port that reads it.
+- **Done.** `job_done` is 1 for exactly one cycle per job, in the cycle of the job's last write or later (a second
+  `job_done` comes with no job in progress and is refused). At that edge the check judges the result store: every
+  segment of `Y` written during the job, and every word the reference's. A segment never written is wrong whatever
+  the store held before: the check does not model what it held, since nothing can read it.
+- **Timing.** The environment may pause the job channel and the weights' memory for any finite time (a paused memory
+  is late, never early), and drives garbage on data lines whose valid is 0. The two stores are never paused. The
+  design starts from an arbitrary power-up state.
+- **Data-independence.** The requests, every valid, ready and done the design drives, and its reads and writes
+  (`x_rd`, `x_addr`, `y_wr`, `y_addr`), cycle by cycle, must not depend on the weights or the activations.
+
+**What the stores are not.** They are the environment's, so their area is not the entry's, and the rules keep them
+from becoming free storage for anything else: the activation store holds the job's activations and nothing else, and
+nothing can be written to it; its read data is defined only in the cycle after a read; the result store cannot be
+read, so a partial sum written there is lost to the design and every accumulator, buffer and pipeline register is on
+the chip, in its area; each store moves one segment a cycle, what one array of `E` columns consumes and one output
+stage of `E` rows produces. A design that wants more than one activation segment a cycle (to form sums of activation
+blocks, for example) keeps them itself, in its own area.
+
+**Structs, not interfaces.** Packed structs are welcome inside a design too. A SystemVerilog `interface` or `modport`
+is refused by the source gate, by name, before anything else runs: the score synthesizes every module alone, and the
+pinned Yosys reads a module with interface ports alone without an error, making `a.data` an implicit one-bit wire, a
+silently wrong circuit (measured 2026-12-02).
 
 ## What a design may use
 
@@ -211,6 +293,8 @@ holds valid and its payload until then. Every output is a register.
   instantiated by name with the ports `clk, ADDRESS, wd, banksel, read, write, dataout`. A block has one port and
   a one-cycle read; it must not be read and written in the same cycle. Its table area is counted, and its own
   clock-to-output and setup times count in the period ([Scoring](#scoring)): a read takes time inside its cycle.
+  Partial sums live here: a weight tile that serves a chunk of `C` vectors needs the partial sums of its `E` output
+  rows for those `C` vectors until the row block's last tile, `E x C` accumulator words, in the design's area.
 - Run-time `/ % **` are banned, as in every task. Weights in a transformed basis, a reduced activation range and
   rounded block sums are not the task: the sums are exact.
 - The design text must be legal at every `LGE` from 2 to 7 and every `LAT` from 1 to 1024: the check runs it at
@@ -223,7 +307,8 @@ Without a declaration the memory holds the matrix in `E x E` blocks, block after
 blocks), each block row-major, one block row per beat: block $(R, C)$ starts at beat $(R \cdot N/E + C) \cdot E.$
 
 An entry may declare another layout, computed offline from the weights (decided 2026-11-30): for each scale a list
-of at most 64 segments, each a sum and difference of distinct aligned square blocks of the matrix
+of at most 64 segments (parts of the memory image, not the stores' segments), each a sum and difference of distinct
+aligned square blocks of the matrix
 ($\sum_k c_k \cdot W[\text{block } k]$ with every $c_k$ in $\{-1, +1\}$ and no block named twice in a segment), stored
 tile by tile at the width it needs. A segment of one term stores one block and the segments come in any order, so a
 permutation of the blocks, or a selection of them, is a layout too; so is a Strassen design's weight-block sums at 17
@@ -293,13 +378,16 @@ result's `notes` say that those cycle counts are a preview.
 
 `design.json` is the entry's declaration: `{"cycles": "<formula>", "layout": null}`, and optionally `"period_ps": P`
 ([Scoring](#scoring): a clock slower than the design's own) and `"abc_script": "..."` ([the ABC
-script](#the-abc-script): the entry's own, instead of the pinned one). `cycles` is the number of cycles from one job's last
-result beat to the next job's, identical jobs back to back at nominal timing, as a formula in `n`, `batch`, `e`,
+script](#the-abc-script): the entry's own, instead of the pinned one). `cycles` is the number of cycles from one job's
+`job_done` to the next job's (decided 2026-12-02; before, from one job's last result to the next's), identical jobs
+back to back at nominal timing, as a formula in `n`, `batch`, `e`,
 `period`, `tlat`, `tbeat` and `lat` (integers, `+ - * // %`, `min`, `max`, `ceil_div`, at most 4,000 characters;
 `period`, `tlat`, `tbeat` are $P$, $T_\mathit{LAT}$ and $T_\mathit{BEAT}$ in ps, and `lat` is
 `ceil_div(tlat, period)`).
 The formula describes the design at every legal `(n, batch, e)` and memory timing, not only at the checked jobs:
-the check also runs jobs drawn at random, and a formula fitted to the fixed ones fails there (decided 2026-11-30).
+the check also runs jobs drawn at random, and a formula fitted to the fixed ones fails there (decided 2026-11-30). The
+two stores have no term in it: a read or a write always takes one cycle, and neither is ever paused. The layout is
+the weights' only; the activations and the results have none.
 
 A burst of $L$ beats requested at edge $c$, whose beats the design takes from edge $c + W$ on as soon as each is
 valid, ends at edge
@@ -310,15 +398,15 @@ one change for each burst that can be on its critical path; par's [`par.json`](r
 
 | stage | what it checks | at |
 |---|---|---|
-| source, extract, banlist, clocked_rules | the clocked tasks' source rules: one clock, synchronous reset, the ports, no banned operator | every check point |
+| source, extract, banlist, clocked_rules | the clocked tasks' source rules: one clock, synchronous reset, the ports, no banned operator, no SystemVerilog interface or modport; the task's package read before the design, and not declared by it | every check point |
 | fourstate, the banlist's backstop | no value that can be `x`; no banned cell after elaboration | the small check points |
 | hier | the [hierarchy rule](#scoring); every module synthesized once, each in a Yosys of its own, and its netlist checked equivalent to the module before the [ABC script](#the-abc-script) | the scored parameters |
-| explore: results | every result beat once and right, requests inside the image, valid held, from random power-up states under random pauses; one job list has a job per shift 0 to 63 | every check point |
-| explore: independence | the same run on data of another kind has the same schedule, cycle for cycle | every check point |
+| explore: results | at every `job_done` the result store, replayed from the design's writes, holds every segment of the job written in the job and right; every read and write inside the job in progress; requests inside the image, valid held; from random power-up states under random pauses of the job channel and the weights' memory; one job list has a job per shift 0 to 63 | every check point |
+| explore: independence | the same run on data of another kind has the same schedule, cycle for cycle: requests, reads, the writes' places, every valid, ready and done | every check point |
 | explore: cycles | the declared formula equals the measured cycles per job, at every memory timing of the point | every check point |
 | explore: drawn jobs | three jobs drawn at random (the size, the batch, the memory timing; a rating run draws from a salt the submitter does not know), each run twice with identity weights: every result right, and the declared formula equals the measured cycles | every check point |
 | explore: boundary rows | jobs whose every row's exact sum sits on a decision edge of the output stage: `sum*M` on and around every power of two with all lower bits zero or one, the rounding's half-way points, the clamp's edges (decided 2026-12-01: a stage that drops a group of high bits fails only there) | `(2, 3)`, `(3, 2)`, `(4, 5)` and the scored parameters |
-| explore: the scored job | the scored job itself, twice back to back at nominal timing, with identity weights: every result right, and its measured cycles equal to the declared formula | the scored parameters |
+| explore: the scored job | the scored job itself, twice back to back at nominal timing, with identity weights: every result right, and its measured cycles equal to the declared formula; the weights' beats its second run reads are recorded (shown beside the score) | the scored parameters |
 | explore: netlist | the result runs on the gate netlist of the pinned passes, hierarchy kept as for the score | `LGE = 2, LAT = 3` |
 
 The check points are `(LGE, LAT) = (2, 3), (2, 1), (3, 2), (4, 5)`, beats of 4 to 16 entries and layers of 4 to 512
@@ -333,26 +421,28 @@ vectors (the first batch a 12-bit vector index cannot hold) and with 65,535, the
 2026-12-01). The boundary rows run at layers of 32 E rows and, at the scored parameters, of 1,024 rows, where a
 row's sum times `M` reaches the top bits of the output stage's product. At the scored parameters every run has the
 memory at the entry's period: the design text as it is scored runs short jobs (`N = 128`, `256` and `4096`, one to
-three vectors), the drawn jobs, and then the scored job, `N = 4096` with a batch of 4096, twice; every entry sees
-the same jobs there. With identity weights the reference's sums are the activations, so that job can be judged; its
+three vectors), the small job `N = 4096` with a batch of 16 twice (its time is shown beside the score, decided
+2026-12-02), the drawn jobs, and then the scored job, `N = 4096` with a batch of 4096, twice; every entry sees the
+same jobs there. With identity weights the reference's sums are the activations, so that job can be judged; its
 cycle count is measured, and the declared formula must give the same number. `--no-score` leaves this run out, and
 with it the hierarchy rule (stage `hier`), the netlist run and the score.
 
 ### What each step costs
 
 Measured on par, on a loaded shared Linux machine (64 cores at a load of 100 to 200, every process at the lowest
-priority); a laptop may well be faster. On Linux add `--sandbox off` to the two `check.py` lines.
+priority); a laptop may well be faster. Under the stores (2026-12-02): par's cheap check took 17 minutes and its
+scored run 65, fip's scored run 41 (fip is synthesized once: its period leaves `LAT` where the notional one put it). On Linux add `--sandbox off` to the two `check.py` lines.
 
 | step | time | memory |
 |---|---|---|
 | one module weighed alone | 1.5 to 3 min | under 0.3 GB |
 | the hierarchy rule alone | 2 to 2.5 min | under 0.3 GB |
-| the cheap check | 11 to 16 min | about 2 GB |
-| the scored run | 60 to 75 min | about 3.5 GB |
+| the cheap check | 15 to 20 min | about 2 GB |
+| the scored run | 40 to 70 min | about 3.5 GB |
 
 ```bash
-python3.12 score/hier.py design.sv --top gemm_cell                                       # one module weighed alone
-python3.12 score/hier.py design.sv --top gemm --param LGE=2 --param LAT=3 --rules        # the hierarchy rule alone
+python3.12 score/hier.py tasks/gemm/gemm_pkg.sv design.sv --top gemm_cell               # one module weighed alone
+python3.12 score/hier.py tasks/gemm/gemm_pkg.sv design.sv --top gemm --param LGE=2 --param LAT=3 --rules   # the rule
 python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --no-score     # the cheap check
 python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --json result.json   # the scored run
 ```
@@ -363,7 +453,9 @@ module's netlist equivalent to the module before the ABC script, which takes mos
 modules' 775 seconds); a large module's check takes up to about 4 GB of its own (the whole check of s2, the largest
 design, peaked at 7 GB, its simulator's build included). One module weighed alone is mostly its equivalence check,
 whose search by Yosys's own SAT solver stops after a minute when ABC has proved the module. Most of the cheap check's
-time is the scored parameters' point: its build, two job lists with the second data set, and three drawn jobs. A
+time is the scored parameters' point: its build, two job lists with the second data set, the small job and three
+drawn jobs (par, 2026-12-02: 864 of its 1,006 seconds at a load of 130). The package comes first on `score/hier.py`'s
+command line, as the check reads it: the design's ports name its types. A
 design that declares no `period_ps` is synthesized twice when its measured period moves `LAT` (par: from 22 at the
 notional 1,875 ps to 39 at its 1,052), up to as long again.
 
@@ -371,11 +463,11 @@ notional 1,875 ps to 39 at its 1,052), up to as long again.
 
 Change one module of your copy, then:
 
-1. weigh that module alone (`score/hier.py design.sv --top <module> --declare design.json`, which takes the
-   declaration's ABC script if it has one): its cells, area and own period, the numbers it has inside the whole
-   design when its text is the same there ([Scoring](#scoring): par's cell weighed alone and inside par give the same
-   2,064 cells and 2,046 ps). The board's period is the slowest module's unless the declaration asks for a slower
-   clock, so a faster module moves the score only if it was the slowest;
+1. weigh that module alone (`score/hier.py tasks/gemm/gemm_pkg.sv design.sv --top <module> --declare design.json`,
+   which takes the declaration's ABC script if it has one): its cells, area and own period, the numbers it has inside
+   the whole design when its text is the same there ([Scoring](#scoring): par's cell weighed alone and inside par
+   give the same 2,064 cells and 2,046 ps). The board's period is the slowest module's unless the declaration asks
+   for a slower clock, so a faster module moves the score only if it was the slowest;
 2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run reaches it only
    after five to eight minutes of synthesis;
 3. run the cheap check: every result right at every check point, the declared cycles, the same schedule on other data.
@@ -441,19 +533,29 @@ $T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, on the ASAP7 cell
   may run its clock slower than its critical path, never faster. $P$ is the period everywhere: the memory's timing
   in cycles follows from it (`LAT` too), the cycle formula is evaluated at it, and the score multiplies by it. The
   record keeps the $P$ it was made with.
-- **cycles**: the declared formula at the scored job and $P$, which the check confirms by running that job with the
-  memory at $P$.
+- **cycles**: the declared formula at the scored job and $P$, from one `job_done` to the next, which the check
+  confirms by running that job with the memory at $P$.
+
+**What is free** (decided 2026-12-02). The two stores and the weights' memory are not in the area. **The weights'
+port is free too**: the score charges nothing for the rate it offers (2,048 bits every 1,875 ps) or for the bits a
+design reads, although a real chip pays for both, in the area of its memory interface and in energy for every bit.
+So the board shows, beside each score and unscored, the weights' traffic of the scored job (the bits its second run
+read, and so how many passes it makes over the 268 Mbit of weights) and the time of a small job, `N = 4096` with a
+batch of 16, by the entry's formula at its period (run at the scored point too). The small job is memory-bound for
+every published design: it ranks by area and by how a design takes its bursts, a different question from the scored
+job's, which is why it is shown and not scored.
 
 Why the memory is timed in picoseconds (decided 2026-11-30). The score is the time of a job, cycles times period. A
 memory specified in cycles would speed up with the design's clock: a design that shortened its period got a faster
 memory for nothing, although an off-chip memory does not change with the chip's clock. With the two constants above
-the memory delivers a beat per 1,875 ps: faster than par's clock at the pinned script (2,102 ps), slower than par's at
-its own script (1,052 ps) and than the fastest entries'. The reference designs but s2 (which waits for each burst's
-first beat) hide their weight loads behind compute at a clock of 1,875 ps or slower, so their cycle counts do not
-depend on the memory there; below it they wait on it, and since the memory buffers nothing a tile's load can no longer
-start before the swap it waits for has crossed the array (par: 34 % more cycles at 1,052 ps than at 2,102 ps). A
-design whose period is longer than $T_\mathit{BEAT}$ cannot use the memory's full rate through a port of one beat per
-cycle: that is a limit of its own port.
+the memory delivers a beat per 1,875 ps, faster than par's clock at the pinned script and slower than its clock at
+its own script and the fastest entries'. A weight tile serves a chunk of vectors, one a cycle, while the next tile
+loads: a design waits on the memory when a tile's load (its burst, about 40,000 + 127 × 1,875 ps, plus what its loader
+adds) is longer than its chunk. With the activations in a store a chunk costs only accumulators, and the catalogue's
+smallest blocks already hold 512 vectors a row, so par and fip serve chunks of 4 E = 512 vectors and wait on the
+memory only below a clock of about 620 ps (par) and 545 ps (fip). A design whose period is longer than
+$T_\mathit{BEAT}$ cannot use the memory's full rate through a port of one beat per cycle: that is a limit of its own
+port.
 
 The composition is meaningful because of the **hierarchy rule**: in every module below the top, each output is a
 register output, a child instance's output or a module input passed through, and each input of a child instance is
@@ -462,10 +564,10 @@ No combinational path then crosses a module boundary inside logic.
 
 What the composed score leaves out: wires, the clock tree, the delay of nets that fan out across module
 boundaries (their buffers are counted as area), the clock-to-output time of a register whose path continues in
-another module (a module's inputs are timed from 0; a catalogue block's dataout is the exception). The memory's
-beat is as wide as the activation and result beats (`16*E` bits), so a design cannot widen its port to read faster
-than a beat per cycle; and the memory has one channel. A placed-and-routed score of hardened blocks is the next
-stage.
+another module (a module's inputs are timed from 0, `x_data` and `rd_data` among them; a catalogue block's dataout
+is the exception). The memory's beat is as wide as a store's segment (`16*E` bits), so a design cannot widen its
+port to read faster than a beat per cycle; and the memory has one channel. A placed-and-routed score of hardened
+blocks is the next stage.
 
 A module's netlist is a function of its own text (the composed score's version 3, since 2026-12-02): each module is
 synthesized in a Yosys of its own, its child modules as black boxes (their ports only), so the same module text maps
@@ -497,13 +599,16 @@ An entry may declare its own ABC script, `"abc_script"` in its declaration (deci
 
 The statement is not written yet. It will say, for every `LGE` and `LAT` in range, from every power-up state, for
 every sequence of legal jobs and every legal timing of the environment, with the memory holding the declared
-layout of each job's weights (the memory's timing in picoseconds decides the cycle count, not correctness: every
-timing it allows is a legal timing at `LAT` = $\lceil T_\mathit{LAT} / P \rceil$):
+layout of each job's weights and the activation store each job's activations (the memory's timing in picoseconds
+decides the cycle count, not correctness: every timing it allows is a legal timing at
+`LAT` = $\lceil T_\mathit{LAT} / P \rceil$):
 
-1. the result stream of every job is the reference's: each position once, with `oracle.py`'s value;
-2. every requested beat lies in the job's image;
-3. two runs that differ only in weights and activations show the same requests, valids, readys and result
-   positions in every cycle;
+1. at each job's `job_done`, every segment of the result store was written during the job and holds `oracle.py`'s
+   value, and every job has one `job_done`;
+2. every requested beat lies in the job's image; every read and every write lies inside the job in progress, and no
+   write follows its `job_done`;
+3. two runs that differ only in weights and activations show the same requests, reads, writes' places, valids,
+   readys and `job_done` in every cycle;
 4. every output is a register, and no construct creates an `x` from known operands.
 
 An entry moves to a ranked board only with a kernel-checked proof of that statement.
