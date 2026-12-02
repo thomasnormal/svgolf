@@ -2898,8 +2898,9 @@ inference layer beside an external memory, scored as throughput per area on ASAP
 are shown on an exploration board, apart from every proved record.
 
 **The check** takes the design and its declaration (the steady-state cycle formula, the memory layout when it is
-not the canonical one, and optionally a clock period slower than the design's own); a proof is refused, because
-there is nothing to prove it against:
+not the canonical one, and optionally a clock period slower than the design's own and the entry's own ABC script,
+from an allowed set of commands: [score/abc_allowed.md](score/abc_allowed.md)); a proof is refused, because there is
+nothing to prove it against:
 
 ```bash
 python3.12 check.py tasks/gemm design.sv --unproved --declare design.json
@@ -2908,11 +2909,11 @@ python3.12 check.py tasks/gemm design.sv --unproved --declare design.json
 | stage | what |
 |---|---|
 | `source` | the source gate with the clocked rules |
-| `declare` | the declaration: the cycle formula's grammar, the layout |
+| `declare` | the declaration: the cycle formula's grammar, the layout, the ABC script against its allowed set ([score/abc_script.py](score/abc_script.py)), before anything runs |
 | `extract` | the pinned extractor at every check point; the top's parameters and ports |
 | `banlist`, `fourstate`, `clocked_rules` | as for the clocked tasks, at the check points; the two stages that flatten the design in Yosys (the banlist's backstop, `fourstate`) at the small points only, not at the scored parameters |
-| `hier` | the pinned passes on every module at the scored parameters, hierarchy kept ([score/hier.py](score/hier.py)): the hierarchy rule, the composed area, the modules' periods; then the same passes at the check points marked `netlist`, for the simulated netlist |
-| `explore` | the simulations ([check/explore.py](check/explore.py)), the external memory timed in picoseconds (decided 2026-11-30): results against the task's `oracle.py` from random power-up states under random pauses, the same schedule on data of another kind, the declared cycles at every memory timing and at jobs drawn at random from a salted source (a formula describes the design at every legal job), the result runs again on the gate netlist, and the scored job itself, run twice with identity weights: its results, and its measured cycles against the declared formula |
+| `hier` | the pinned passes on every module at the scored parameters, hierarchy kept, each module in a Yosys of its own ([score/hier.py](score/hier.py)): every module's netlist checked equivalent to the module before the ABC script, the hierarchy rule, the composed area, the modules' periods; then the same passes at the check points marked `netlist`, for the simulated netlist |
+| `explore` | the simulations ([check/explore.py](check/explore.py)), the external memory timed in picoseconds (decided 2026-11-30) and buffering nothing (decided 2026-12-01: a run that leaves more beats due and not taken than the task's `hold_beats` is refused, naming the error): results against the task's `oracle.py` from random power-up states under random pauses, the same schedule on data of another kind, the declared cycles at every memory timing and at jobs drawn at random from a salted source (a formula describes the design at every legal job), the result runs again on the gate netlist, and the scored job itself, run twice with identity weights: its results, and its measured cycles against the declared formula |
 | `score` | the composed score |
 
 A clean run stops at the pseudo-stage `unproved` (`unproved_ok`, `exploration`, exit status 0) and is never accepted.
@@ -2921,8 +2922,9 @@ scored job's run and the score. A clean run is a simulation's verdict, not a pro
 it does not show.
 
 **The composed score.** A design of the scored size (16,384 multiply-accumulate cells in the plain array) cannot be
-flattened by the rating build, so every distinct module is synthesized once and the score is composed
-(`composed_asap7_v1`, the ASAP7 cells-only view of [The ASAP7 view](#the-asap7-view)):
+flattened by the rating build, so every distinct module is synthesized once, in a Yosys of its own with its child
+modules as black boxes, and the score is composed (`composed_asap7_v3`, the ASAP7 cells-only view of [The ASAP7
+view](#the-asap7-view)):
 
 - area = sum over the modules of instances x the module's own cells, plus the blocks of the SRAM catalogue
   ([score/sram_asap7.json](score/sram_asap7.json)) at their table areas;
@@ -2935,7 +2937,11 @@ flattened by the rating build, so every distinct module is synthesized once and 
 
 The flow is the pinned one with two lines changed, each in a file of its own so that no pinned file moves:
 `score/canon_hier.ys` is `canon.ys` with `setattr -mod -set keep_hierarchy 1 *` in place of `flatten`, and
-`score/svgolf_seq_hier.ys` is `svgolf_seq.ys` without `ltp`. The HIERARCHY RULE makes the composition meaningful and
+`score/svgolf_seq_hier.ys` is `svgolf_seq.ys` without `ltp`, run once per module (since 2026-12-02: in one run for
+every module, the names Yosys made for new logic came from one counter and their order reached ABC, so the same
+module text mapped differently beside other modules), with an entry's declared ABC script on its `abc` line when it
+has one, and every module's netlist is checked equivalent to the module before that line (ABC's `&cec` and Yosys's
+own SAT solver, flip-flops and child instances cut). The HIERARCHY RULE makes the composition meaningful and
 is checked on the netlist: below the top, every module output is a register output, a child's output or a module
 input, and every child input is driven by a register, a child output, a module input or a constant (a catalogue
 block's inputs are exempt). The composed score leaves out wires, the clock tree, the delay of nets that fan out

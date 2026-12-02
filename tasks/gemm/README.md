@@ -43,11 +43,12 @@ memory layout ([Checking an entry](#checking-an-entry)). To take part: [set up o
 
 ## The first entries
 
-The board starts with five plain designs, published as they are: the classical array (par), the inner-product
-form (fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)), and Strassen at
-one and two levels. Under this score the inner-product form leads: half the multipliers and a
-shorter cell. The Strassen entries trail par. A level does save passes (11 % fewer cycles at one level, 20 % at two
-on one array), but these designs pay more than that in area, in two places:
+The board starts with five plain designs, published as they are: the classical array (par), the inner-product form
+(fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)), and Strassen at one
+and two levels. At the pinned ABC script the inner-product form leads: half the multipliers and a shorter cell; with
+par at its own searched script (below) the two stand within 1 % of each other. The Strassen entries trail par. A level
+does save passes (11 % fewer cycles at one level, 20 % at two on one array), but these designs pay more than that in
+area, in two places:
 
 - **memory**: they hold the activation block sums in extra buffer banks and keep one accumulator group per result
   block, so the on-chip memory grows from 0.75 mm² in par to 1.65 at one level and 3.86 at two;
@@ -86,19 +87,48 @@ narrows the two correction trees by a bit. The row drops to 1,617 ps, so the cel
 design is 0.36 % smaller; the smaller FIFO adds 15,872 cycles of backpressure per job (0.35 %), which its
 declaration states at the scored job: 0.595 x par, the best before the seventh. Its record was made under the
 earlier rule, the memory in cycles: its declaration does not yet describe its queue's wait at every legal job, which
-the check now requires, so it waits to be checked again. So does s2's record: its new declaration is in place, but
-its synthesis did not finish within the flow's limit of 1,800 s on the shared machine that re-checked the board.
+the check now requires, so it waits to be checked again. (s2's record waited too, its synthesis then one Yosys run
+that did not finish within the flow's limit of 1,800 s; with every module in a run of its own it is made again.)
 
 The seventh, `n1`, by a second player, is a design of its own on the inner-product identity: a three-stage
 carry-save cell with no carry-propagate adder, a row accumulator that keeps its carries in five short limbs, a
 13-stage output stage, and chunks of 4E activation vectors with one weight burst per chunk, which halves the weight
 passes. Its slowest module, the output stage, sets the clock at 626 ps, 2.6 times faster than the sixth's, for 1.31
-times its area: 4.157 mm² × 4,508,801 cycles × 626 ps = 11.73 mm²·ms, 0.290 x par, the board's best. Its clock is
-faster than the memory's beat (1,875 ps, three of its cycles): it takes a chunk's 131,072 beats as one burst, and
-the beats fall due while it computes and wait until it takes them ([the interface](#the-interface)).
+times its area: 4.157 mm² × 4,508,801 cycles × 626 ps = 11.73 mm²·ms, 0.290 x par, then the board's best. Its clock
+is faster than the memory's beat (1,875 ps, three of its cycles): it takes a chunk's 131,072 beats as one burst, and
+the beats fell due while it computed and waited until it took them, which the memory no longer does (below).
+
+**The memory buffers nothing** (decided 2026-12-01, [the interface](#the-interface)). Every entry above was made when
+a beat the design had not taken waited for it, and every one leaned on that. The reference designs (par, fip and the
+two Strassen ones) requested a tile as soon as their shadow registers were free and then held `rd_ready` low until the
+swap had crossed the array: at the scored point up to 108 beats waited (par at 2,122 ps; fip 41). They now request a
+tile only when they can take its beats as they come; at a clock of 1,875 ps or slower their cycles are unchanged, and
+below it a tile's load no longer overlaps the swap (par: 4 % more cycles than before the rule at 1,700 ps, 29 % at
+1,052 ps). The players' entries keep their records, listed but not ranked until they are re-made: the six
+inner-product entries, whose loader is fip's, leave 34 to 39 beats waiting at the scored point, and `n1` up to 40,831
+at the scored job (12,928 already at the check point of LGE 4). The × par figures in this section are those of the
+records when each entry was made; the board shows the current ones.
 
 The periods above are those of the current rule, in which a catalogue block's read and write times count (the rows
 gained 2 to 3 ps by their memory blocks' setup, decided 2026-11-30; par's row 3 ps, from 2,119 ps).
+
+**par's ABC script.** Since entries may declare their own [ABC script](#the-abc-script), par declares one too
+(decided 2026-12-01: par is scored at the best script a stated search finds), so that "× par" compares with a plain
+design mapped as well as the rules allow. Its script came from this search, which anyone can repeat:
+
+```bash
+python3.12 score/abc_search.py tasks/gemm tasks/gemm/reference/par.sv tasks/gemm/reference/par.json \
+    --screen gemm_cell,gemm_row,gemm_scale --seed 1 --random 24 --climb 36 --top 4 --out search
+```
+
+The budget is 73 evaluations, all from the allowed commands: the pinned script, five fixed profiles and two scripts
+found before (one for another entry's cell, and the result of this search's first run, on par before the memory rule,
+both 2026-12-01), then 24 random scripts and 36 hill-climbing steps from a fixed seed, each scored with par's cell,
+row and output stage synthesized under it and the other modules at the pinned script, then the best four scored with
+every module under the script (65 minutes on a shared 64-core machine). The best is `strash; rewrite -z; balance;
+refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f`: par's period falls from 2,102 ps (its row) to 1,052 ps
+(its cell), for 5 % more area and 34 % more cycles (at the faster clock a tile's load no longer overlaps the swap, and
+its beats come a cycle apart or more), so its score falls by 30 % and every "× par" figure rises.
 
 ## The interface
 
@@ -143,10 +173,18 @@ holds valid and its payload until then. Every output is a register.
   beat of the scored width, 2,048 bits: about a bit per picosecond). Bursts are sequential: a request is accepted
   only when the previous burst has ended. With the design's clock period $P$ ([Scoring](#scoring)), a request
   transferred at the clock edge at time $cP$ has its beat $k$ valid no earlier than the first edge at or after
-  $cP + T_\mathit{LAT} + k\,T_\mathit{BEAT}$. The port moves at most one beat per cycle, and a beat the design has
-  not taken waits for it. The parameter `LAT` is the first beat's latency in whole cycles,
-  $\lceil T_\mathit{LAT} / P \rceil$: no beat comes earlier. The image changes in the cycle after a job is accepted,
-  and nothing of an earlier job stays.
+  $cP + T_\mathit{LAT} + k\,T_\mathit{BEAT}$. The port moves at most one beat per cycle. The parameter `LAT` is the
+  first beat's latency in whole cycles, $\lceil T_\mathit{LAT} / P \rceil$: no beat comes earlier. The image changes
+  in the cycle after a job is accepted, and nothing of an earlier job stays.
+- **The memory buffers nothing** (decided 2026-12-01). A beat falls due at its time whether or not `rd_ready` is
+  high, and the design must take it in the cycle it is offered; any buffering is on the chip, in the design's own
+  area. The check counts, in every cycle of every run, the beats due and not yet taken, the one on offer included,
+  on the memory's own schedule: the environment's pauses and a clock slower than $T_\mathit{BEAT}$ never add to the
+  count, and the design's own not-ready does. Above **2** the run is refused, naming the error ("hold bound: the
+  design left n memory beats due and not taken"). Why 2: a design that takes every beat as it is offered holds 1,
+  and one whose `rd_ready` is a register raised when its request is accepted takes the first beat a cycle late and
+  stays one behind. A design that cannot take a burst yet requests it later: it paces its reads by when it requests
+  them, never by holding `rd_ready` low.
 - **Activations.** After its job is accepted, vector by vector, `N/E` beats per vector. The activation source and the
   result sink are the neighbouring layers on the same chip and share its clock, so these two streams are timed in
   cycles. Off-chip resources are in time; on-chip neighbours are in cycles.
@@ -247,7 +285,8 @@ declaration's `period_ps`, else at `--period-ps P`, else at a notional $T_\mathi
 result's `notes` say that those cycle counts are a preview.
 
 `design.json` is the entry's declaration: `{"cycles": "<formula>", "layout": null}`, and optionally `"period_ps": P`
-([Scoring](#scoring): a clock slower than the design's own). `cycles` is the number of cycles from one job's last
+([Scoring](#scoring): a clock slower than the design's own) and `"abc_script": "..."` ([the ABC
+script](#the-abc-script): the entry's own, instead of the pinned one). `cycles` is the number of cycles from one job's last
 result beat to the next job's, identical jobs back to back at nominal timing, as a formula in `n`, `batch`, `e`,
 `period`, `tlat`, `tbeat` and `lat` (integers, `+ - * // %`, `min`, `max`, `ceil_div`, at most 4,000 characters;
 `period`, `tlat`, `tbeat` are $P$, $T_\mathit{LAT}$ and $T_\mathit{BEAT}$ in ps, and `lat` is
@@ -266,7 +305,7 @@ one change for each burst that can be on its critical path; par's [`par.json`](r
 |---|---|---|
 | source, extract, banlist, clocked_rules | the clocked tasks' source rules: one clock, synchronous reset, the ports, no banned operator | every check point |
 | fourstate, the banlist's backstop | no value that can be `x`; no banned cell after elaboration | the small check points |
-| hier | the [hierarchy rule](#scoring); every module synthesized once | the scored parameters |
+| hier | the [hierarchy rule](#scoring); every module synthesized once, each in a Yosys of its own, and its netlist checked equivalent to the module before the [ABC script](#the-abc-script) | the scored parameters |
 | explore: results | every result beat once and right, requests inside the image, valid held, from random power-up states under random pauses; one job list has a job per shift 0 to 63 | every check point |
 | explore: independence | the same run on data of another kind has the same schedule, cycle for cycle | every check point |
 | explore: cycles | the declared formula equals the measured cycles per job, at every memory timing of the point | every check point |
@@ -299,10 +338,10 @@ priority); a laptop may well be faster. On Linux add `--sandbox off` to the two 
 
 | step | time | memory |
 |---|---|---|
-| one module weighed alone | 2 to 3 min | under 0.3 GB |
+| one module weighed alone | 1.5 to 3 min | under 0.3 GB |
 | the hierarchy rule alone | 2 to 2.5 min | under 0.3 GB |
 | the cheap check | 11 to 16 min | about 2 GB |
-| the scored run | 45 to 60 min | 2 to 3 GB |
+| the scored run | 60 to 75 min | about 3.5 GB |
 
 ```bash
 python3.12 score/hier.py design.sv --top gemm_cell                                       # one module weighed alone
@@ -311,19 +350,25 @@ python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --no-s
 python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --json result.json   # the scored run
 ```
 
-Of the scored run, the scored job alone takes 30 to 35 minutes, and it prints nothing while it runs. Most of the
-cheap check's time is the scored parameters' point: its build, two job lists with the second data set, and three
-drawn jobs. A design that declares no `period_ps` is synthesized twice when its measured period moves `LAT` (par:
-from 22 at the notional 1,875 ps to 19 at its 2,122), a few minutes more.
+Of the scored run, the scored job alone takes 30 to 45 minutes, and it prints nothing while it runs. Since 2026-12-02
+the scored run synthesizes every module in a Yosys of its own, two at a time (`SVGOLF_HIER_JOBS`), and checks every
+module's netlist equivalent to the module before the ABC script, which takes most of that stage (par: 606 of its
+modules' 775 seconds); a large module's check takes up to about 4 GB of its own (the whole check of s2, the largest
+design, peaked at 7 GB, its simulator's build included). One module weighed alone is mostly its equivalence check,
+whose search by Yosys's own SAT solver stops after a minute when ABC has proved the module. Most of the cheap check's
+time is the scored parameters' point: its build, two job lists with the second data set, and three drawn jobs. A
+design that declares no `period_ps` is synthesized twice when its measured period moves `LAT` (par: from 22 at the
+notional 1,875 ps to 39 at its 1,052), up to as long again.
 
 ## The golfing loop
 
 Change one module of your copy, then:
 
-1. weigh that module alone (`score/hier.py design.sv --top <module>`): its cells, area and own period, as an
-   estimate, since the same text can map differently inside the whole design ([Scoring](#scoring)). The board's
-   period is the slowest module's (par's is `gemm_row`'s, 2,122 ps) unless the declaration asks for a slower clock,
-   so a faster module moves the score only if it was the slowest;
+1. weigh that module alone (`score/hier.py design.sv --top <module> --declare design.json`, which takes the
+   declaration's ABC script if it has one): its cells, area and own period, the numbers it has inside the whole
+   design when its text is the same there ([Scoring](#scoring): par's cell weighed alone and inside par give the same
+   2,064 cells and 2,046 ps). The board's period is the slowest module's unless the declaration asks for a slower
+   clock, so a faster module moves the score only if it was the slowest;
 2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run reaches it only
    after five to eight minutes of synthesis;
 3. run the cheap check: every result right at every check point, the declared cycles, the same schedule on other data.
@@ -335,7 +380,7 @@ Change one module of your copy, then:
 
 Open a pull request with three files: the design, `tasks/gemm/reference/<name>.sv`; its declaration,
 `tasks/gemm/reference/<name>.json` (the cycle formula, the layout and, if the design runs its clock slower than its
-own period, `period_ps`, in the format above); and a writeup,
+own period, `period_ps`, and its ABC script if it has one, in the format above); and a writeup,
 `leaderboard/explore/writeups/gemm/<name>.html`, in a record writeup's form: a first line `<h1>title</h1>`, then what
 the idea is, why it scores as it does and what did not work (start from `leaderboard/writeups/TEMPLATE.html`;
 README.md, "Writeups"). Give your handle, a note of at most 300 characters and the tools or AI systems that helped in
@@ -343,7 +388,8 @@ the pull request's text.
 
 You do not need to finish the scored run yourself: the cheap check's output is enough to open the pull request. The
 maintainers re-make every score on the rating setup with the pinned tools before an entry is listed, so a number from
-your own machine is a preview, not a binding score. They add the entry's row to the board,
+your own machine is a preview, not a binding score: a score from anything but the rating build of Yosys says so,
+`"rating_build": false` in the result. They add the entry's row to the board,
 `leaderboard/explore/gemm.json` (`leaderboard/exploreboard.py add`, from their scored run), and its line to
 `tasks/gemm/task.json`. Until that row is there, the writeup is a pending entry: `leaderboard/exploreboard.py verify`
 names it and checks its form, and the board and the page do not show it.
@@ -361,7 +407,8 @@ No entry of this task is proved. The check is a simulation, and a wrong design c
   fitted to it (the drawn jobs of a rating run are not known in advance, but they run with identity weights).
 - Data-independence is checked on two data sets per run, not for every data set.
 - The gate netlist is simulated at `LGE = 2` only. At the scored parameters the source text is simulated and the
-  netlist is weighed.
+  netlist is weighed; each module's netlist there is checked equivalent to the module as the ABC script receives it,
+  after Yosys's own synthesis passes, which the check trusts.
 - The composed period is not a routed one ([Scoring](#scoring) lists what it leaves out).
 
 A proof closes the first four; a placed-and-routed score closes the last.
@@ -376,8 +423,10 @@ in mm²·ms per job (lower is better), at the scored job `N = 4096`, `batch = 40
 $T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, on the ASAP7 cells-only view. The score is
 **composed** ([`score/hier.py`](../../score/hier.py)), because a design of this size cannot be flattened:
 
-- **area**: every distinct module is synthesized once by the pinned passes, hierarchy kept; the area is the sum of
-  instances times each module's own cells, plus the catalogue blocks at their table areas.
+- **area**: every distinct module is synthesized once by the pinned passes, hierarchy kept, each in a Yosys of its
+  own with its child modules as black boxes, and its netlist is checked equivalent to the module before the [ABC
+  script](#the-abc-script); the area is the sum of instances times each module's own cells, plus the catalogue blocks
+  at their table areas.
 - **period** $P$, the **effective period**: the **composed period**, the longest of the modules' own
   register-to-register periods at the scored parameters (each module alone, its child instances cut at their pins; a
   catalogue block's dataout starts at the block's clock-to-output and its inputs end with their setups, from the
@@ -391,11 +440,13 @@ $T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, on the ASAP7 cell
 Why the memory is timed in picoseconds (decided 2026-11-30). The score is the time of a job, cycles times period. A
 memory specified in cycles would speed up with the design's clock: a design that shortened its period got a faster
 memory for nothing, although an off-chip memory does not change with the chip's clock. With the two constants above
-the memory delivers a beat per 1,875 ps: faster than par's clock, and a little slower than the fastest entries'.
-Most designs published so far hide their weight loads behind compute, so their cycle counts do not depend on the
-memory at today's periods; they start waiting on it only at periods well below today's (s2, which waits for each
-burst's first beat, is the exception). A design whose period is longer than $T_\mathit{BEAT}$ cannot use the
-memory's full rate through a port of one beat per cycle: that is a limit of its own port.
+the memory delivers a beat per 1,875 ps: faster than par's clock at the pinned script (2,102 ps), slower than par's at
+its own script (1,052 ps) and than the fastest entries'. The reference designs but s2 (which waits for each burst's
+first beat) hide their weight loads behind compute at a clock of 1,875 ps or slower, so their cycle counts do not
+depend on the memory there; below it they wait on it, and since the memory buffers nothing a tile's load can no longer
+start before the swap it waits for has crossed the array (par: 34 % more cycles at 1,052 ps than at 2,102 ps). A
+design whose period is longer than $T_\mathit{BEAT}$ cannot use the memory's full rate through a port of one beat per
+cycle: that is a limit of its own port.
 
 The composition is meaningful because of the **hierarchy rule**: in every module below the top, each output is a
 register output, a child instance's output or a module input passed through, and each input of a child instance is
@@ -409,11 +460,31 @@ beat is as wide as the activation and result beats (`16*E` bits), so a design ca
 than a beat per cycle; and the memory has one channel. A placed-and-routed score of hardened blocks is the next
 stage.
 
-A module's netlist is not yet a function of its own text alone. The pinned passes synthesize all of a design's
-modules in one run, and the order in which that run creates and names logic reaches the gate mapper, so the same
-module text can map faster or slower beside other modules or in another module order: measured 2026-12-01, one cell
-module at 1,652 ps in one entry's file, 1,716 ps in another's (the same text, and the same text after the first
-stage) and 1,879 ps weighed alone as in step 1 of [the golfing loop](#the-golfing-loop).
+A module's netlist is a function of its own text (the composed score's version 3, since 2026-12-02): each module is
+synthesized in a Yosys of its own, its child modules as black boxes (their ports only), so the same module text maps
+to the same netlist in any file and in any module order. Before, one Yosys run synthesized every module of a design,
+and the order in which it named new logic reached the gate mapper: one cell module mapped at 1,652 ps in one entry's
+file, 1,716 ps in another's and 1,879 ps weighed alone (measured 2026-12-01). Every entry was scored again under
+version 3 but the players' entries, which keep their earlier records, marked, until they are made again under the
+memory rule.
+
+### The ABC script
+
+An entry may declare its own ABC script, `"abc_script"` in its declaration (decided 2026-12-01):
+
+- **What may be declared.** ABC commands separated by `;`, words by spaces, at most 40 commands and 1,000
+  characters, from the allowed commands and flags only ([`score/abc_allowed.md`](../../score/abc_allowed.md), with
+  why each keeps the function): no file names, aliases, `source` or shell. It starts with `strash` and ends after an
+  `&get -n`; the checker appends the fixed tail `&nf; &put`, which maps onto the gates as the pinned script does. The
+  check reads it before anything runs and names the word it refuses. One script serves every module of the entry.
+- **Absent** (or `null`): the pinned script, Yosys's default, byte for byte as before.
+- **Checked.** Every module's scored netlist is checked equivalent to the module before the script, flip-flops and
+  child instances cut, by ABC's own equivalence checker and by Yosys's SAT solver; a difference refuses the entry
+  and names the module and an output ([`score/hier.py`](../../score/hier.py), `equivalence`).
+- **Searching** scripts is allowed, and par's own script came from a search anyone can repeat
+  ([`score/abc_search.py`](../../score/abc_search.py); [the first entries](#the-first-entries) give its budget).
+  Expect noise: a script that moves the critical module's period by a few per cent may move another module the
+  other way, and part of what a search finds is the mapper's sensitivity to small changes.
 
 ## What a proof will have to show
 
