@@ -290,9 +290,14 @@ one change for each burst that can be on its critical path; par's [`par.json`](r
 
 ### The stages
 
+`check.py` runs them in this order: source, declare, then extract and clocked_rules at each check point in turn, then
+banlist, fourstate, hier, explore and score. The first that refuses ends the run, and its name is the result's
+`"stage"`.
+
 | stage | what it checks | at |
 |---|---|---|
 | source, extract, banlist, clocked_rules | the clocked tasks' source rules: one clock, synchronous reset, the ports, no banned operator, no SystemVerilog interface or modport; the task's package read before the design, and not declared by it | every check point |
+| declare | the [declaration](#the-declaration), after the source gate and before the extractor: refused if it cannot be read, has a key other than `cycles`, `layout`, `period_ps`, `abc_script` and `note`, or declares an [ABC script](#the-abc-script) outside the rule, a `period_ps` that is not an integer from 1 to 1,000,000, a [layout](#the-memory-layout) that `oracle.py`'s `check_layout` refuses, or a cycle formula outside its form; refused too if the declared period (or `--period-ps`) puts `LAT` outside 1 to 1,024, and, in a scored run, if no cycle formula is declared. No tool runs: it takes hundredths of a second (at most 0.02 s on par's and on s1's, a declared layout, measured 2026-12-02) | once, before the check points |
 | fourstate, the banlist's backstop | no value that can be `x`; no banned cell after elaboration | the small check points |
 | hier | the [hierarchy rule](#the-hierarchy-rule); every module synthesized once, each in a Yosys of its own, and its netlist checked equivalent to the module before the [ABC script](#the-abc-script) | the scored parameters |
 | explore: results | at every `job_done` the result store, replayed from the design's writes, holds every segment of the job written in the job and right; every read and write inside the job in progress; requests inside the image, valid held; from random power-up states under random pauses of the job channel and the weights' memory; one job list has a job per shift 0 to 63 | every check point |
@@ -309,8 +314,9 @@ The check points are `(LGE, LAT) = (2, 3), (2, 1), (3, 2), (4, 5)`, beats of 4 t
 rows, and the scored parameters, `LGE = 7` with `LAT` = $\lceil 40000 / P \rceil$. A small point has no clock period
 of its own, so it runs under four notional memory timings: a beat per cycle (`period` 1,000, `tlat` 1,000 `LAT`,
 `tbeat` 1,000 ps), a beat per 1.5 cycles, a beat per 2.5 cycles with the first beat 0.3 of a cycle short of `LAT`,
-and $T_\mathit{BEAT}$ at a clock near the board's fastest (`period` 1,652, `tlat` 1,652 `LAT` - 100, `tbeat` 1,875
-ps); the result runs take them in turn and the cycle formula must hold at all four. The point at `LGE = 4` also runs
+and $T_\mathit{BEAT}$ itself at a clock of 1,652 ps (`period` 1,652, `tlat` 1,652 `LAT` - 100, `tbeat` 1,875 ps: the
+beats a little more than a cycle apart, the first 100 ps short of `LAT` whole periods); the result runs take them in
+turn and the cycle formula must hold at all four. The point at `LGE = 4` also runs
 two jobs of 512 and 256 rows with hundreds of vectors (identity weights), so that a design's text at a size between
 the small points and the scored one is simulated too, and the point `(2, 1)` runs two jobs of 4 rows with 4,097
 vectors (the first batch a 12-bit vector index cannot hold) and with 65,535, the largest legal batch (decided
@@ -356,8 +362,10 @@ Change one module of your copy, then:
    the whole design when its text is the same there ([Scoring](#scoring): par's cell weighed alone and inside par
    give the same 2,064 cells and 2,046 ps). The board's period is the slowest module's unless the declaration asks
    for a slower clock, so a faster module moves the score only if it was the slowest;
-2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run reaches it only
-   after five to eight minutes of synthesis;
+2. run the hierarchy rule alone (`--rules`): the cheap check does not check it, and the scored run checks it only
+   after its first synthesis of every module at the scored parameters, each module's netlist checked equivalent to
+   the module before the ABC script (since 2026-12-02): par's scored run reached it after 7 minutes, 44 s of the
+   earlier stages and 373 s of that synthesis, two modules at a time (measured 2026-12-02 at a load of about 90);
 3. run the cheap check: every result right at every check point, the declared cycles, the same schedule on other data.
    A change of schedule needs a new cycle formula in the declaration, true at every legal job (the check draws jobs
    at random) and at every memory timing; par's is in [`par.json`](reference/par.json);
@@ -455,10 +463,11 @@ memory does not change with the chip's clock. With the two constants above the m
 faster than par's clock at the pinned script and slower than its clock at its own script and the fastest entries'. A
 weight tile serves a chunk of vectors, one a cycle, while the next tile loads: a design waits on the memory when a
 tile's load (its burst, about 40,000 + 127 × 1,875 ps, plus what its loader adds) is longer than its chunk. With the
-activations in a store a chunk costs only accumulators, and the catalogue's smallest blocks already hold 512 vectors
-a row, so par and fip serve chunks of 4 E = 512 vectors and wait on the memory only below a clock of about 620 ps
-(par) and 545 ps (fip). A design whose period is longer than $T_\mathit{BEAT}$ cannot use the memory's full rate
-through a port of one beat per cycle: that is a limit of its own port.
+activations in a store a chunk costs only accumulators, and par's and fip's rows already hold 512 vectors of them, in
+two of the catalogue's smallest blocks each (256 words of 48 bits), so par and fip serve chunks of 4 E = 512 vectors
+and wait on the memory only below a clock of about 620 ps (par) and 545 ps (fip). A design whose period is longer than
+$T_\mathit{BEAT}$ cannot use the memory's full rate through a port of one beat per cycle: that is a limit of its own
+port.
 
 ### The hierarchy rule
 
