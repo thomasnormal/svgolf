@@ -60,81 +60,46 @@ memory layout ([Checking an entry](#checking-an-entry)). To take part: [set up o
 
 ## The first entries
 
-The board starts with five plain designs, published as they are: the classical array (par), the inner-product form
-(fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)), and Strassen at one
-and two levels. At the pinned ABC script the inner-product form leads: half the multipliers and a shorter cell; with
-par at its own searched script (below) the two stand within 1 % of each other. The Strassen entries trail par. A level
-does save passes (11 % fewer cycles at one level, 20 % at two on one array), but these designs pay more than that in
-area, in two places:
+**The stores (decided 2026-12-02).** The activations moved from a stream into a read-only store and the results from a
+stream into a write-only store, both the environment's, and the ports were grouped with packed structs ([the
+interface](#the-interface)). No entry made before fits the new ports. The two plain references were made again: par
+and fip read their activations from the store and write their results to it, their activation buffer and result FIFO
+are gone, and a weight tile now serves a chunk of 4 E = 512 vectors, as many as their accumulator blocks already held,
+so the weights are read in 8 passes a job instead of 16: par stands at 3.717 mm² × 4,402,330 cycles × 1,052 ps = 17.22
+mm²·ms (from 28.17), fip at 2.699 mm² × 4,385,282 cycles × 1,862 ps = 22.04 mm²·ms, 1.280 × par (from 28.35, 1.006 ×
+par); the paper model of the change predicted 17.21 and 22.03. Every other entry made before stays listed, not ranked,
+with the record it was made with under the streamed interface and its reason on the board; making one again takes its
+activation front end (reads from the store in place of the stream and its buffer), its result path (writes to the
+store and `job_done` in place of the result FIFO) and its cycle formula's activation-fill term, and its schedule
+stays. The Strassen references were not made again in this round: a product of theirs needs the sum of two or more
+activation segments a cycle, and with the store's one read port they must keep a block of activations on the chip, in
+their area, or read at half rate.
 
-- **memory**: they hold the activation block sums in extra buffer banks and keep one accumulator group per result
-  block, so the on-chip memory grows from 0.75 mm² in par to 1.65 at one level and 3.86 at two;
-- **the cell**: the $17 \times 17$ and $18 \times 18$ products are written with a plain `*`, and the cell is 23 % and 35 %
-  larger than par's $16 \times 16$ one.
+**Before the stores.** The board started with five plain designs (2026-11-26): the classical array (par), the
+inner-product form (fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)),
+and Strassen at one and two levels ([`gen_strassen.py`](reference/gen_strassen.py)). The Strassen entries trailed
+par: a level saves passes (11 % fewer cycles at one level, 20 % at two on one array), but they paid more in area, for
+the activation block sums in extra buffer banks, one accumulator group per result block, and products of 17 and 18
+bits written with a plain `*`. As arithmetic on the board's figures, not a measurement: one level with par's memory
+would have stood at about 1.03 × par; with a cell that grows about 5 % per operand bit, about 1.13 × par; with both,
+about 0.95 × par.
 
-As arithmetic on the board's figures, not a measurement: one level with par's memory would stand at about 1.03 x
-par; with a cell that grows about 5 % per operand bit, about 1.13 x par; with both, about 0.95 x par. (A product
-written as an unsigned core plus separate sign rows measured about 5 % per extra bit on this view, against about
-14 % for the plain operator.) So the open moves are forming the block sums in the stream instead of storing them,
-sharing accumulators between result blocks, and a cheaper wide product. The plain array has slack of its own: its
-read-out pass idles the array, its result FIFO is flip-flops, and its accumulate add sets the period.
-
-The first player's entry, `fip_sign`, takes the cheaper product: the inner-product form with its cell's $18 \times 18$
-product written as an unsigned core and sign rows. The cell grows 0.14 % and its own period drops from 1,880 to
-1,699 ps, so the row module's 1,812 ps now sets the clock: 0.685 x par.
-
-The same player's second entry, `fip_row_csa`, builds on it: the weight-correction unit's $16 \times 16$ products are
-written the same way, and the row's 48-bit accumulator add becomes six 8-bit carry-select slices. The row grows
-4.6 % and its own period drops from 1,812 to 1,738 ps; the row still sets the clock: 0.658 x par.
-
-Its third, `fip_row_csa4`, is the same idea at a finer granularity: twelve 4-bit carry-select slices instead of six
-8-bit ones (eight 6-bit slices measured slower in the player's own run). The row's own period drops to 1,706 ps, only
-7 ps above the cell's 1,699: 0.645 x par.
-
-The fourth, `fip_row_csa4_off17`, changes the cell's product instead. Each pre-added operand, a signed 16-bit weight
-plus an unsigned 16-bit activation, lies in $[-2^{15}, 2^{15} + 2^{16} - 2]$; offset by $2^{15}$ it fits 17 unsigned bits, so one
-unsigned $17 \times 17$ product, two shifted subtractions and a constant give the signed product exactly. The cell shrinks
-6.7 % and its own period drops to 1,652 ps, but the row's 1,706 ps still sets the clock: 0.614 x par. The fifth,
-`fip_row_off17_csa3`, cuts that design's row adder into sixteen 3-bit carry-select slices (which bought little with
-the old cell, the cell then setting the clock): the row drops to 1,667 ps, 15 ps above the cell: 0.600 x par.
-
-The sixth, `fip_row_off17_fifo8hi_add44_csa3_fix1000`, narrows the row's accumulator add to 44 bits (a job's sums
-stay below $2^{43}$ in magnitude, $N$ being at most $32E$ with `E` the entries per beat) and, at the scored size, halves the result FIFO to 8 entries and
-narrows the two correction trees by a bit. The row drops to 1,617 ps, so the cell's 1,652 ps sets the clock, and the
-design is 0.36 % smaller; the smaller FIFO adds 15,872 cycles of backpressure per job (0.35 %), which its
-declaration states at the scored job: 0.595 x par, the best before the seventh. Its record was made under the
-earlier rule, the memory in cycles: its declaration does not yet describe its queue's wait at every legal job, which
-the check now requires, so it waits to be checked again. (s2's record waited too, its synthesis then one Yosys run
-that did not finish within the flow's limit of 1,800 s; with every module in a run of its own it is made again.)
-
-The seventh, `n1`, by a second player, is a design of its own on the inner-product identity: a three-stage
-carry-save cell with no carry-propagate adder, a row accumulator that keeps its carries in five short limbs, a
-13-stage output stage, and chunks of 4E activation vectors with one weight burst per chunk, which halves the weight
-passes. Its slowest module, the output stage, sets the clock at 626 ps, 2.6 times faster than the sixth's, for 1.31
-times its area: 4.157 mm² × 4,508,801 cycles × 626 ps = 11.73 mm²·ms, 0.290 x par, then the board's best. Its clock
-is faster than the memory's beat (1,875 ps, three of its cycles): it takes a chunk's 131,072 beats as one burst, and
-the beats fell due while it computed and waited until it took them, which the memory no longer does (below).
+The first player's six entries (2026-11-26 to 2026-12-01) build on fip one change at a time: `fip_sign` writes the
+cell's $18 \times 18$ product as an unsigned core and sign rows; `fip_row_csa` and `fip_row_csa4` cut the row's
+48-bit accumulator add into carry-select slices of 8 and 4 bits; `fip_row_csa4_off17` offsets each pre-added operand
+by $2^{15}$ into 17 unsigned bits, so that one unsigned $17 \times 17$ product, two shifted subtractions and a constant
+give the signed product; `fip_row_off17_csa3` cuts the add into 3-bit slices; `fip_row_off17_fifo8hi_add44_csa3_fix1000`
+narrows it to 44 bits (a job's sums stay below $2^{43}$ in magnitude) and halves the result FIFO. The last stood at
+0.595 × par when it was made. The second player's `n1` (2026-12-01) is a design of its own on the inner-product
+identity: a three-stage carry-save cell, a row accumulator in five short limbs, a 13-stage output stage that sets the
+clock at 626 ps, and chunks of 4 E vectors, one weight burst per chunk.
 
 **The memory buffers nothing** (decided 2026-12-01, [the interface](#the-interface)). Every entry above was made when
-a beat the design had not taken waited for it, and every one leaned on that. The reference designs (par, fip and the
-two Strassen ones) requested a tile as soon as their shadow registers were free and then held `rd_ready` low until the
-swap had crossed the array: at the scored point up to 108 beats waited (par at 2,122 ps; fip 41). They now request a
-tile only when they can take its beats as they come; at a clock of 1,875 ps or slower their cycles are unchanged, and
-below it a tile's load no longer overlaps the swap (par: 4 % more cycles than before the rule at 1,700 ps, 29 % at
-1,052 ps). The players' entries keep their records, listed but not ranked until they are re-made: the six
-inner-product entries, whose loader is fip's, leave 34 to 39 beats waiting at the scored point, and `n1` up to 40,831
-at the scored job (12,928 already at the check point of LGE 4). The × par figures in this section are those of the
-records when each entry was made; the board shows the current ones.
-
-The eighth, `n2`, by the second player, is `n1` made again under that rule: the weights of each tile are one burst of
-`E` beats, requested only when the array can take all of them, and `rd_ready` stays high through every burst, so every
-beat is taken as it is offered (at most 1 due and not taken at every check point); and every broadcast between modules
-is registered at the module boundary. 4.177 mm² × 4,509,585 cycles × 622 ps (its output stage) = 11.72 mm²·ms, 0.416 ×
-par, the best ranked entry (par at its own searched script, `n2` at the pinned one: an entry may declare its own
-script, and none has yet).
-
-The periods above are those of the current rule, in which a catalogue block's read and write times count (the rows
-gained 2 to 3 ps by their memory blocks' setup, decided 2026-11-30; par's row 3 ps, from 2,119 ps).
+a beat the design had not taken waited for it, and every one leaned on that: the references by up to 108 beats at the
+scored point, the six inner-product entries 34 to 39 (their loader is fip's), `n1` up to 40,831. The references were
+corrected (they request a tile only when they can take its beats as they come); the players' entries were listed, not
+ranked, until made again. `n2`, the second player's `n1` made again under that rule, takes every beat as it comes and
+led the board until the stores: 4.177 mm² × 4,509,585 cycles × 622 ps = 11.72 mm²·ms, 0.416 × par.
 
 **par's ABC script.** Since entries may declare their own [ABC script](#the-abc-script), par declares one too
 (decided 2026-12-01: par is scored at the best script a stated search finds), so that "× par" compares with a plain
@@ -151,8 +116,10 @@ both 2026-12-01), then 24 random scripts and 36 hill-climbing steps from a fixed
 row and output stage synthesized under it and the other modules at the pinned script, then the best four scored with
 every module under the script (65 minutes on a shared 64-core machine). The best is `strash; rewrite -z; balance;
 refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f`: par's period falls from 2,102 ps (its row) to 1,052 ps
-(its cell), for 5 % more area and 34 % more cycles (at the faster clock a tile's load no longer overlaps the swap, and
-its beats come a cycle apart or more), so its score falls by 30 % and every "× par" figure rises.
+(its cell), for 5 % more area and 34 % more cycles (at the faster clock a tile's load no longer overlapped the swap,
+and its beats came a cycle apart or more), so its score fell by 30 % and every "× par" figure rose (measured under the
+streamed interface). par keeps the script under the stores: its cell, row and output stage are the same modules, and
+the search was not run again.
 
 ## The interface
 
