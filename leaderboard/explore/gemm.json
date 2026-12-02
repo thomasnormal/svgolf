@@ -2,22 +2,29 @@
  "entries": [
   {
    "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
+     "seconds": 656.2,
+     "yosys_sat_proved": 5
+    },
     "flow": {
      "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
      "rating_build": true,
-     "script_sha256": "f455fa11a461f4a42d8ecf9dabd978880f9a41aae32bd2dfeb34c14e56cdd67e",
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "732c8ae79267ec3970584dd6243037c9e3a6df64387d55e8a320633ebd8c9dd6",
+    "hier_script_sha256": "5e2c8983d55a742ab00bf9c56a46cb63ea55ebe262f428a2c252f376c8437809",
     "modules": [
      {
-      "area_e5um2": 183885876,
-      "cells": 14792,
+      "area_e5um2": 183648222,
+      "cells": 14749,
       "flops": 3777,
       "instances": 1,
       "module": "gemm",
-      "period_ps": 567
+      "period_ps": 566
      },
      {
       "area_e5um2": 0,
@@ -28,60 +35,60 @@
       "period_ps": 0
      },
      {
-      "area_e5um2": 29587194,
-      "cells": 3076,
+      "area_e5um2": 29474928,
+      "cells": 3056,
       "flops": 173,
       "instances": 8192,
       "module": "gemm_cellf",
-      "period_ps": 1880
+      "period_ps": 1862
      },
      {
-      "area_e5um2": 2317106088,
-      "cells": 213309,
+      "area_e5um2": 2322031212,
+      "cells": 213167,
       "flops": 35187,
       "instances": 1,
       "module": "gemm_fifo",
-      "period_ps": 768
+      "period_ps": 857
      },
      {
-      "area_e5um2": 11891448,
-      "cells": 1165,
+      "area_e5um2": 11926440,
+      "cells": 1170,
       "flops": 131,
       "instances": 128,
       "module": "gemm_rowf",
-      "period_ps": 1812
+      "period_ps": 1804
      },
      {
-      "area_e5um2": 57079242,
-      "cells": 6260,
+      "area_e5um2": 57146310,
+      "cells": 6265,
       "flops": 197,
       "instances": 128,
       "module": "gemm_scale",
-      "period_ps": 1449
+      "period_ps": 1426
      },
      {
-      "area_e5um2": 3442071186,
-      "cells": 268327,
+      "area_e5um2": 3443634162,
+      "cells": 268739,
       "flops": 71112,
       "instances": 1,
       "module": "gemm_skewp",
-      "period_ps": 1230
+      "period_ps": 1234
      },
      {
-      "area_e5um2": 147192390,
-      "cells": 14227,
+      "area_e5um2": 147214260,
+      "cells": 14230,
       "flops": 840,
       "instances": 2,
       "module": "gemm_sum",
       "period_ps": 1447
      },
      {
-      "area_e5um2": 1027349082,
-      "cells": 119825,
+      "area_e5um2": 1027551744,
+      "cells": 119874,
       "flops": 2048,
       "instances": 1,
       "module": "gemm_wcorr",
-      "period_ps": 1122
+      "period_ps": 1113
      },
      {
       "area_e5um2": 2840184,
@@ -122,18 +129,20 @@
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(2*e))*(max((2*e)*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((2*e)+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3))+((n//e)-1)*max(2*(2*e)+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3))+2*(2*e)+(e+e//2+1)+13)+min(batch%(2*e),1)*(max((batch%(2*e))*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3))+((n//e)-1)*max(2*(batch%(2*e))+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3))+2*(batch%(2*e))+(e+e//2+1)+13)+1",
+   "cycles_formula": "(batch//(2*e))*(max((2*e)*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((2*e)+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+((n//e)-1)*max(2*(2*e)+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+2*(2*e)+(e+e//2+1)+13)+min(batch%(2*e),1)*(max((batch%(2*e))*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+((n//e)-1)*max(2*(batch%(2*e))+(e+e//2+1)+5,max(e+max(lat+2,4,e//2),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e//2-max(lat,2)-2)))+2*(batch%(2*e))+(e+e//2+1)+13)+1",
    "declare": "tasks/gemm/reference/fip.json",
-   "declare_sha256": "615ef0592ba95fadf4ea20ca1e1f135119184324d9aea178c4802a9265a1bde7",
+   "declare_sha256": "f1d5f801c1467f4c04b34ef6e58a3a96465efa0ec56a9a8f8bed4ebce836554e",
    "layout": "canonical",
    "name": "fip",
    "note": "Half the multipliers per row on operands two bits wider; the weight term once per loaded tile row, the activation term once per slice. The rest is the plain array's machine.",
    "par": false,
    "proved": false,
    "score": {
-    "area_e5um2": 333768751308,
-    "area_um2": 3337687.51308,
-    "cells": 26794043,
+    "abc_script": null,
+    "abc_script_sha256": null,
+    "area_e5um2": 332868628764,
+    "area_um2": 3328686.28764,
+    "cells": 26631765,
     "cycles": 4573825,
     "cycles_measured": 4573825,
     "declared_period_ps": null,
@@ -147,21 +156,21 @@
      "tbeat_ps": 1875,
      "tlat_ps": 40000
     },
-    "module_period_ps": 1880,
+    "module_period_ps": 1862,
     "params": {
      "LAT": 22,
      "LGE": 7
     },
-    "period_ps": 1880,
+    "period_ps": 1862,
     "period_source": "measured",
     "slowest_module": "gemm_cellf",
     "sram_area_um2": 752945.72544,
     "sram_bits": 19922944,
-    "time_ps": 8598791000,
-    "version": "composed_asap7_v2"
+    "time_ps": 8516462150,
+    "version": "composed_asap7_v3"
    },
    "sv": "tasks/gemm/reference/fip.sv",
-   "sv_sha256": "40d15808c8a070ad807f010fe00d96d5a133178743b84ab99a7850687dca3940",
+   "sv_sha256": "0e372693407cbddab89c0af1c6440e55878a3e0951045fda2c7ed7a2fb2ac9c6",
    "title": "The inner-product form"
   },
   {
@@ -332,7 +341,14 @@
    },
    "sv": "tasks/gemm/reference/fip_row_csa.sv",
    "sv_sha256": "ec663a1c634a2f05d53930971181aaa9a62c11cb51cdc023e85990723474a3bb",
-   "title": "The inner-product form with a carry-select row adder"
+   "title": "The inner-product form with a carry-select row adder",
+   "unranked": {
+    "bound": 2,
+    "count": 37,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 37 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+   }
   },
   {
    "assisted_by": [
@@ -502,7 +518,14 @@
    },
    "sv": "tasks/gemm/reference/fip_row_csa4.sv",
    "sv_sha256": "e1512359e3b6ce5394c694884d7d755aa495f988e4cbd5cfa880d99e16284608",
-   "title": "The inner-product form with 4-bit carry-select slices"
+   "title": "The inner-product form with 4-bit carry-select slices",
+   "unranked": {
+    "bound": 2,
+    "count": 36,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 36 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+   }
   },
   {
    "assisted_by": [
@@ -672,7 +695,14 @@
    },
    "sv": "tasks/gemm/reference/fip_row_csa4_off17.sv",
    "sv_sha256": "0b77059d37671f8f45ef89dd63bad6c01bfe3058c3ab3c3508d9c5453405a13b",
-   "title": "The inner-product form with a 17-bit offset cell product"
+   "title": "The inner-product form with a 17-bit offset cell product",
+   "unranked": {
+    "bound": 2,
+    "count": 36,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 36 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+   }
   },
   {
    "assisted_by": [
@@ -842,7 +872,14 @@
    },
    "sv": "tasks/gemm/reference/fip_row_off17_csa3.sv",
    "sv_sha256": "3fb0787ff55c5a32583402bace158be6a990c2ed3c18ea869d929657eb9b1679",
-   "title": "The inner-product form with an offset cell and 3-bit slices"
+   "title": "The inner-product form with an offset cell and 3-bit slices",
+   "unranked": {
+    "bound": 2,
+    "count": 34,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 34 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+   }
   },
   {
    "assisted_by": [
@@ -920,7 +957,14 @@
    },
    "sv": "tasks/gemm/reference/fip_row_off17_fifo8hi_add44_csa3_fix1000.sv",
    "sv_sha256": "1390d91ef5b084f311db6bd45d3ac6a665089629e6ed5c5d629129b535162334",
-   "title": "The inner-product form with an 8-entry result FIFO and a 44-bit row add"
+   "title": "The inner-product form with an 8-entry result FIFO and a 44-bit row add",
+   "unranked": {
+    "bound": 2,
+    "count": 34,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 34 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+   }
   },
   {
    "assisted_by": [
@@ -1090,7 +1134,14 @@
    },
    "sv": "tasks/gemm/reference/fip_sign.sv",
    "sv_sha256": "9c5b8296376826d98954eba1da332348203a7510b7c13fedd2ea52bc15702a9b",
-   "title": "The inner-product form with a sign-row product"
+   "title": "The inner-product form with a sign-row product",
+   "unranked": {
+    "bound": 2,
+    "count": 39,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 39 memory beats due and not taken, at the scored point: its loader, fip's, requests a tile and then holds rd_ready low while the swap crosses the array"
+   }
   },
   {
    "assisted_by": [
@@ -1363,26 +1414,40 @@
    },
    "sv": "tasks/gemm/reference/n1.sv",
    "sv_sha256": "74ad3291a4900fe2fd74ef4011ca33778c62ced6970e1e04a35dded61f0efd0b",
-   "title": "Three-stage carry-save array and redundant-carry row"
+   "title": "Three-stage carry-save array and redundant-carry row",
+   "unranked": {
+    "bound": 2,
+    "count": 40831,
+    "rule": "the memory rule of 2026-12-01 (the memory buffers nothing)",
+    "since": "2026-12-02",
+    "why": "it leaves up to 40,831 memory beats due and not taken, at the scored job; 12,928 at the check point of LGE 4, and over the bound at every point: it takes a chunk's weights as one burst while it computes"
+   }
   },
   {
    "checked": {
+    "equivalence": {
+     "abc_proved": 7,
+     "equivalent": 8,
+     "modules": 8,
+     "seconds": 605.9,
+     "yosys_sat_proved": 4
+    },
     "flow": {
      "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
      "rating_build": true,
-     "script_sha256": "f455fa11a461f4a42d8ecf9dabd978880f9a41aae32bd2dfeb34c14e56cdd67e",
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "732c8ae79267ec3970584dd6243037c9e3a6df64387d55e8a320633ebd8c9dd6",
+    "hier_script_sha256": "f01e7fc3c43a59c90ab680483e74a49846431af83e9b572830042d2125cb67f2",
     "modules": [
      {
-      "area_e5um2": 182381220,
-      "cells": 13975,
+      "area_e5um2": 183442644,
+      "cells": 14096,
       "flops": 3895,
       "instances": 1,
       "module": "gemm",
-      "period_ps": 578
+      "period_ps": 622
      },
      {
       "area_e5um2": 0,
@@ -1393,36 +1458,36 @@
       "period_ps": 0
      },
      {
-      "area_e5um2": 19712160,
-      "cells": 2064,
+      "area_e5um2": 20986452,
+      "cells": 2299,
       "flops": 97,
       "instances": 16384,
       "module": "gemm_cell",
-      "period_ps": 2046
+      "period_ps": 1052
      },
      {
-      "area_e5um2": 2322706266,
-      "cells": 213306,
+      "area_e5um2": 2326243374,
+      "cells": 213989,
       "flops": 35187,
       "instances": 1,
       "module": "gemm_fifo",
-      "period_ps": 841
+      "period_ps": 748
      },
      {
-      "area_e5um2": 4817232,
-      "cells": 534,
+      "area_e5um2": 5935518,
+      "cells": 716,
       "flops": 11,
       "instances": 128,
       "module": "gemm_row",
-      "period_ps": 2122
+      "period_ps": 666
      },
      {
-      "area_e5um2": 57152142,
-      "cells": 6285,
+      "area_e5um2": 59426622,
+      "cells": 6683,
       "flops": 197,
       "instances": 128,
       "module": "gemm_scale",
-      "period_ps": 1449
+      "period_ps": 957
      },
      {
       "area_e5um2": 4649671350,
@@ -1430,7 +1495,7 @@
       "flops": 132224,
       "instances": 1,
       "module": "gemm_skew",
-      "period_ps": 360
+      "period_ps": 357
      },
      {
       "area_e5um2": 2840184,
@@ -1465,26 +1530,28 @@
       "LGE": 4
      },
      {
-      "LAT": 19,
+      "LAT": 39,
       "LGE": 7
      }
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(2*e))*(max((2*e)*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((2*e)+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3))+((n//e)-1)*max(2*(2*e)+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3))+2*(2*e)+2*e+13)+min(batch%(2*e),1)*(max((batch%(2*e))*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3))+((n//e)-1)*max(2*(batch%(2*e))+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3))+2*(batch%(2*e))+2*e+13)+1",
+   "cycles_formula": "(batch//(2*e))*(max((2*e)*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((2*e)+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+((n//e)-1)*max(2*(2*e)+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*(2*e)+2*e+13)+min(batch%(2*e),1)*(max((batch%(2*e))*(n//e),max(lat+1,3)+e,ceil_div(tlat+(e-1)*tbeat,period)+2)+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+((n//e)-1)*max(2*(batch%(2*e))+2*e+5,max(e+max(lat+2,4,e),ceil_div(tlat+(e-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*(batch%(2*e))+2*e+13)+1",
    "declare": "tasks/gemm/reference/par.json",
-   "declare_sha256": "2a80742d5a585d61c564f70947f9a36396f4202d161439b4dd8f85d3e78a8f48",
+   "declare_sha256": "5aba7515e33405a651b43dc87411081cb6cafa72bb1bbadf4d963c3e525e61fd",
    "layout": "canonical",
    "name": "par",
    "note": "E x E multiply-accumulate cells, one tile row per memory beat, weight tiles double-buffered in the cells, an on-chip buffer of 2 E activation vectors, a two-block accumulator memory and an output stage per row.",
    "par": true,
    "proved": false,
    "score": {
-    "area_e5um2": 413348280876,
-    "area_um2": 4133482.80876,
-    "cells": 35212242,
-    "cycles": 4606081,
-    "cycles_measured": 4606081,
+    "abc_script": "strash; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "7d97323668529a3bd16ba5a26335668eff5f0d118a98fe0d3288277f043002b1",
+    "area_e5um2": 434665153584,
+    "area_um2": 4346651.53584,
+    "cells": 39137526,
+    "cycles": 6161537,
+    "cycles_measured": 6161537,
     "declared_period_ps": null,
     "flops": 1787181,
     "job": {
@@ -1496,41 +1563,48 @@
      "tbeat_ps": 1875,
      "tlat_ps": 40000
     },
-    "module_period_ps": 2122,
+    "module_period_ps": 1052,
     "params": {
-     "LAT": 19,
+     "LAT": 39,
      "LGE": 7
     },
-    "period_ps": 2122,
+    "period_ps": 1052,
     "period_source": "measured",
-    "slowest_module": "gemm_row",
+    "slowest_module": "gemm_cell",
     "sram_area_um2": 752945.72544,
     "sram_bits": 19922944,
-    "time_ps": 9774103882,
-    "version": "composed_asap7_v2"
+    "time_ps": 6481936924,
+    "version": "composed_asap7_v3"
    },
    "sv": "tasks/gemm/reference/par.sv",
-   "sv_sha256": "7ea42291c6449ecc0ba3da02362fb10419d8454a80627bb58ea34e0ab20f5a78",
+   "sv_sha256": "657f094571a316e2cb5f25b48a4b5f71eb8b71e9c357177a75adc9ed39734403",
    "title": "The plain classical array"
   },
   {
    "checked": {
+    "equivalence": {
+     "abc_proved": 7,
+     "equivalent": 8,
+     "modules": 8,
+     "seconds": 742.0,
+     "yosys_sat_proved": 4
+    },
     "flow": {
      "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
      "rating_build": true,
-     "script_sha256": "f455fa11a461f4a42d8ecf9dabd978880f9a41aae32bd2dfeb34c14e56cdd67e",
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "732c8ae79267ec3970584dd6243037c9e3a6df64387d55e8a320633ebd8c9dd6",
+    "hier_script_sha256": "5e2c8983d55a742ab00bf9c56a46cb63ea55ebe262f428a2c252f376c8437809",
     "modules": [
      {
-      "area_e5um2": 203408496,
-      "cells": 15616,
+      "area_e5um2": 203453694,
+      "cells": 15626,
       "flops": 4361,
       "instances": 1,
       "module": "gemm",
-      "period_ps": 1143
+      "period_ps": 1130
      },
      {
       "area_e5um2": 0,
@@ -1541,48 +1615,48 @@
       "period_ps": 0
      },
      {
-      "area_e5um2": 24288822,
-      "cells": 2595,
+      "area_e5um2": 24243624,
+      "cells": 2589,
       "flops": 101,
       "instances": 16384,
       "module": "gemm_cell",
-      "period_ps": 2070
+      "period_ps": 2122
      },
      {
-      "area_e5um2": 2322717930,
-      "cells": 213307,
+      "area_e5um2": 2322031212,
+      "cells": 213167,
       "flops": 35187,
       "instances": 1,
       "module": "gemm_fifo",
-      "period_ps": 750
+      "period_ps": 857
      },
      {
-      "area_e5um2": 16644528,
-      "cells": 1957,
+      "area_e5um2": 16481232,
+      "cells": 1952,
       "flops": 23,
       "instances": 128,
       "module": "gemm_row",
       "period_ps": 2040
      },
      {
-      "area_e5um2": 59729886,
-      "cells": 6661,
+      "area_e5um2": 59565132,
+      "cells": 6642,
       "flops": 197,
       "instances": 128,
       "module": "gemm_scale",
-      "period_ps": 1522
+      "period_ps": 1513
      },
      {
-      "area_e5um2": 5803684182,
-      "cells": 400366,
+      "area_e5um2": 5789353500,
+      "cells": 396454,
       "flops": 148736,
       "instances": 1,
       "module": "gemm_skew",
-      "period_ps": 1018
+      "period_ps": 1237
      },
      {
       "area_e5um2": 5941350,
-      "cells": 703,
+      "cells": 702,
       "flops": 5,
       "instances": 1,
       "module": "gemm_xbuf",
@@ -1613,24 +1687,26 @@
       "LGE": 4
      },
      {
-      "LAT": 20,
+      "LAT": 19,
       "LGE": 7
      }
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(4*e))*(max((4*e)*(n//e)+1,max(lat+2,4)+(e+max(1,1*e//16)),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),2))*((5*min((n//e),2)-3)*((n//e)//min((n//e),2))-1)*max(2*e+1,max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3))+(((n//e)//min((n//e),2))-1)*max(2*e+2*e+5+min((n//e),2)*2*2*e,max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3))+2*e+2*e+min((n//e),2)*2*2*e+7+6)+min((batch%(4*e)),1)*(max((batch%(4*e))*(n//e)+1,max(lat+2,4)+(e+max(1,1*e//16)),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),2))*((5*min((n//e),2)-3)*((n//e)//min((n//e),2))-1)*max(ceil_div((batch%(4*e)),2)+1,max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3))+(((n//e)//min((n//e),2))-1)*max(ceil_div((batch%(4*e)),2)+2*e+5+min((n//e),2)*2*ceil_div((batch%(4*e)),2),max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3))+ceil_div((batch%(4*e)),2)+2*e+min((n//e),2)*2*ceil_div((batch%(4*e)),2)+max(0,7-2*ceil_div((batch%(4*e)),2)+(batch%(4*e)))+6)+1",
+   "cycles_formula": "(batch//(4*e))*(max((4*e)*(n//e)+1,max(lat+2,4)+(e+max(1,1*e//16)),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),2))*((5*min((n//e),2)-3)*((n//e)//min((n//e),2))-1)*max(2*e+1,max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+(((n//e)//min((n//e),2))-1)*max(2*e+2*e+5+min((n//e),2)*2*2*e,max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*e+2*e+min((n//e),2)*2*2*e+7+6)+min((batch%(4*e)),1)*(max((batch%(4*e))*(n//e)+1,max(lat+2,4)+(e+max(1,1*e//16)),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),2))*((5*min((n//e),2)-3)*((n//e)//min((n//e),2))-1)*max(ceil_div((batch%(4*e)),2)+1,max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+(((n//e)//min((n//e),2))-1)*max(ceil_div((batch%(4*e)),2)+2*e+5+min((n//e),2)*2*ceil_div((batch%(4*e)),2),max((e+max(1,1*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,1*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+ceil_div((batch%(4*e)),2)+2*e+min((n//e),2)*2*ceil_div((batch%(4*e)),2)+max(0,7-2*ceil_div((batch%(4*e)),2)+(batch%(4*e)))+6)+1",
    "declare": "tasks/gemm/reference/s1.json",
-   "declare_sha256": "65ef2ffeb47fb2ccc70d10aeb677706b7f3ae508171b37d4082b421dd3af43de",
+   "declare_sha256": "fd1ab1e0f855b153fc89cb83ebd02f64b1b678c42a2f229d768fdfc4f3ca7f83",
    "layout": "declared",
    "name": "s1",
    "note": "Seven half-size products instead of eight on one array of wider cells; the seven weight combinations are stored in memory at 17 bits (a declared layout), the activation sums are formed from a four-bank buffer, and each product is added with its signs into the result blocks it feeds.",
    "par": false,
    "proved": false,
    "score": {
-    "area_e5um2": 581531025942,
-    "area_um2": 5815310.25942,
-    "cells": 44249576,
+    "abc_script": null,
+    "abc_script_sha256": null,
+    "area_e5um2": 580733539308,
+    "area_um2": 5807335.39308,
+    "cells": 44144157,
     "cycles": 4079305,
     "cycles_measured": 4079305,
     "declared_period_ps": null,
@@ -1644,33 +1720,178 @@
      "tbeat_ps": 1875,
      "tlat_ps": 40000
     },
-    "module_period_ps": 2070,
+    "module_period_ps": 2122,
     "params": {
-     "LAT": 20,
+     "LAT": 19,
      "LGE": 7
     },
-    "period_ps": 2070,
+    "period_ps": 2122,
     "period_source": "measured",
     "slowest_module": "gemm_cell",
     "sram_area_um2": 1654712.89344,
     "sram_bits": 42991616,
-    "time_ps": 8444161350,
-    "version": "composed_asap7_v2"
+    "time_ps": 8656285210,
+    "version": "composed_asap7_v3"
    },
    "sv": "tasks/gemm/reference/s1.sv",
-   "sv_sha256": "a61ff30b4a52aaa0bd763f22daba47d26fb809f7ab75cb1b37b3664ecfae13f5",
+   "sv_sha256": "237692ec4f19a05acedf947716d954d99642e362f26cb7e95259e9a850282d22",
    "title": "One level of Strassen, one shared array"
   },
   {
    "checked": {
+    "equivalence": {
+     "abc_proved": 13,
+     "equivalent": 17,
+     "modules": 17,
+     "seconds": 2311.7,
+     "yosys_sat_proved": 9
+    },
     "flow": {
      "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
      "rating_build": true,
-     "script_sha256": "f455fa11a461f4a42d8ecf9dabd978880f9a41aae32bd2dfeb34c14e56cdd67e",
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "c7a6b7dc7109b1f0d268d61b18c99a1b2a2d4d5410caa5fcd18ebea12837ac70",
+    "hier_script_sha256": "5e2c8983d55a742ab00bf9c56a46cb63ea55ebe262f428a2c252f376c8437809",
+    "modules": [
+     {
+      "area_e5um2": 249406938,
+      "cells": 19069,
+      "flops": 5428,
+      "instances": 1,
+      "module": "gemm",
+      "period_ps": 1317
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_array_a",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_array_b",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_array_c",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 25363368,
+      "cells": 2708,
+      "flops": 103,
+      "instances": 16384,
+      "module": "gemm_cell_a",
+      "period_ps": 2155
+     },
+     {
+      "area_e5um2": 24243624,
+      "cells": 2589,
+      "flops": 101,
+      "instances": 16384,
+      "module": "gemm_cell_b",
+      "period_ps": 2122
+     },
+     {
+      "area_e5um2": 23653134,
+      "cells": 2504,
+      "flops": 103,
+      "instances": 16384,
+      "module": "gemm_cell_c",
+      "period_ps": 2069
+     },
+     {
+      "area_e5um2": 2322031212,
+      "cells": 213167,
+      "flops": 35187,
+      "instances": 1,
+      "module": "gemm_fifo",
+      "period_ps": 857
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_outs",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 63096408,
+      "cells": 7446,
+      "flops": 112,
+      "instances": 128,
+      "module": "gemm_row_a",
+      "period_ps": 2069
+     },
+     {
+      "area_e5um2": 63096408,
+      "cells": 7446,
+      "flops": 112,
+      "instances": 128,
+      "module": "gemm_row_b",
+      "period_ps": 2069
+     },
+     {
+      "area_e5um2": 28969002,
+      "cells": 3383,
+      "flops": 82,
+      "instances": 128,
+      "module": "gemm_row_c",
+      "period_ps": 2044
+     },
+     {
+      "area_e5um2": 63440496,
+      "cells": 6973,
+      "flops": 241,
+      "instances": 128,
+      "module": "gemm_scale3",
+      "period_ps": 1343
+     },
+     {
+      "area_e5um2": 7347194424,
+      "cells": 584495,
+      "flops": 148736,
+      "instances": 1,
+      "module": "gemm_skew_a",
+      "period_ps": 1146
+     },
+     {
+      "area_e5um2": 8178131952,
+      "cells": 694508,
+      "flops": 148736,
+      "instances": 1,
+      "module": "gemm_skew_b",
+      "period_ps": 1730
+     },
+     {
+      "area_e5um2": 7516382202,
+      "cells": 623075,
+      "flops": 148736,
+      "instances": 1,
+      "module": "gemm_skew_c",
+      "period_ps": 1762
+     },
+     {
+      "area_e5um2": 24057000,
+      "cells": 2885,
+      "flops": 7,
+      "instances": 1,
+      "module": "gemm_xbuf",
+      "period_ps": 631
+     }
+    ],
     "netlist_points": [
      {
       "LAT": 3,
@@ -1691,66 +1912,85 @@
       "LGE": 3
      },
      {
-      "LAT": 32,
+      "LAT": 5,
+      "LGE": 4
+     },
+     {
+      "LAT": 19,
       "LGE": 7
      }
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(16*e))*(max((16*e)*(n//e)+1,max(lat+2,4)+(e+max(1,e//8))+2*(min((n//e),4)//4)*((e+max(1,e//8))+max(lat+1,3)))+((n//e)//min((n//e),4))*((9*((n//e)//min((n//e),4))-1)*(min((n//e),4)//4)*max(4*e+1,((e+max(1,e//8))+max(lat+2,4,e))+2*((e+max(1,e//8))+max(lat+1,3)))+7*((n//e)//min((n//e),4))*(min((n//e),4)//4)*max(4*e+1,((e+max(1,e//8))+max(lat+2,4,e))+((e+max(1,e//8))+max(lat+1,3)))+((4+10*min(min((n//e),4)-1,2)-16*(min((n//e),4)//4))*((n//e)//min((n//e),4))-1+(min((n//e),4)//4))*max(4*e+1,((e+max(1,e//8))+max(lat+2,4,e))))+(((n//e)//min((n//e),4))-1)*max(4*e+2*e+5+min((n//e),4)*4*4*e,((e+max(1,e//8))+max(lat+2,4,e))+2*(min((n//e),4)//4)*((e+max(1,e//8))+max(lat+1,3)))+4*e+2*e+min((n//e),4)*4*4*e+9+6)+min((batch%(16*e)),1)*(max((batch%(16*e))*(n//e)+1,max(lat+2,4)+(e+max(1,e//8))+2*(min((n//e),4)//4)*((e+max(1,e//8))+max(lat+1,3)))+((n//e)//min((n//e),4))*((9*((n//e)//min((n//e),4))-1)*(min((n//e),4)//4)*max(ceil_div((batch%(16*e)),4)+1,((e+max(1,e//8))+max(lat+2,4,e))+2*((e+max(1,e//8))+max(lat+1,3)))+7*((n//e)//min((n//e),4))*(min((n//e),4)//4)*max(ceil_div((batch%(16*e)),4)+1,((e+max(1,e//8))+max(lat+2,4,e))+((e+max(1,e//8))+max(lat+1,3)))+((4+10*min(min((n//e),4)-1,2)-16*(min((n//e),4)//4))*((n//e)//min((n//e),4))-1+(min((n//e),4)//4))*max(ceil_div((batch%(16*e)),4)+1,((e+max(1,e//8))+max(lat+2,4,e))))+(((n//e)//min((n//e),4))-1)*max(ceil_div((batch%(16*e)),4)+2*e+5+min((n//e),4)*4*ceil_div((batch%(16*e)),4),((e+max(1,e//8))+max(lat+2,4,e))+2*(min((n//e),4)//4)*((e+max(1,e//8))+max(lat+1,3)))+ceil_div((batch%(16*e)),4)+2*e+min((n//e),4)*4*ceil_div((batch%(16*e)),4)+max(0,9-4*ceil_div((batch%(16*e)),4)+(batch%(16*e)))+6)+1",
+   "cycles_formula": "(batch//(16*e))*(max((16*e)*(n//e)+1,max(max(lat+2,4)+(e+max(1,e//8)),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3)+2*(min((n//e),4)//4)*max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+((n//e)//min((n//e),4))*((9*((n//e)//min((n//e),4))-1)*(min((n//e),4)//4)*max(4*e+1,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))+2*max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+7*((n//e)//min((n//e),4))*(min((n//e),4)//4)*max(4*e+1,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))+max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+((4+10*min(min((n//e),4)-1,2)-16*(min((n//e),4)//4))*((n//e)//min((n//e),4))-1+(min((n//e),4)//4))*max(4*e+1,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))))+(((n//e)//min((n//e),4))-1)*max(4*e+2*e+5+min((n//e),4)*4*4*e,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))+2*(min((n//e),4)//4)*max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+4*e+2*e+min((n//e),4)*4*4*e+9+6)+min((batch%(16*e)),1)*(max((batch%(16*e))*(n//e)+1,max(max(lat+2,4)+(e+max(1,e//8)),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3)+2*(min((n//e),4)//4)*max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+((n//e)//min((n//e),4))*((9*((n//e)//min((n//e),4))-1)*(min((n//e),4)//4)*max(ceil_div((batch%(16*e)),4)+1,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))+2*max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+7*((n//e)//min((n//e),4))*(min((n//e),4)//4)*max(ceil_div((batch%(16*e)),4)+1,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))+max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+((4+10*min(min((n//e),4)-1,2)-16*(min((n//e),4)//4))*((n//e)//min((n//e),4))-1+(min((n//e),4)//4))*max(ceil_div((batch%(16*e)),4)+1,max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))))+(((n//e)//min((n//e),4))-1)*max(ceil_div((batch%(16*e)),4)+2*e+5+min((n//e),4)*4*ceil_div((batch%(16*e)),4),max((e+max(1,e//8))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2))+2*(min((n//e),4)//4)*max((e+max(1,e//8))+max(lat+1,3),ceil_div(tlat+((e+max(1,e//8))-1)*tbeat,period)+2))+ceil_div((batch%(16*e)),4)+2*e+min((n//e),4)*4*ceil_div((batch%(16*e)),4)+max(0,9-4*ceil_div((batch%(16*e)),4)+(batch%(16*e)))+6)+1",
    "declare": "tasks/gemm/reference/s2.json",
-   "declare_sha256": "06edecf54dfb81ffeb9b5ef18faa50ba89f2c237ad7ea9d17fd8bf03cf16276f",
+   "declare_sha256": "30a594e19153cc683136e44a26f75a2568578fb1cf204e93a2b85363a4e9792a",
    "layout": "declared",
    "name": "s2",
    "note": "49 quarter-size products on three arrays, one per class of product (which operand is a sum of how many blocks), running the same schedule side by side; the weight combinations are stored in memory at 18 bits.",
    "par": false,
    "proved": false,
    "score": {
-    "area_e5um2": 2220094541304,
-    "area_um2": 22200945.41304,
-    "cells": 134084244,
-    "cycles": 1970631,
-    "cycles_measured": 1970631,
+    "abc_script": null,
+    "abc_script_sha256": null,
+    "area_e5um2": 2214443537424,
+    "area_um2": 22144435.37424,
+    "cells": 133180527,
+    "cycles": 1941095,
+    "cycles_measured": 1941095,
+    "declared_period_ps": null,
     "flops": 5586734,
     "job": {
      "batch": 4096,
      "lgn": 12
     },
     "label": "composed",
-    "module_period_ps": 2089,
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 2155,
     "params": {
-     "LAT": 32,
+     "LAT": 19,
      "LGE": 7
     },
-    "period_ps": 2089,
-    "slowest_module": "gemm_cell_b",
+    "period_ps": 2155,
+    "period_source": "measured",
+    "slowest_module": "gemm_cell_a",
     "sram_area_um2": 9605313.3312,
     "sram_bits": 247463936,
-    "time_ps": 4116648159,
-    "version": "composed_asap7_v1"
+    "time_ps": 4183059725,
+    "version": "composed_asap7_v3"
    },
    "sv": "tasks/gemm/reference/s2.sv",
-   "sv_sha256": "f2954317bd11881e0a7df6863d5160390b1b9a60d4dd560eb53f0766e575da55",
+   "sv_sha256": "128eac78e1f62aa48b2793f4d370ca7cd9585d9cfaad4d409755b16856c0de74",
    "title": "Two levels of Strassen, three arrays"
   },
   {
    "checked": {
+    "equivalence": {
+     "abc_proved": 7,
+     "equivalent": 8,
+     "modules": 8,
+     "seconds": 1080.0,
+     "yosys_sat_proved": 3
+    },
     "flow": {
      "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
      "rating_build": true,
-     "script_sha256": "f455fa11a461f4a42d8ecf9dabd978880f9a41aae32bd2dfeb34c14e56cdd67e",
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
      "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
     },
     "hier_rule": "holds",
-    "hier_script_sha256": "732c8ae79267ec3970584dd6243037c9e3a6df64387d55e8a320633ebd8c9dd6",
+    "hier_script_sha256": "f01e7fc3c43a59c90ab680483e74a49846431af83e9b572830042d2125cb67f2",
     "modules": [
      {
-      "area_e5um2": 222382908,
-      "cells": 17107,
+      "area_e5um2": 222604524,
+      "cells": 17131,
       "flops": 4792,
       "instances": 1,
       "module": "gemm",
-      "period_ps": 1311
+      "period_ps": 1308
      },
      {
       "area_e5um2": 0,
@@ -1761,52 +2001,52 @@
       "period_ps": 0
      },
      {
-      "area_e5um2": 26523936,
-      "cells": 2849,
+      "area_e5um2": 26513730,
+      "cells": 2847,
       "flops": 104,
       "instances": 16384,
       "module": "gemm_cell",
-      "period_ps": 2086
+      "period_ps": 2068
      },
      {
-      "area_e5um2": 2322731052,
-      "cells": 213312,
+      "area_e5um2": 2322031212,
+      "cells": 213167,
       "flops": 35187,
       "instances": 1,
       "module": "gemm_fifo",
-      "period_ps": 761
+      "period_ps": 857
      },
      {
-      "area_e5um2": 46835334,
-      "cells": 5538,
+      "area_e5um2": 46683702,
+      "cells": 5537,
       "flops": 58,
       "instances": 128,
       "module": "gemm_row",
       "period_ps": 2070
      },
      {
-      "area_e5um2": 67626414,
-      "cells": 7785,
+      "area_e5um2": 67604544,
+      "cells": 7776,
       "flops": 197,
       "instances": 128,
       "module": "gemm_scale",
-      "period_ps": 1584
+      "period_ps": 1591
      },
      {
-      "area_e5um2": 7715254860,
-      "cells": 631487,
+      "area_e5um2": 7716059676,
+      "cells": 631549,
       "flops": 156992,
       "instances": 1,
       "module": "gemm_skew",
-      "period_ps": 1375
+      "period_ps": 1379
      },
      {
-      "area_e5um2": 14111982,
-      "cells": 1753,
+      "area_e5um2": 14138226,
+      "cells": 1757,
       "flops": 7,
       "instances": 1,
       "module": "gemm_xbuf",
-      "period_ps": 620
+      "period_ps": 629
      }
     ],
     "netlist_points": [
@@ -1839,18 +2079,20 @@
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "(batch//(8*e))*(max((8*e)*(n//e)+1,max(lat+2,4)+(e+max(1,2*e//16)),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),4))*(((5*min((n//e),4)*min((n//e),4)+5*min((n//e),4)-2)//2)*((n//e)//min((n//e),4))-1)*max(2*e+1,max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3))+(((n//e)//min((n//e),4))-1)*max(2*e+2*e+5+min((n//e),4)*4*2*e,max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3))+2*e+2*e+min((n//e),4)*4*2*e+7+6)+min((batch%(8*e)),1)*(max((batch%(8*e))*(n//e)+1,max(lat+2,4)+(e+max(1,2*e//16)),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),4))*(((5*min((n//e),4)*min((n//e),4)+5*min((n//e),4)-2)//2)*((n//e)//min((n//e),4))-1)*max(ceil_div((batch%(8*e)),4)+1,max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3))+(((n//e)//min((n//e),4))-1)*max(ceil_div((batch%(8*e)),4)+2*e+5+min((n//e),4)*4*ceil_div((batch%(8*e)),4),max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3))+ceil_div((batch%(8*e)),4)+2*e+min((n//e),4)*4*ceil_div((batch%(8*e)),4)+max(0,7-4*ceil_div((batch%(8*e)),4)+(batch%(8*e)))+6)+1",
+   "cycles_formula": "(batch//(8*e))*(max((8*e)*(n//e)+1,max(lat+2,4)+(e+max(1,2*e//16)),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),4))*(((5*min((n//e),4)*min((n//e),4)+5*min((n//e),4)-2)//2)*((n//e)//min((n//e),4))-1)*max(2*e+1,max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+(((n//e)//min((n//e),4))-1)*max(2*e+2*e+5+min((n//e),4)*4*2*e,max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+2*e+2*e+min((n//e),4)*4*2*e+7+6)+min((batch%(8*e)),1)*(max((batch%(8*e))*(n//e)+1,max(lat+2,4)+(e+max(1,2*e//16)),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3)+((n//e)//min((n//e),4))*(((5*min((n//e),4)*min((n//e),4)+5*min((n//e),4)-2)//2)*((n//e)//min((n//e),4))-1)*max(ceil_div((batch%(8*e)),4)+1,max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+(((n//e)//min((n//e),4))-1)*max(ceil_div((batch%(8*e)),4)+2*e+5+min((n//e),4)*4*ceil_div((batch%(8*e)),4),max((e+max(1,2*e//16))+max(lat+2,4,e),ceil_div(tlat+((e+max(1,2*e//16))-1)*tbeat,period)+3+max(0,e-max(lat,2)-2)))+ceil_div((batch%(8*e)),4)+2*e+min((n//e),4)*4*ceil_div((batch%(8*e)),4)+max(0,7-4*ceil_div((batch%(8*e)),4)+(batch%(8*e)))+6)+1",
    "declare": "tasks/gemm/reference/s2s.json",
-   "declare_sha256": "bc2ce2caea5e13d68688d96cc59843f62030ed4d6351bc18417dc3a2ddb43d34",
+   "declare_sha256": "feb825e7eab2dedbd95ff07872b01ba72f05999f50e41c4077cf8cf4d0ea4f1d",
    "layout": "declared",
    "name": "s2s",
    "note": "49 quarter-size products instead of 64 on one array of wider cells; the 49 weight combinations are stored in memory at 18 bits, the activation operands are sums of up to four buffer blocks, and each product is added into the up to four result blocks it feeds.",
    "par": false,
    "proved": false,
    "score": {
-    "area_e5um2": 845784530082,
-    "area_um2": 8457845.30082,
-    "cells": 49247019,
+    "abc_script": null,
+    "abc_script_sha256": null,
+    "area_e5um2": 845595459558,
+    "area_um2": 8455954.59558,
+    "cells": 49212916,
     "cycles": 3681989,
     "cycles_measured": 3681989,
     "declared_period_ps": null,
@@ -1864,21 +2106,21 @@
      "tbeat_ps": 1875,
      "tlat_ps": 40000
     },
-    "module_period_ps": 2086,
+    "module_period_ps": 2070,
     "params": {
      "LAT": 20,
      "LGE": 7
     },
-    "period_ps": 2086,
+    "period_ps": 2070,
     "period_source": "measured",
-    "slowest_module": "gemm_cell",
+    "slowest_module": "gemm_row",
     "sram_area_um2": 3862907.78112,
     "sram_bits": 98566144,
-    "time_ps": 7680629054,
-    "version": "composed_asap7_v2"
+    "time_ps": 7621717230,
+    "version": "composed_asap7_v3"
    },
    "sv": "tasks/gemm/reference/s2s.sv",
-   "sv_sha256": "43187b3660af55af7b1b32da0f227495757f5a8dbd47e96d97645ca3d63da927",
+   "sv_sha256": "dce187aabb370de3ed4afb346447c2fc5fceafd6d87675fab5650f9bf1674d89",
    "title": "Two levels of Strassen, one shared array"
   }
  ],

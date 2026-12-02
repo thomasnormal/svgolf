@@ -615,12 +615,9 @@ class ExplorePages(unittest.TestCase):
         self.assertIn('id="netlist"', h)
         self.assertIn("<code>gemm_row</code>", h)
         self.assertIn("124.44000", h)
-        for x in board["entries"]:                        # a record without the rows and without a figure: no tab
-            if x["name"] == "s2":
-                self.assertNotIn("modules", x["checked"])
-                self.assertNotIn('id="schematics"', self.entry_html("gemm", x))
-            if x["name"] == "par":                        # par's record with them: the tab and its table
-                self.assertIn('id="schematics"', self.entry_html("gemm", x))
+        for x in board["entries"]:                        # a record with the rows: the tab and its table (since
+            if "modules" in x["checked"]:                 # 2026-12-02 every re-made record has them; the case
+                self.assertIn('id="schematics"', self.entry_html("gemm", x))   # without them is the one above)
 
     def test_the_home_page_lists_it_in_a_block_of_its_own(self):
         home = self.read("index.html")
