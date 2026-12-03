@@ -332,40 +332,29 @@ with it the hierarchy rule (stage `hier`), the netlist run and the score.
 ### What each step costs
 
 A check uses two CPUs: two modules synthesized at once (`SVGOLF_HIER_JOBS`), the model's C++ compiled two files at
-a time and, since 2026-12-03, two simulations at once (`SVGOLF_EXPLORE_JOBS`; the runs of a check point are
-independent of each other, and the check judges them in the order of [the stages](#the-stages), so a verdict and the
-record that comes with it are those of one run at a time). Measured on par and fip on 2026-12-03, on a shared Linux
-machine of 64 cores at a load of 45 to 110, every process at the lowest priority. Each simulation still had nearly a
-core of its own there (par's model ran at 4,200 to 5,100 cycles a second), so a quiet machine with two free cores
-takes about as long or a little less; at the load of 100 to 200 of the earlier measurements every step took up to half
-as long again, and a laptop may well be faster.
+a time, and two simulations at once (`SVGOLF_EXPLORE_JOBS`). The runs of a check point are independent and are
+judged in the order of [the stages](#the-stages), so a verdict and its record are those of one run at a time.
+Measured on par and fip on 2026-12-03 with two free cores:
 
 | step | time | memory |
 |---|---|---|
 | one module weighed alone | 1.5 to 3 min | under 0.3 GB |
 | the hierarchy rule alone | 2 to 2.5 min | under 0.3 GB |
-| the cheap check | par 7 min (11 before 2026-12-03) | about 2.5 GB |
-| the scored run | par 40 min, fip 31 (56 and 34 before) | about 4.5 GB |
+| the cheap check | par 7 min | about 2.5 GB |
+| the scored run | par 40 min, fip 31 | about 4.5 GB |
 
-A scored run is mostly its scored job: two jobs of 4,096 rows and 4,096 vectors back to back, 8.8 million cycles at
-par's and fip's clocks, one simulation of 30 minutes for par and 19 for fip, beside which the scored parameters'
-other runs go. Before it comes the hierarchy stage: every module synthesized in a Yosys of its own and its netlist
-checked equivalent to the module before the ABC script, which takes most of that stage (par: 5 minutes, two modules
-at a time, the longest piece the 3.5-minute check of its skew module); a large module's check takes up to about 4 GB
-of its own (the whole check of s2, the largest design, peaked at 7 GB, its simulator's build included). One module
-weighed alone is mostly its equivalence check, whose search by Yosys's own SAT solver stops after a minute when ABC
-has proved the module. A design that declares no `period_ps` is synthesized again when its measured period moves
-`LAT` (par: from 22 at the notional 1,875 ps to 39 at its 1,052), since 2026-12-03 only in the modules whose text the
-new `LAT` changes (par: its top module and its row, 19 s instead of 5 minutes). Most of the cheap check's time is the
-scored parameters' point (par: 335 of its 431 seconds: the build, then two job lists with the second data set, the
-small job and three drawn jobs, two at a time).
+A scored run is mostly its scored job: 8.8 million cycles at par's and fip's clocks, one simulation of 30 minutes
+for par and 19 for fip. A large module's equivalence check takes up to about 4 GB of its own.
 
-A model that simulates more slowly, or a faster clock (more cycles: the memory's time is fixed in picoseconds), makes
-the scored job longer in proportion, and a run at the scored parameters may take 5,400 s: 8.8 million cycles need
-about 1,700 cycles a second. **Where the time goes:** the check prints, after every check point, its build (Verilator,
-then the C++ compile) and its runs with the longest of them and its cycles a second, and early at the scored
-parameters the model's speed with what it makes of the scored job's time; the result's `timing` holds every stage's
-seconds and `stages.explore.points[k].timing` every run's.
+**A slow model cannot finish.** A run at the scored parameters may take 5,400 s, so 8.8 million cycles need about
+1,700 simulated cycles a second (par's model runs at about 5,000, fip's at 8,000). A model that simulates more
+slowly, or a faster clock (more cycles: the memory's time is fixed in picoseconds), makes the scored job longer in
+proportion. The check prints the model's speed early, in the cheap check too, with what it makes of the scored job's
+time.
+
+**Where the time goes.** After every check point the check prints its build and its runs, with the longest run and
+its cycles a second; the result's `timing` holds every stage's seconds and `stages.explore.points[k].timing` every
+run's.
 
 ## The golfing loop
 
