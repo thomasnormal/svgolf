@@ -480,6 +480,12 @@
       "declare": "reference/n2.json",
       "player": "ember-stoat",
       "note": "n2: a player's entry (ember-stoat), the files as submitted (no generator of this repository writes them; the player's own script generated them). n1 re-made under the memory rule (decided 2026-12-01: the memory buffers nothing): the weights of each tile are one burst of E beats, requested only when the array can take all of them, and rd_ready stays high through every burst; every broadcast between modules is registered at the module boundary. The declaration's formula has the memory's time terms (871 characters)."
+    },
+    {
+      "sv": "reference/fip_own_csa3_stores_fix.sv",
+      "declare": "reference/fip_own_csa3_stores_fix.json",
+      "player": "clockwork-otter",
+      "note": "fip_own_csa3_stores_fix: a player's entry (clockwork-otter), the files as submitted. fip (reference/fip.sv, made for the stores) with its row's sum kept as two carry-save vectors, a sum and a carry, passed along the row and added once at its end, on the interface of ember-stoat's n1/n2 cell; the cell's product is the player's offset form from fip_row_csa4_off17. The header names all three; fip's notice is kept word for word below it. The declaration has fip's cycle formula, a searched ABC script and period_ps 1481."
     }
   ]
 }

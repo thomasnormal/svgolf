@@ -584,6 +584,12 @@ stays. The Strassen references were not made again in this round: a product of t
 activation segments a cycle, and with the store's one read port they must keep a block of activations on the chip, in
 their area, or read at half rate.
 
+The first entry made for the stores, `fip_own_csa3_stores_fix` by the first player (2026-12-03), is fip with a new row
+chain and cell: each cell adds its product into two carry-save vectors, a sum and a carry, passed along the row and
+added once at its end, on the interface of the second player's `n1`/`n2` cell, and its product is the first player's
+offset form from `fip_row_csa4_off17`. The rest is fip's, its cycle formula included, with a searched ABC script:
+2.612 mm² × 4,385,586 cycles × 1,481 ps (its cell) = 16.96 mm²·ms, 0.985 × par, the best ranked entry.
+
 **Before the stores.** The board started with five plain designs (2026-11-26): the classical array (par), the
 inner-product form (fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)),
 and Strassen at one and two levels ([`gen_strassen.py`](reference/gen_strassen.py)). The Strassen entries trailed

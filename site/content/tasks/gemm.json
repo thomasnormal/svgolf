@@ -2,7 +2,7 @@
   "title": "An inference layer beside its memories",
   "subtitle": "Weights read from an external memory, activations read from a store, results written to a store; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
   "notice": {"title": "The stores are in force", "date": "2026-12-02",
-             "text": "Since 2026-12-02 the activations are read from a store and the results written to one, both outside the entry's area ([the interface](#the-interface)); par and fip were made again, and every entry made before is listed, not ranked, until it is made again."},
+             "text": "Since 2026-12-02 the activations are read from a store and the results written to one, both outside the entry's area ([the interface](#the-interface)); par and fip were made again, and every entry made before is listed, not ranked, until it is made again. The first entry made for the stores, fip_own_csa3_stores_fix by clockwork-otter (2026-12-03), leads the ranked board at 0.985 \u00d7 par."},
   "sections": ["The interface", "Scoring", "Start here", "What the check does not show", "The rules"],
   "documents": [{"file": "RULES.md", "label": "The rules"}],
   "files": ["task.json", "gemm_pkg.sv", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"],
