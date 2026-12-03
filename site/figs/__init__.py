@@ -12,6 +12,13 @@ Each registration names the design file(s) it is drawn from by sha256, so a writ
 another design (writeup.py refuses it when it knows the record's design; the site build always does), and states
 the size it is drawn at and the record's scoring point; the caption's last line is made from them, never typed.
 
+A FIGURE OF THE TASK (2026-12-03, the owner, of a task page's figure that drew one entry's machine: "is this a part
+of the task, or just an explanation of one of the solutions?"): what the task gives and what an entry builds, drawn
+from no design. It names the task's own files it is drawn from (`files`, paths in the task's directory, which its
+caption's last line names), is bound by sha256 to the ones it restates in full (`designs`), and carries a `check`
+of the others, (task directory) -> [problems], which the build runs: a figure that no longer agrees with its task's
+files fails the build, as one of a changed design does.
+
 THE CHECKS (tests/site/test_figures.py): every generator is deterministic, and the structure it draws is compared
 with the design itself: a combinational figure with the netlist Yosys elaborates from the design at the
 drawn size (no synthesis, so the generate structure is there to read: which signal each drawn node reads); a clocked
@@ -34,15 +41,21 @@ class Figure:
     make: object            # () -> (svg.Drawing, description in words, minimum width in px or None)
     by: str = "the maintainers"
     subject: str = "the record"     # what the caption says is scored at `scored_at` (a baseline's figure: "the baseline")
+    files: tuple = ()       # a figure of the task: the task's files it is drawn from (`designs`: the sha256 of those
+                            # it restates in full)
+    check: object = None    # a figure of the task: (task directory) -> [problems] against its other files
 
 
 REGISTRY = {}
 
 
-def register(name, *, task, designs, drawn_at, scored_at, make, by="the maintainers", subject="the record"):
+def register(name, *, task, designs, drawn_at, scored_at, make, by="the maintainers", subject="the record", files=(),
+             check=None):
     if name in REGISTRY:
         raise ValueError(f"figure {name!r} registered twice")
-    REGISTRY[name] = Figure(name, task, tuple(designs), drawn_at, scored_at, make, by, subject)
+    if bool(files) != (check is not None):
+        raise ValueError(f"figure {name!r}: a figure of the task names its files and its check, a design's neither")
+    REGISTRY[name] = Figure(name, task, tuple(designs), drawn_at, scored_at, make, by, subject, tuple(files), check)
 
 
 def get(name):
@@ -64,4 +77,4 @@ def credit(fig):
     return f"{size}. Figure by {fig.by}, generated from the design"
 
 
-from . import adders, multipliers, clmul, divider, matmul, clocked, sbox, example   # noqa: E402,F401  (they register their figures)
+from . import adders, multipliers, clmul, divider, matmul, clocked, sbox, example, gemm   # noqa: E402,F401  (they register their figures)

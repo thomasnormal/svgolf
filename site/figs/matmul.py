@@ -759,9 +759,10 @@ def handshake_figure():
 
 GEMM_LGE = 7
 GEMM_SCORED = "LGE = 7"          # LAT follows each entry's period (the memory timed in picoseconds, 2026-11-30)
-# the machine of fip.sv as made for the stores (2026-12-02), drawn with nothing marked: the figure under the task's
-# statement (site/content/tasks/gemm.json `figures`, 2026-11-30). The figures of the entries built on fip under the
-# streamed interface went with them when the entries made before the stores were withdrawn (2026-12-03).
+# the machine of fip.sv as made for the stores (2026-12-02), drawn with nothing marked: on fip's own page (site/content/
+# tasks/gemm.json `entry_figures`, since 2026-12-03; before, under the task's statement, where the task's own figure
+# is now, figs/gemm.py). The figures of the entries built on fip under the streamed interface went with them when
+# the entries made before the stores were withdrawn (2026-12-03).
 GEMM_MACHINE = "92b723669538dbfaae3c8eeb5b285dba80dd676352711ef8bd35e4329cbb888e"
 
 

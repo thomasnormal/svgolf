@@ -2396,19 +2396,46 @@ def task_figures_html(site, t, here, designs=None):
     alternative, `caption` Markdown inline. As in a writeup, the caption ends with a line made from the figure's
     registration: the size it is drawn at against the task's scoring point, the design file, and how figures are
     made. `designs` ({sv sha256: file name}) are the designs on the task's board: a ranked task's records unless
-    given; an exploration task's page (explorepage.task_page, the same hook since 2026-11-30) gives its entries'."""
+    given; an exploration task's page (explorepage.task_page, the same hook since 2026-11-30) gives its entries'.
+
+    A FIGURE OF THE TASK (2026-12-03, site/figs "A FIGURE OF THE TASK"): drawn from the task's own files, not from a
+    design; it stands here when the files it is bound to (its `designs`) are the task's as they are and its `check`
+    finds nothing against the others, and its last line names its files. Since 2026-12-03 an exploration task's
+    content may also name figures of its entries' designs for their own pages (`entry_figures`, the same form:
+    `entry_figure`); they are checked here, where the board's designs are known."""
     path = f"{CONTENT}/tasks/{t.name}.json"
+    info = site.content(f"tasks/{t.name}.json") or {}
     files = designs if designs is not None else \
         {r["files"]["sv"]["sha256"]: r["files"]["sv"]["name"] for r in t.records}
-    out = []
-    for k, f in enumerate((site.content(f"tasks/{t.name}.json") or {}).get("figures", []), 1):
+    for f in info.get("entry_figures", []):
         fig = figs.get(f.get("name"))
-        if fig is None or fig.task != t.name or not any(s in files for s in fig.designs):
+        if designs is None or fig is None or fig.task != t.name or fig.files or not any(s in files for s in fig.designs):
+            raise BuildError(f"{path}: entry_figures: {f.get('name')!r} is no figure drawn from the design of an entry "
+                             f"of {t.name}'s exploration board (site/figs)")
+        if not (f.get("alt") and f.get("caption")):
+            raise BuildError(f"{path}: entry_figures: {fig.name} needs `alt` and `caption`")
+    out = []
+    for k, f in enumerate(info.get("figures", []), 1):
+        fig = figs.get(f.get("name"))
+        if fig is not None and fig.task == t.name and fig.files:
+            name = list(fig.files)
+            task_dir = repo_file(f"svgolf/tasks/{t.name}")
+            bound = {sha256(read_bytes(f"svgolf/tasks/{t.name}/{x}")): x for x in fig.files
+                     if os.path.isfile(os.path.join(task_dir, *x.split("/")))}
+            if len(bound) != len(fig.files) or not all(s in bound for s in fig.designs):
+                raise BuildError(f"{path}: figures: {fig.name} is a figure of the task drawn from "
+                                 f"{', '.join(fig.files)} as they were (sha256 {', '.join(fig.designs)}): check the "
+                                 f"figure against the task's files and register it again (site/figs)")
+            bad = fig.check(task_dir)
+            if bad:
+                raise BuildError(f"{path}: figures: {fig.name} disagrees with the task's files: " + "; ".join(bad))
+        elif fig is None or fig.task != t.name or not any(s in files for s in fig.designs):
             raise BuildError(f"{path}: figures: {f.get('name')!r} is no figure drawn from a design of {t.name} on the "
                              "board (site/figs)")
+        else:
+            name = next(files[s] for s in fig.designs if s in files)
         if not (f.get("alt") and f.get("caption")):
             raise BuildError(f"{path}: figures: {fig.name} needs `alt` and `caption`")
-        name = next(files[s] for s in fig.designs if s in files)
         out.append(figure_html(fig, f["alt"], md_inline(f["caption"], site.resolver(path, here)), f"task-figure-{k}",
                                k, name, here))
     return "".join(out)
@@ -2416,15 +2443,17 @@ def task_figures_html(site, t, here, designs=None):
 
 def figure_html(fig, alt, caption_html, fid, n, name, here):
     """A figure the site draws (site/figs) with its caption and the line made from its registration (the size it is
-    drawn at against the scoring point, who made it, the design file `name`, how figures are made): a task page's
-    (`task_figures_html`) and an exploration entry page's Schematics tab (`entry_schematics_html`)."""
+    drawn at against the scoring point, who made it, the design file `name`, or a figure of the task's files, a list,
+    how figures are made): a task page's (`task_figures_html`) and an exploration entry page's Schematics tab
+    (`entry_schematics_html`)."""
     size = (f"Drawn at the scoring size, {fig.drawn_at}" if fig.drawn_at == fig.scored_at else
             f"Drawn at {fig.drawn_at}; the task is scored at {fig.scored_at}")
     how = page.link(rel_link(here, f"rules.html#{FIGURES_ANCHOR}"), "how")
+    names = and_list(code(x) for x in ([name] if isinstance(name, str) else name))
     return (f'<figure class="wfig" id="{fid}"><div class="wfig-box">{figs.svg_of(fig, alt=alt, uid=fid)}'
             f'</div><figcaption><span class="wfig-n">Figure {n}.</span> '
             f'{caption_html} <span class="wfig-credit">{esc(size)}. '
-            f"Figure by {esc(fig.by)}, generated from {code(name)} ({how}).</span></figcaption></figure>")
+            f"Figure by {esc(fig.by)}, generated from {names} ({how}).</span></figcaption></figure>")
 
 
 def circuit_header(site, t):
@@ -7062,8 +7091,9 @@ def entry_dashboard_html(s, xt, e, st, par_e):
 
 def entry_figure(site, xt, e, w):
     """(the figure, its text alternative, its caption as HTML) of the machine drawn from the entry's design (site/figs):
-    the one its writeup shows, with the writeup's words; else the one the task page shows (content/tasks/<t>.json
-    `figures`), with the task page's; else None."""
+    the one its writeup shows, with the writeup's words; else one the task's content names for its entries' pages
+    (content/tasks/<t>.json `entry_figures`, 2026-12-03: a maintainers' entry has no writeup), with its words; else
+    the one the task page shows (`figures`), with the task page's; else None."""
     found = [f for f in figs.REGISTRY.values() if f.task == xt.name and e["sv_sha256"] in f.designs]
     if not found:
         return None
@@ -7079,7 +7109,8 @@ def entry_figure(site, xt, e, w):
                     return (figs.get(c.attrs["data-figure"]), c.attrs["data-alt"],
                             esc(" ".join(writeup.safehtml.text_of(cap).split())))
     path = f"{CONTENT}/tasks/{xt.name}.json"
-    for f in (site.content(f"tasks/{xt.name}.json") or {}).get("figures", []):
+    info = site.content(f"tasks/{xt.name}.json") or {}
+    for f in info.get("entry_figures", []) + info.get("figures", []):
         if f.get("name") in {x.name for x in found}:
             return figs.get(f["name"]), f["alt"], md_inline(f["caption"], site.resolver(path, xt.page))
     return None

@@ -317,21 +317,39 @@ class ExplorePages(unittest.TestCase):
 
     def test_the_figures_under_the_statement_are_a_ranked_pages(self):
         """The same hook as a ranked task page's (build.py `task_figures_html`, content/tasks/<t>.json `figures`,
-        2026-11-30): gemm's page shows the machine its entries build on, drawn from the entry fip's design with
-        nothing marked, under the README's opening and numbered, its caption's last line generated (the size drawn
-        against the scoring point, the design file, how figures are made); a figure of no entry fails the build."""
+        2026-11-30): under the README's opening, numbered, its caption's last line generated. Since 2026-12-03 (the
+        owner, of the figure of fip's machine there: "is this a part of the task, or just an explanation of one of the
+        solutions?") gemm's page shows a figure of the TASK, drawn from its own files, not from an entry's design: the
+        environment, dashed, and the module an entry designs, in the accent; its last line names the task's files. The
+        machine of fip is on fip's own page (`entry_figures`). A figure of no entry, a figure of the task whose bound
+        file changed or that disagrees with task.json, and an entry figure of no entry fail the build."""
         page = self.read("explore/gemm/index.html")
         task = re.search(r'<article class="card[^"]*" id="task">(.*?)</article>', page, re.S).group(1)
         figures = re.findall(r'<figure class="wfig" id="task-figure-(\d+)">(.*?)</figure>', task, re.S)
         self.assertEqual([k for k, _ in figures], ["1"])
         fig = figures[0][1]
         self.assertLess(task.index('id="task-figure-1"'), task.index('id="the-interface"'))
-        self.assertIn('<span class="wfig-n">Figure 1.</span> The inner-product machine of the entry', fig)
+        self.assertIn('<span class="wfig-n">Figure 1.</span> What the task gives and what an entry builds.', fig)
         self.assertIn("Drawn at the scoring size, LGE = 7. Figure by the maintainers, generated from "
-                      "<code>fip.sv</code>", fig)
+                      "<code>gemm_pkg.sv</code> and <code>task.json</code>", fig)
         self.assertIn('href="../../rules.html#figures-in-a-writeup"', fig)
-        self.assertNotIn("b-hot", fig)                                     # nothing marked
-        self.assertNotIn("Accent:", fig)
+        caption = text_of(re.search(r"<figcaption>(.*?)</figcaption>", fig, re.S).group(1))
+        self.assertNotIn("the entry", caption)                             # a figure of the task, no entry's
+        self.assertNotIn("fip", caption)
+        self.assertIn('class="b-hot"', fig)                                # the module an entry designs
+        for port in ("job", "rq", "x_addr", "rd_data", "x_data", "y_data", "job_done"):
+            self.assertIn(f">{port}</text>", fig)
+        for typ in ("job_t, 90 bits", "burst_t, 56 bits", "seg_t, 21 bits"):
+            self.assertIn(f">{typ}</text>", fig)
+        # fip's machine, on fip's page (its Schematics tab), with the words of `entry_figures`
+        fip = self.read("explore/gemm/entries/fip.html")
+        mach = re.search(r'<figure class="wfig" id="schematic-figure">(.*?)</figure>', fip, re.S).group(1)
+        self.assertIn("The inner-product machine of <code>fip</code>, the maintainers' reference", mach)
+        self.assertIn("generated from <code>fip.sv</code>", mach)
+        self.assertNotIn("the entry", text_of(mach))
+        self.assertNotIn("gemm-machine", page)
+        for name in ("par", "fip_own_csa3_stores_fix"):                    # no figure drawn from their designs
+            self.assertNotIn('id="schematic-figure"', self.read(f"explore/gemm/entries/{name}.html"))
         ranked = self.read("tasks/mul/index.html")
         self.assertIn('<figure class="wfig" id="task-figure-1">', ranked)  # the same block on a ranked page
         site = mock.Mock()
@@ -340,6 +358,21 @@ class ExplorePages(unittest.TestCase):
         task_.name = "gemm"
         with self.assertRaisesRegex(build.BuildError, "is no figure drawn from a design of gemm"):
             build.task_figures_html(site, task_, "explore/gemm/index.html", designs={})
+        site.content.return_value = {"entry_figures": [{"name": "gemm-machine", "alt": "a", "caption": "c"}]}
+        with self.assertRaisesRegex(build.BuildError, "entry_figures: 'gemm-machine' is no figure drawn from the design"):
+            build.task_figures_html(site, task_, "explore/gemm/index.html", designs={})
+        site.content.return_value = {"figures": [{"name": "gemm-task", "alt": "a", "caption": "c"}]}
+        real = build.figs.get("gemm-task")
+        try:
+            build.figs.REGISTRY["gemm-task"] = build.figs.Figure(**{**real.__dict__, "designs": ("0" * 64,)})
+            with self.assertRaisesRegex(build.BuildError, "is a figure of the task drawn from gemm_pkg.sv, task.json "
+                                                          "as they were"):
+                build.task_figures_html(site, task_, "explore/gemm/index.html", designs={})
+            build.figs.REGISTRY["gemm-task"] = build.figs.Figure(**{**real.__dict__, "check": lambda d: ["a port"]})
+            with self.assertRaisesRegex(build.BuildError, "disagrees with the task's files: a port"):
+                build.task_figures_html(site, task_, "explore/gemm/index.html", designs={})
+        finally:
+            build.figs.REGISTRY["gemm-task"] = real
 
     def test_a_tasks_rules_are_a_page_of_their_own(self):
         """A task's documents beside its README (content/tasks/<t>.json `documents`, 2026-12-02, the owner: the task

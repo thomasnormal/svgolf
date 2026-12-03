@@ -1,4 +1,5 @@
 {
+  "_comment": "Public texts of the exploration task's page (site/explorepage.py). `title` and `subtitle` replace task.json's title; `sections` are the README's sections the page shows open; `documents` the task's other Markdown files, each a page of its own; `files` the files the page offers. `notice` (optional): a dated notice above the board, {title, date, text}. `figures`: the figures under the task's statement, each {name, alt, caption}: a figure the site draws (site/figs), here the task's own, drawn from its files; its caption's last line is generated (site/build.py `task_figures_html`). `entry_figures` (since 2026-12-03): the same, a figure drawn from an entry's design, shown on that entry's own page when the entry has no writeup to show it (site/build.py `entry_figure`).",
   "title": "An inference layer beside its memories",
   "subtitle": "Weights read from an external memory, activations read from a store, results written to a store; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
   "sections": ["The interface", "Scoring", "Start here", "What the check does not show", "The rules"],
@@ -6,9 +7,16 @@
   "files": ["task.json", "gemm_pkg.sv", "oracle.py", "env/tb.sv", "env/sram_asap7.sv", "reference/gen.py", "reference/gen_fip.py", "reference/gen_strassen.py", "svgolf/score/sram_asap7.json", "svgolf/score/hier.py"],
   "figures": [
     {
+      "name": "gemm-task",
+      "alt": "The task at LGE = 7. On the left, dashed, what the task gives and does not count in the area: the environment with the clock and the jobs, the weight memory off chip, the activation store and the result store. On the right, in the accent, the one module gemm an entry designs, its ports grouped by what each connects to, with their struct types and widths. Under them the score: area times cycles times period.",
+      "caption": "What the task gives and what an entry builds. Dashed, on the left, is what the task provides and does not count: the weight memory off chip, read in bursts timed in picoseconds, the activation store (read only) and the result store (write only). In the accent is the one module an entry designs, `gemm`, its ports grouped by what each connects to and typed as `gemm_pkg.sv` types them. Look at the arrows between them: those ports are the whole interface, and everything inside the module counts in its area, which the score multiplies by the scored job's time."
+    }
+  ],
+  "entry_figures": [
+    {
       "name": "gemm-machine",
-      "alt": "The inner-product machine at LGE = 7: the weight memory and the activation store outside; the control, the weight correction and the skew, an array of 128 rows of 64 cells with their sums and output stages, writing to the result store outside; nothing marked.",
-      "caption": "The inner-product machine of the entry `fip`: the weight memory outside, read in bursts, and the activation store outside, read one segment a cycle into the skew; the control and the weight correction; an array of 128 rows of 64 cells, each row with its sums in two SRAM blocks and an output stage, whose results go to the result store outside."
+      "alt": "The inner-product machine of fip at LGE = 7: the weight memory and the activation store outside; the control, the weight correction and the skew, an array of 128 rows of 64 cells with their sums and output stages, writing to the result store outside.",
+      "caption": "The inner-product machine of `fip`, the maintainers' reference: the weight memory outside, read in bursts, and the activation store outside, read one segment a cycle into the skew; the control and the weight correction; an array of 128 rows of 64 cells, each row with its sums in two SRAM blocks and an output stage, whose results go to the result store outside."
     }
   ]
 }

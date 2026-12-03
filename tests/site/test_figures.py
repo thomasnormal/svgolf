@@ -47,7 +47,7 @@ import html                                        # noqa: E402
 import md                                          # noqa: E402
 import safehtml                                    # noqa: E402
 import writeup                                     # noqa: E402
-from figs import adders, clmul, clocked, divider, example, matmul, multipliers, sbox   # noqa: E402
+from figs import adders, clmul, clocked, divider, example, gemm, matmul, multipliers, sbox   # noqa: E402
 
 
 def records():
@@ -246,6 +246,19 @@ class RegistryTest(unittest.TestCase):
         for name, fig in sorted(figs.REGISTRY.items()):
             with self.subTest(figure=name):
                 self.assertTrue(fig.designs)
+                if fig.files:                                   # a figure of the task (2026-12-03): its own files
+                    tdir = os.path.join(SVGOLF, "tasks", fig.task)
+                    shas = set()
+                    for rel in fig.files:
+                        with open(os.path.join(tdir, rel), "rb") as fh:
+                            shas.add(hashlib.sha256(fh.read()).hexdigest())
+                    self.assertLessEqual(set(fig.designs), shas)
+                    self.assertEqual(fig.check(tdir), [])
+                    with open(os.path.join(tdir, "task.json"), encoding="utf-8") as fh:
+                        self.assertEqual(point(fig.scored_at), json.load(fh)["scoring"]["params"])
+                    self.assertEqual(fig.subject, "the task")
+                    self.assertEqual(fig.by, "the maintainers")
+                    continue
                 for sha in fig.designs:
                     if sha in EXPLORE:                          # an exploration task's entry: its task's point
                         self.assertEqual(EXPLORE[sha][:2], (fig.task, point(fig.scored_at)))
@@ -595,14 +608,15 @@ class ModelTest(unittest.TestCase):
             self.assertEqual(hs[s + n]["ops"], hs[s]["ops"])                # the operands held through that entry
 
     def test_the_gemm_figures(self):
-        """The task page's figure (2026-11-30): fip's machine, drawn with nothing marked, its counts at the scored LGE
-        the ones its caption quotes (128 rows, 8,192 cells); the figures of the entries built on fip under the streamed
-        interface went with those entries (withdrawn 2026-12-03): every gemm figure is of an entry on the board."""
+        """fip's machine (on fip's page since 2026-12-03), drawn with nothing marked, its counts at the scored LGE the
+        ones its caption quotes (128 rows, 8,192 cells); the figures of the entries built on fip under the streamed
+        interface went with those entries (withdrawn 2026-12-03): every gemm figure of a design is of an entry on the
+        board."""
         by_name = {os.path.basename(path)[:-3]: sha for sha, (_, _, path) in EXPLORE.items()}
         self.assertEqual(by_name["fip"], matmul.GEMM_MACHINE)
         self.assertEqual(figs.get("gemm-machine").designs, (matmul.GEMM_MACHINE,))
         for fig in figs.REGISTRY.values():
-            if fig.task == "gemm":
+            if fig.task == "gemm" and not fig.files:
                 with self.subTest(figure=fig.name):
                     self.assertTrue(all(sha in EXPLORE for sha in fig.designs))
         plain = figs.svg_of(figs.get("gemm-machine"), alt="a", uid="u")
@@ -612,6 +626,77 @@ class ModelTest(unittest.TestCase):
         self.assertNotIn("result FIFO", plain)
         m = matmul.gemm_system()
         self.assertEqual((m["rows"], m["cells_per_row"], m["cells"]), (128, 64, 8192))
+
+    def test_the_gemm_task_figure(self):
+        """The task's own figure (figs/gemm.py, 2026-12-03) restates three files of tasks/gemm/, and each is checked
+        here: task.json's ports, each once, by name, direction, width at the scored LGE and package type (`problems`,
+        which the build runs too, and which finds a port changed in a copy); the package's three structs, field by
+        field in bit order (the file the figure is bound to by sha256); the module header's order in RULES.md; the
+        groups of README.md's interface table; the memory's constants, the scored parameters and job. And what it
+        draws: every port once, the environment dashed and outside the module, the module in the accent."""
+        tdir = os.path.join(SVGOLF, "tasks", "gemm")
+        with open(os.path.join(tdir, "task.json"), encoding="utf-8") as fh:
+            task = json.load(fh)
+        with open(os.path.join(tdir, "gemm_pkg.sv"), "rb") as fh:
+            pkg = fh.read()
+        self.assertEqual(gemm.GEMM_PKG, hashlib.sha256(pkg).hexdigest())
+        self.assertEqual(gemm.problems(tdir), [])
+        # the structs: each field's name and width, most significant first
+        structs = {m.group(2): tuple((f, int(a) - int(b) + 1) for a, b, f in
+                                     re.findall(r"logic \[(\d+):(\d+)\]\s+(\w+);", m.group(1)))
+                   for m in re.finditer(r"typedef struct packed \{(.*?)\}\s*(\w+);", pkg.decode("utf-8"), re.S)}
+        self.assertEqual(structs, gemm.STRUCTS)
+        # the module header's order (RULES.md) and the README's groups
+        with open(os.path.join(tdir, "RULES.md"), encoding="utf-8") as fh:
+            rules = fh.read()
+        header = re.search(r"```systemverilog\n(module gemm .*?\);)\n```", rules, re.S).group(1)
+        order = [n.strip() for names in re.findall(r"^\s*(?:input|output)\s+(?:gemm_pkg::\w+|logic(?:\s*\[[^\]]+\])?)"
+                                                   r"\s+([\w, ]+?),?\s*(?://.*)?$", header, re.M)
+                 for n in names.split(",") if n.strip()]
+        drawn = [p[0] for _, rows in gemm.GROUPS for p in rows]
+        self.assertEqual(drawn, order)
+        with open(os.path.join(tdir, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        table = readme[readme.index("\n## The interface\n"):readme.index("\n## Scoring\n")]
+        rows = {re.sub(r"\W+", " ", g).strip(): set(re.findall(r"`(\w+)`", ports)) - set(gemm.STRUCTS)
+                for g, ports in re.findall(r"^\| ([^|]+) \| ([^|]+) \|", table, re.M)[1:]}
+        groups = {g: {p[0] for p in rows_} for g, rows_ in gemm.GROUPS}
+        self.assertEqual(groups["env"], rows["clock"] | rows["the job"] | rows["done"])
+        self.assertEqual(groups["weights"], rows["the weights a request"] | rows["the weights a beat"])
+        self.assertEqual(groups["x"], rows["the activation store"])
+        self.assertEqual(groups["y"], rows["the result store"])
+        self.assertEqual(task["scoring"]["memory"], {"tlat_ps": gemm.TLAT_PS, "tbeat_ps": gemm.TBEAT_PS})
+        self.assertEqual(task["scoring"]["job"], gemm.JOB)
+        self.assertEqual(task["scoring"]["params"], {"LGE": gemm.LGE})
+        # a copy of the task with one port changed: the build's check finds it
+        with tempfile.TemporaryDirectory() as tmp:
+            for change in (("outputs", "y_data", "width", "16"), ("inputs", "x_data", "name", "x_dat"),
+                           ("outputs", "rq", "type", "gemm_pkg::seg_t")):
+                bad = json.loads(json.dumps(task))
+                key, name, field, value = change
+                next(p for p in bad["ports"][key] if p["name"] == name)[field] = value
+                with open(os.path.join(tmp, "task.json"), "w", encoding="utf-8") as fh:
+                    json.dump(bad, fh)
+                with self.subTest(change=change):
+                    self.assertTrue(gemm.problems(tmp))
+            bad = json.loads(json.dumps(task))
+            bad["scoring"]["memory"]["tbeat_ps"] = 1000
+            with open(os.path.join(tmp, "task.json"), "w", encoding="utf-8") as fh:
+                json.dump(bad, fh)
+            self.assertTrue(any("scoring.memory" in p for p in gemm.problems(tmp)))
+        # what it draws: every port's name once, the module in the accent, the four parts of the environment dashed
+        svg = figs.svg_of(figs.get("gemm-task"), alt="a", uid="u")
+        texts = re.findall(r"<text[^>]*>([^<]*)</text>", svg)
+        for name in drawn:
+            self.assertEqual(texts.count(name), 1, name)
+        self.assertEqual(svg.count('class="b-hot"'), 2)                 # the module and its legend's swatch
+        self.assertEqual(svg.count('<rect class="e-dash"'), 5)          # the four parts and the legend's swatch
+        for t in ("weight memory, off chip", "activation store", "result store", "the environment",
+                  "gemm #(LGE, LAT)", "beat k ≥ 40,000 + 1,875·k ps", "rq: burst_t, addr 32, len 24",
+                  "x_addr: seg_t, vec 16, seg 5", "a beat: a segment, 2,048 bits",
+                  "score = area × cycles × P, in mm²·ms per job; lower is better"):
+            self.assertIn(html.escape(t, quote=True), svg)
+        self.assertIn("N = 4,096 with a batch of 4,096", svg)
 
     def test_the_srt_regions_and_the_cores(self):
         for da in range(8):
@@ -666,7 +751,7 @@ class GemmHierarchyTest(unittest.TestCase):
     def test_the_machine_of_every_entry(self):
         sram = os.path.join(SVGOLF, "tasks", "gemm", "env", "sram_asap7.sv")
         with tempfile.TemporaryDirectory() as tmp:
-            for entry, sha in (("fip", matmul.GEMM_MACHINE),):          # the task page's
+            for entry, sha in (("fip", matmul.GEMM_MACHINE),):          # fip's page (2026-12-03)
                 with self.subTest(entry=entry):
                     out = os.path.join(tmp, "h.json")
                     pkg = os.path.join(SVGOLF, "tasks", "gemm", "gemm_pkg.sv")      # the port types (2026-12-02)
