@@ -320,8 +320,7 @@ def shown_html(e):
 
 
 SHOWN_NOTE = ("Beside each score, not scored: the weights the scored job reads (the memory's port is free in the score) "
-              "and the time of a job of 16 vectors by the entry's own formula. An entry made before 2026-12-02 has "
-              "neither.")
+              "and the time of a job of 16 vectors by the entry's own formula.")
 
 
 def under_par(lbx, t):

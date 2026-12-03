@@ -595,34 +595,21 @@ class ModelTest(unittest.TestCase):
             self.assertEqual(hs[s + n]["ops"], hs[s]["ops"])                # the operands held through that entry
 
     def test_the_gemm_figures(self):
-        """Each gemm entry's figure marks exactly the modules whose text differs from the entry it is built on, and
-        the machine's counts at the scored LGE are the ones the writeups quote (128 rows, 8,192 cells)."""
-        def modules(sha):
-            with open(EXPLORE[sha][2], encoding="utf-8") as fh:
-                text = fh.read()
-            return {m.group(1): m.group(0) for m in re.finditer(r"^module (\w+).*?^endmodule", text, re.S | re.M)}
+        """The task page's figure (2026-11-30): fip's machine, drawn with nothing marked, its counts at the scored LGE
+        the ones its caption quotes (128 rows, 8,192 cells); the figures of the entries built on fip under the streamed
+        interface went with those entries (withdrawn 2026-12-03): every gemm figure is of an entry on the board."""
         by_name = {os.path.basename(path)[:-3]: sha for sha, (_, _, path) in EXPLORE.items()}
-        for entry, (sha, base, changed, lgd) in matmul.GEMM_ENTRIES.items():
-            with self.subTest(entry=entry):
-                self.assertEqual(by_name[entry], sha)
-                if base == "fip":           # fip as it was under the streamed interface: no longer on the board
-                    self.assertNotIn(matmul.GEMM_STREAMED_FIP, EXPLORE)
-                    self.assertNotEqual(by_name[base], matmul.GEMM_STREAMED_FIP)
-                    continue
-                mine, theirs = modules(sha), modules(by_name[base])
-                self.assertEqual(sorted(changed), sorted(k for k in set(mine) | set(theirs)
-                                                        if mine.get(k) != theirs.get(k)))
-                self.assertEqual(figs.get(f"gemm-{entry.replace('_', '-')}").designs, (sha,))
-        # the task page's figure (2026-11-30): the machine they build on, fip's, with nothing marked
         self.assertEqual(by_name["fip"], matmul.GEMM_MACHINE)
         self.assertEqual(figs.get("gemm-machine").designs, (matmul.GEMM_MACHINE,))
+        for fig in figs.REGISTRY.values():
+            if fig.task == "gemm":
+                with self.subTest(figure=fig.name):
+                    self.assertTrue(all(sha in EXPLORE for sha in fig.designs))
         plain = figs.svg_of(figs.get("gemm-machine"), alt="a", uid="u")
         self.assertNotIn("b-hot", plain)
         self.assertNotIn("Marked", plain)
         self.assertIn("activation store", plain)                       # since the stores (2026-12-02)
         self.assertNotIn("result FIFO", plain)
-        self.assertIn("result FIFO", figs.svg_of(figs.get("gemm-fip-sign"), alt="a", uid="u"))
-        self.assertIn("b-hot", figs.svg_of(figs.get("gemm-fip-sign"), alt="a", uid="u"))
         m = matmul.gemm_system()
         self.assertEqual((m["rows"], m["cells_per_row"], m["cells"]), (128, 64, 8192))
 
@@ -679,8 +666,7 @@ class GemmHierarchyTest(unittest.TestCase):
     def test_the_machine_of_every_entry(self):
         sram = os.path.join(SVGOLF, "tasks", "gemm", "env", "sram_asap7.sv")
         with tempfile.TemporaryDirectory() as tmp:
-            drawn = [*matmul.GEMM_ENTRIES.items(), ("fip", (matmul.GEMM_MACHINE, None, (), 4))]  # + the task page's
-            for entry, (sha, _, _, lgd) in drawn:
+            for entry, sha in (("fip", matmul.GEMM_MACHINE),):          # the task page's
                 with self.subTest(entry=entry):
                     out = os.path.join(tmp, "h.json")
                     pkg = os.path.join(SVGOLF, "tasks", "gemm", "gemm_pkg.sv")      # the port types (2026-12-02)
@@ -698,23 +684,13 @@ class GemmHierarchyTest(unittest.TestCase):
                                 counts[base(c["type"])] = counts.get(base(c["type"]), 0) + 1
                         inst[base(name)] = counts
                         muls[base(name)] = sum(c["type"] == "$mul" for c in mod["cells"].values())
-                    m = matmul.gemm_system(fifo_lgd=lgd)
-                    if entry == "fip":      # since the stores (2026-12-02): no activation buffer, no result FIFO
-                        self.assertEqual(inst["gemm"], {"gemm_skewp": 1, "gemm_wcorr": 1, "gemm_arrayf": 1})
-                        self.assertEqual(inst["gemm_rowf"], {"gemm_cellf": m["cells_per_row"],
-                                                             "srambank_64x4x48_6t122": m["row_srams"], "gemm_scale": 1})
-                        continue
-                    self.assertEqual(inst["gemm"], {"gemm_xbuf": 1, "gemm_skewp": 1, "gemm_wcorr": 1, "gemm_arrayf": 1,
-                                                    "gemm_fifo": 1})
+                    m = matmul.gemm_system()
+                    # since the stores (2026-12-02): no activation buffer, no result FIFO
+                    self.assertEqual(inst["gemm"], {"gemm_skewp": 1, "gemm_wcorr": 1, "gemm_arrayf": 1})
                     self.assertEqual(inst["gemm_arrayf"], {"gemm_rowf": m["rows"]})
                     self.assertEqual(inst["gemm_rowf"], {"gemm_cellf": m["cells_per_row"],
                                                          "srambank_64x4x48_6t122": m["row_srams"], "gemm_scale": 1})
-                    self.assertEqual(inst["gemm_xbuf"], {"srambank_256x4x64_6t122": m["xbuf_banks"]
-                                                         * m["xbuf_blocks_per_bank"]})
                     self.assertEqual((muls["gemm_wcorr"], muls["gemm_skewp"]), (m["wcorr"], m["skew"]))
-                    fifo = [n for n in mods if base(n) == "gemm_fifo"]
-                    self.assertEqual(len(fifo), 1)
-                    self.assertEqual(1 << int(mods[fifo[0]]["parameter_default_values"]["LGD"], 2), m["fifo"])
 
 
 class Netlist:

@@ -755,60 +755,31 @@ def handshake_figure():
     return d, desc
 
 
-# ---- the exploration task gemm: the inner-product machine (fip and the entries built on it) beside its memory
+# ---- the exploration task gemm: the inner-product machine of fip, the maintainers' reference
 
 GEMM_LGE = 7
 GEMM_SCORED = "LGE = 7"          # LAT follows each entry's period (the memory timed in picoseconds, 2026-11-30)
-# the entries drawn: their design's sha256, the entry each is built on, the modules whose text differs from that
-# entry's (tests/site/test_figures.py checks the last against the two files), and the result FIFO's log2 depth at
-# the scored LGE (the FIFO_LGD of fip_row_off17_fifo8hi_add44_csa3_fix1000.sv, 4 in the others' text)
-GEMM_ENTRIES = {
-    # fip_sign's top differs from fip's since 2026-12-02: fip's loader requests a tile late (the memory buffers nothing),
-    # fip_sign's is fip's as it was when the entry was made
-    "fip_sign": ("9c5b8296376826d98954eba1da332348203a7510b7c13fedd2ea52bc15702a9b",
-        "fip", ('gemm', 'gemm_cellf'), 4),
-    "fip_row_csa": ("ec663a1c634a2f05d53930971181aaa9a62c11cb51cdc023e85990723474a3bb",
-        "fip_sign", ('gemm_rowf', 'gemm_wcorr'), 4),
-    "fip_row_csa4": ("e1512359e3b6ce5394c694884d7d755aa495f988e4cbd5cfa880d99e16284608",
-        "fip_row_csa", ('gemm_rowf',), 4),
-    "fip_row_csa4_off17": ("0b77059d37671f8f45ef89dd63bad6c01bfe3058c3ab3c3508d9c5453405a13b",
-        "fip_row_csa4", ('gemm_cellf',), 4),
-    "fip_row_off17_csa3": ("3fb0787ff55c5a32583402bace158be6a990c2ed3c18ea869d929657eb9b1679",
-        "fip_row_csa4_off17", ('gemm_rowf',), 4),
-    "fip_row_off17_fifo8hi_add44_csa3_fix1000": ("1390d91ef5b084f311db6bd45d3ac6a665089629e6ed5c5d629129b535162334",
-        "fip_row_off17_csa3", ('gemm', 'gemm_rowf', 'gemm_skewp', 'gemm_wcorr'), 3),
-}
-# the machine of fip.sv, drawn with nothing marked: the figure under the task's statement (site/content/tasks/gemm.json
-# `figures`, 2026-11-30); since the stores (2026-12-02) fip as made again, its activations read from the activation
-# store and its results written to the result store, both outside it (`gemm_figure`, `stores`)
+# the machine of fip.sv as made for the stores (2026-12-02), drawn with nothing marked: the figure under the task's
+# statement (site/content/tasks/gemm.json `figures`, 2026-11-30). The figures of the entries built on fip under the
+# streamed interface went with them when the entries made before the stores were withdrawn (2026-12-03).
 GEMM_MACHINE = "92b723669538dbfaae3c8eeb5b285dba80dd676352711ef8bd35e4329cbb888e"
-# fip as it was under the streamed interface, with its activation buffer and result FIFO: the design the six
-# inner-product entries were built on (their figures mark what each changes from it); no longer on the board
-GEMM_STREAMED_FIP = "0e372693407cbddab89c0af1c6440e55878a3e0951045fda2c7ed7a2fb2ac9c6"
 
 
-def gemm_system(lge=GEMM_LGE, fifo_lgd=4):
-    """The block counts of the fip machine at E = 2^LGE (the generate bounds of fip.sv and the entries built on it):
-    gemm_arrayf's E rows gemm_rowf, each with H = E/2 cells gemm_cellf, two accumulator SRAM blocks and one output
-    stage gemm_scale; gemm_xbuf's 2^max(LGE - 4, 0) banks of 16E/64 SRAM blocks; gemm_wcorr's and gemm_skewp's H
-    products and columns; the FIFO's 2^LGD entries."""
+def gemm_system(lge=GEMM_LGE):
+    """The block counts of the fip machine at E = 2^LGE (the generate bounds of fip.sv): gemm_arrayf's E rows
+    gemm_rowf, each with H = E/2 cells gemm_cellf, two accumulator SRAM blocks and one output stage gemm_scale;
+    gemm_wcorr's and gemm_skewp's H products and columns."""
     e = 1 << lge
     h = e // 2
-    return {"E": e, "rows": e, "cells_per_row": h, "cells": e * h, "row_srams": 2, "wcorr": h, "skew": h,
-            "xbuf_banks": 1 << max(lge - 4, 0), "xbuf_blocks_per_bank": 16 * e // 64, "fifo": 1 << fifo_lgd}
+    return {"E": e, "rows": e, "cells_per_row": h, "cells": e * h, "row_srams": 2, "wcorr": h, "skew": h}
 
 
-def gemm_figure(entry):
-    """The machine of `entry` with what it changes from the entry it is built on in the accent; of "fip", the machine
-    as fip is now, with nothing marked: its activations from the activation store and its results to the result
-    store, both outside it (`stores`, since 2026-12-02); the entries built on the streamed fip keep their buffer and
-    FIFO."""
-    _, base, changed, lgd = (GEMM_MACHINE, None, (), 4) if entry == "fip" else GEMM_ENTRIES[entry]
-    stores = entry == "fip"
-    m = gemm_system(fifo_lgd=lgd)
+def gemm_figure():
+    """fip's machine, nothing marked: its activations from the activation store and its results to the result store,
+    both outside it (since 2026-12-02)."""
+    m = gemm_system()
     w, h = 704, 392
     d = Drawing(w, h)
-    hot = lambda *mods: "b-hot" if set(mods) & set(changed) else "b"           # noqa: E731
 
     def box(x, y, bw, bh, lines, cls="b", head=None):
         d.rect(x, y, bw, bh, cls)
@@ -822,7 +793,7 @@ def gemm_figure(entry):
     ax = 368                                                # the array's left edge
     d.rect(200, 34, 440, 348, "b-soft")                     # the accelerator, under everything else
     d.text(632, 52, "gemm", "t-head", "end")
-    # outside: the weight memory, the job, the streams
+    # outside: the weight memory, the job, the activation store
     box(6, 56, 112, 96, ["read-only;", "the job's weights", "in bursts of beats"], "b-soft", "weight memory")
     d.arrow(210, 72, 120, 72, "e")
     d.text(163, 66, "rq", "t-mono", "middle")
@@ -831,65 +802,34 @@ def gemm_figure(entry):
     d.arrow(290, 100, 290, 112, "e-hot")                     # ... and into the weight correction
     d.arrow(285, 8, 285, 40, "e")
     d.text(293, 22, "job", "t-mono")
-    if stores:                                              # the activation store, outside: read straight into the skew
-        box(6, 286, 112, 70, ["read only;", "one segment a", "cycle, any order"], "b-soft", "activation store")
-        d.arrow(120, 330, 210, 330, "e-blue")
-        d.text(163, 324, "x", "t-mono", "middle")
-    else:
-        d.arrow(120, 259, 210, 259, "e-blue")
-        d.text(10, 255, "x: activations", "t-mono")
-        d.text(10, 271, f"{m['E']} entries a beat", "t-note")
-    box(210, 40, 150, 46, ["job, bursts, the schedule"], hot("gemm"), "control")
-    box(210, 112, 150, 62, [f"{m['wcorr']} products of weight", "pairs: the weight term"], hot("gemm_wcorr"),
-        "weight correction")
+    box(6, 286, 112, 70, ["read only;", "one segment a", "cycle, any order"], "b-soft", "activation store")
+    d.arrow(120, 330, 210, 330, "e-blue")                   # read straight into the skew
+    d.text(163, 324, "x", "t-mono", "middle")
+    box(210, 40, 150, 46, ["job, bursts, the schedule"], "b", "control")
+    box(210, 112, 150, 62, [f"{m['wcorr']} products of weight", "pairs: the weight term"], "b", "weight correction")
     d.arrow(360, 168, ax + 46, 168, "e")                     # the weight term into the rows
-    if not stores:
-        box(210, 236, 150, 46, [f"{m['xbuf_banks'] * m['xbuf_blocks_per_bank']} SRAM blocks"], hot("gemm_xbuf"),
-            "activation buffer")
-        d.arrow(285, 282, 285, 300, "e-blue")
-    box(210, 300, 150, 60, [f"{m['skew']} columns:", "the activation term"], hot("gemm_skewp"), "skew")
+    box(210, 300, 150, 60, [f"{m['skew']} columns:", "the activation term"], "b", "skew")
     d.arrow(360, 330, ax + 46, 244, "e-blue")
     # the array: three row strips stand for its rows
     d.text(ax, 58, f"array: {m['rows']} rows", "t-head")
     for r, label in enumerate(["row 0", "row 1", f"row {m['rows'] - 1}"]):
         y = 66 + r * 62 + (14 if r == 2 else 0)
         d.text(ax, y + 16, label, "t-note")
-        box(ax + 46, y, 66, 50, [f"{m['cells_per_row']} cells"], hot("gemm_cellf"), "cells")
-        box(ax + 116, y, 84, 50, ["add, 2 SRAM", "blocks"], hot("gemm_rowf"), "sums")
-        box(ax + 204, y, 52, 50, ["output", "stage"], hot("gemm_scale"))
+        box(ax + 46, y, 66, 50, [f"{m['cells_per_row']} cells"], "b", "cells")
+        box(ax + 116, y, 84, 50, ["add, 2 SRAM", "blocks"], "b", "sums")
+        box(ax + 204, y, 52, 50, ["output", "stage"], "b")
     d.text(ax + 158, 196, "⋮", "t-lab", "middle")
-    if stores:                                              # the result store, outside: written straight from the rows
-        d.arrow(ax + 230, 254, ax + 230, 300, "e")
-        d.arrow(ax + 230, 300, 700, 300, "e-blue")
-        d.text(700, 292, "y: results", "t-mono", "end")
-        d.text(700, 318, "to the result store,", "t-note", "end")
-        d.text(700, 332, "write only", "t-note", "end")
-    else:
-        box(ax + 140, 292, 116, 40, [f"{m['fifo']} entries"], hot("gemm", "gemm_fifo") if lgd != 4 else "b",
-            "result FIFO")
-        d.arrow(ax + 230, 254, ax + 230, 292, "e")
-        d.arrow(ax + 256, 312, 700, 312, "e-blue")
-        d.text(700, 304, "y: results", "t-mono", "end")
-    if changed:
-        d.text(10, 360, "Accent: what this entry changes", "t-note")
-        d.text(10, 374, f"from {base}.", "t-note")
-    names = {"gemm": "the top module (control, the FIFO's depth)", "gemm_cellf": "the cell",
-             "gemm_rowf": "the row", "gemm_wcorr": "the weight correction", "gemm_skewp": "the skew",
-             "gemm_xbuf": "the activation buffer", "gemm_scale": "the output stage"}
-    if stores:
-        desc = (f"The inner-product machine of {entry} at LGE = {GEMM_LGE}, E = {m['E']}: the weight memory outside, "
-                f"read in bursts, and the activation store outside, read one segment a cycle into the skew; beside "
-                f"them the accelerator with its control, a weight-correction unit of {m['wcorr']} products, the skew, "
-                f"an array of {m['rows']} rows of {m['cells_per_row']} cells ({m['cells']} cells), each row with two "
-                "accumulator SRAM blocks and an output stage, whose results are written to the result store outside.")
-        return d, desc
-    desc = (f"The inner-product machine of {entry} at LGE = {GEMM_LGE}, E = {m['E']}: the weight memory outside, read "
-            f"in bursts; beside it the accelerator with its control, a weight-correction unit of {m['wcorr']} "
-            f"products, an activation buffer of {m['xbuf_banks'] * m['xbuf_blocks_per_bank']} SRAM blocks feeding "
-            f"the skew, an array of {m['rows']} rows of {m['cells_per_row']} cells ({m['cells']} cells), each row "
-            f"with two accumulator SRAM blocks and an output stage, and a result FIFO of {m['fifo']} entries."
-            + (f" Marked: what {entry} changes from {base}: " + ", ".join(names[c] for c in changed) + "."
-               if changed else ""))
+    # the result store, outside: written straight from the rows
+    d.arrow(ax + 230, 254, ax + 230, 300, "e")
+    d.arrow(ax + 230, 300, 700, 300, "e-blue")
+    d.text(700, 292, "y: results", "t-mono", "end")
+    d.text(700, 318, "to the result store,", "t-note", "end")
+    d.text(700, 332, "write only", "t-note", "end")
+    desc = (f"The inner-product machine of fip at LGE = {GEMM_LGE}, E = {m['E']}: the weight memory outside, read in "
+            f"bursts, and the activation store outside, read one segment a cycle into the skew; beside them the "
+            f"accelerator with its control, a weight-correction unit of {m['wcorr']} products, the skew, an array of "
+            f"{m['rows']} rows of {m['cells_per_row']} cells ({m['cells']} cells), each row with two accumulator SRAM "
+            "blocks and an output stage, whose results are written to the result store outside.")
     return d, desc
 
 
@@ -965,8 +905,5 @@ for _name, _shas, _make in (
         ("matmul-handshake", [G1], handshake_figure)):
     register(_name, task="matmul", designs=_shas, drawn_at=SCORED, scored_at=SCORED,
              make=(lambda m: lambda: _fit(m))(_make))
-for _entry, (_sha, _base, _changed, _lgd) in GEMM_ENTRIES.items():
-    register(f"gemm-{_entry.replace('_', '-')}", task="gemm", designs=[_sha], drawn_at=GEMM_SCORED,
-             scored_at=GEMM_SCORED, make=(lambda e: lambda: _fit(lambda: gemm_figure(e)))(_entry))
 register("gemm-machine", task="gemm", designs=[GEMM_MACHINE], drawn_at=GEMM_SCORED, scored_at=GEMM_SCORED,
-         make=lambda: _fit(lambda: gemm_figure("fip")))
+         make=lambda: _fit(gemm_figure))

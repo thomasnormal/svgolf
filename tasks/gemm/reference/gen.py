@@ -18,7 +18,8 @@ every child input is driven by a register, a child output, a module input or a c
   fip   the inner-product form (gen_fip.py): half the multipliers per row, two correction terms.
   s1    one level of Strassen on one shared array (gen_strassen.py), the weight-block sums stored in memory.
         The three Strassen designs are those of the streamed interface (an activation stream, a result stream): not
-        made again for the stores yet (task README, "The first entries").
+        made again for the stores yet, so withdrawn from the board (2026-12-03) and not listed in task.json; the
+        generator still prints each by name (RULES.md, "The first entries").
   s2    two levels of Strassen on three arrays, one per class of leaf products (gen_strassen.py).
   s2s   two levels of Strassen on one shared array (gen_strassen.py).
 

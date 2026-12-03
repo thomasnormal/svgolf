@@ -96,7 +96,10 @@ class ExplorePages(unittest.TestCase):
                 rules = self.read(f"explore/{t}/rules.html")
                 self.assertRegex(rules, r'<h2 id="the-first-entries">')
                 self.assertRegex(rules, r'<h2 id="what-a-proof-will-have-to-show">')
-                self.assertIn("As arithmetic on the board's figures, not a measurement", text_of(rules))
+                # the entries made before the stores were withdrawn (2026-12-03): the rules say so once
+                self.assertEqual(text_of(rules).count("were withdrawn from the board on 2026-12-03, and each returns "
+                                                      "when it is rebuilt for the stores"), 1)
+                self.assertNotIn("listed, not ranked", text_of(rules))
                 self.assertIn("No entry of this task is proved.", text_of(rules))
                 # the memory is timed in picoseconds, and the page says at what (decided 2026-11-30)
                 self.assertIn("40 000 ps to a burst's first beat and 1 875 ps a beat", text)    # thin spaces, squeezed
@@ -283,7 +286,7 @@ class ExplorePages(unittest.TestCase):
     def test_a_dated_notice_stands_above_the_board(self):
         """content/tasks/<t>.json `notice` (2026-11-30): drawn by page.notice under the Score card, before the two
         columns, so above the board (and above the task text on a phone); the task text no longer opens with it. gemm
-        has none since 2026-12-01 (both changes it announced have landed): its page draws none, and a notice is drawn
+        has none since 2026-12-03 (the owner: the stores' notice removed): its page draws none, and a notice is drawn
         here from a task made for the test."""
         import explorepage
         page = self.read("explore/gemm/index.html")
@@ -483,6 +486,12 @@ class ExplorePages(unittest.TestCase):
                         else:
                             self.assertIn(f'href="{par["name"]}.html"', v)
                         self.assertIn(f"of {len(board['entries'])} entries", text_of(v))
+                    # the place among the board's entries (2026-12-03: every entry on the board is ranked; the ones
+                    # made before the stores were withdrawn, so none is counted that the board does not rank)
+                    self.assertTrue(xb.is_ranked(e))
+                    place = 1 + sum(xb.score_value(x) < xb.score_value(e) for x in board["entries"])
+                    words = "best" if place == 1 else build.ordinal(place)
+                    self.assertIn(f"on this page {words} of {len(board['entries'])} entries", c["score"])
                     vp = build.standing.vs_par(build.entry_point(e), build.entry_point(par))
                     if not e.get("par"):
                         self.assertIn(build.signed_pct(vp["score"]["rel"]), c["score"])

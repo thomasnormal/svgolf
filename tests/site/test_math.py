@@ -49,9 +49,11 @@ FORMULAS = {
     # 2026-12-02, the task text cut to what a new player needs: the README keeps the layer, its terms, the interface at
     # a glance (+ the job's fields, the weights' timing) and the score; RULES.md, the complete rules, has every other
     # formula of the README before, each once (the README's 48 counted "What a pass looks like" twice: the entry
-    # pages render it too, and its T_BEAT is now in RULES.md only)
+    # pages render it too, and its T_BEAT is now in RULES.md only). 2026-12-03: RULES.md's 42 less the 4 of the
+    # paragraph on the first player's entries made before the stores, withdrawn from the board (the gemm entries'
+    # writeups that held formulas went with them)
     "svgolf/tasks/gemm/README.md": 20,
-    "svgolf/tasks/gemm/RULES.md": 42,
+    "svgolf/tasks/gemm/RULES.md": 38,
     "svgolf/site/content/tasks/add.md": 6,
     "svgolf/site/content/tasks/fdivp.md": 4,
     "svgolf/site/content/tasks/matmul.md": 9,
@@ -135,13 +137,6 @@ FORMULAS = {
     "leaderboard/writeups/f58633cf74b9758000ce072ccd99b5f3e9e105e63ca2b99702c34d9d7dcfe2bf.html": 1,
     "leaderboard/writeups/f7d4eb2c6982e4d7391df8000090e2d7060bae2cef5421bed9867e094435b904.html": 10,
     "leaderboard/writeups/fa1aa002b4f213b47faf0c2d9078d7775f8f221b224dd20234b3e8d3445634ae.html": 10,
-    # 2026-11-30, the gemm entries' writeups
-    "leaderboard/explore/writeups/gemm/fip_row_csa.html": 28,
-    "leaderboard/explore/writeups/gemm/fip_row_csa4.html": 12,
-    "leaderboard/explore/writeups/gemm/fip_row_csa4_off17.html": 23,
-    "leaderboard/explore/writeups/gemm/fip_row_off17_csa3.html": 9,
-    "leaderboard/explore/writeups/gemm/fip_row_off17_fifo8hi_add44_csa3_fix1000.html": 2,
-    "leaderboard/explore/writeups/gemm/fip_sign.html": 17,
 }
 
 # the dollar signs of the prose of the repository's short texts (2026-11-30, the scan's 42, in their sentences), and

@@ -9,51 +9,7 @@
    "entered": "2026-12-03T10:13:22Z",
    "from": "add"
   },
-  "fip_row_csa": {
-   "entered": "2026-11-26T18:42:58Z",
-   "from": "history"
-  },
-  "fip_row_csa4": {
-   "entered": "2026-11-26T20:41:08Z",
-   "from": "history"
-  },
-  "fip_row_csa4_off17": {
-   "entered": "2026-11-27T00:53:49Z",
-   "from": "history"
-  },
-  "fip_row_off17_csa3": {
-   "entered": "2026-11-27T00:53:49Z",
-   "from": "history"
-  },
-  "fip_row_off17_fifo8hi_add44_csa3_fix1000": {
-   "entered": "2026-11-29T14:35:19Z",
-   "from": "history"
-  },
-  "fip_sign": {
-   "entered": "2026-11-26T11:01:52Z",
-   "from": "history"
-  },
-  "n1": {
-   "entered": "2026-12-01T19:44:12Z",
-   "from": "add"
-  },
-  "n2": {
-   "entered": "2026-12-02T07:08:27Z",
-   "from": "add"
-  },
   "par": {
-   "entered": "2026-11-26T04:12:21Z",
-   "from": "history"
-  },
-  "s1": {
-   "entered": "2026-11-26T04:12:21Z",
-   "from": "history"
-  },
-  "s2": {
-   "entered": "2026-11-26T04:12:21Z",
-   "from": "history"
-  },
-  "s2s": {
    "entered": "2026-11-26T04:12:21Z",
    "from": "history"
   }

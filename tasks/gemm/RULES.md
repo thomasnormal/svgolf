@@ -19,7 +19,7 @@ memories, the score in brief) and how to start; this page holds everything else.
   composed score leaves out](#what-the-composed-score-leaves-out), [the ABC script](#the-abc-script)
 - [What a proof will have to show](#what-a-proof-will-have-to-show)
 - [The files](#the-files) of the task
-- [The first entries](#the-first-entries): the rule changes with their dates, and the entries made before them
+- [The first entries](#the-first-entries): the rule changes with their dates, and the entries
 
 ## The interface
 
@@ -297,7 +297,7 @@ banlist, fourstate, hier, explore and score. The first that refuses ends the run
 | stage | what it checks | at |
 |---|---|---|
 | source, extract, banlist, clocked_rules | the clocked tasks' source rules: one clock, synchronous reset, the ports, no banned operator, no SystemVerilog interface or modport; the task's package read before the design, and not declared by it | every check point |
-| declare | the [declaration](#the-declaration), after the source gate and before the extractor: refused if it cannot be read, has a key other than `cycles`, `layout`, `period_ps`, `abc_script` and `note`, or declares an [ABC script](#the-abc-script) outside the rule, a `period_ps` that is not an integer from 1 to 1,000,000, a [layout](#the-memory-layout) that `oracle.py`'s `check_layout` refuses, or a cycle formula outside its form; refused too if the declared period (or `--period-ps`) puts `LAT` outside 1 to 1,024, and, in a scored run, if no cycle formula is declared. No tool runs: it takes hundredths of a second (at most 0.02 s on par's and on s1's, a declared layout, measured 2026-12-02) | once, before the check points |
+| declare | the [declaration](#the-declaration), after the source gate and before the extractor: refused if it cannot be read, has a key other than `cycles`, `layout`, `period_ps`, `abc_script` and `note`, or declares an [ABC script](#the-abc-script) outside the rule, a `period_ps` that is not an integer from 1 to 1,000,000, a [layout](#the-memory-layout) that `oracle.py`'s `check_layout` refuses, or a cycle formula outside its form; refused too if the declared period (or `--period-ps`) puts `LAT` outside 1 to 1,024, and, in a scored run, if no cycle formula is declared. No tool runs: it takes hundredths of a second (at most 0.02 s on par's and on one with a declared layout, measured 2026-12-02) | once, before the check points |
 | fourstate, the banlist's backstop | no value that can be `x`; no banned cell after elaboration | the small check points |
 | hier | the [hierarchy rule](#the-hierarchy-rule); every module synthesized once, each in a Yosys of its own, and its netlist checked equivalent to the module before the [ABC script](#the-abc-script) | the scored parameters |
 | explore: results | at every `job_done` the result store, replayed from the design's writes, holds every segment of the job written in the job and right; every read and write inside the job in progress; requests inside the image, valid held; from random power-up states under random pauses of the job channel and the weights' memory; one job list has a job per shift 0 to 63 | every check point |
@@ -443,9 +443,8 @@ A module's netlist is a function of its own text (the composed score's version 3
 synthesized in a Yosys of its own, its child modules as black boxes (their ports only), so the same module text maps
 to the same netlist in any file and in any module order. Before, one Yosys run synthesized every module of a design,
 and the order in which it named new logic reached the gate mapper: one cell module mapped at 1,652 ps in one entry's
-file, 1,716 ps in another's and 1,879 ps weighed alone (measured 2026-12-01). Every entry was scored again under
-version 3 but the players' entries, which keep their earlier records, marked, until they are made again under the
-memory rule.
+file, 1,716 ps in another's and 1,879 ps weighed alone (measured 2026-12-01). Every entry on the board is scored
+under version 3.
 
 ### What is free
 
@@ -560,7 +559,7 @@ An entry moves to a ranked board only with a kernel-checked proof of that statem
 
 The task's history, by date (each rule is stated in full where it applies above):
 
-- **2026-11-26**: the board opens with five plain designs.
+- **2026-11-26**: the board opens with the maintainers' plain designs.
 - **2026-11-30**: the weights' memory is timed in picoseconds; an entry may declare a memory layout; a cycle formula
   must hold at jobs drawn at random; a catalogue block is timed by its own timing files.
 - **2026-12-01**: the memory buffers nothing; an entry may declare its own ABC script, and par declares one; the
@@ -576,43 +575,16 @@ and fip read their activations from the store and write their results to it, the
 are gone, and a weight tile now serves a chunk of 4 E = 512 vectors, as many as their accumulator blocks already held,
 so the weights are read in 8 passes a job instead of 16: par stands at 3.717 mm² × 4,402,330 cycles × 1,052 ps = 17.22
 mm²·ms (from 28.17), fip at 2.699 mm² × 4,385,282 cycles × 1,862 ps = 22.04 mm²·ms, 1.280 × par (from 28.35, 1.006 ×
-par); the paper model of the change predicted 17.21 and 22.03. Every other entry made before stays listed, not ranked,
-with the record it was made with under the streamed interface and its reason on the board; making one again takes its
-activation front end (reads from the store in place of the stream and its buffer), its result path (writes to the
-store and `job_done` in place of the result FIFO) and its cycle formula's activation-fill term, and its schedule
-stays. The Strassen references were not made again in this round: a product of theirs needs the sum of two or more
-activation segments a cycle, and with the store's one read port they must keep a block of activations on the chip, in
-their area, or read at half rate.
+par); the paper model of the change predicted 17.21 and 22.03. The other entries made before 2026-12-02 were withdrawn
+from the board on 2026-12-03, and each returns when it is rebuilt for the stores.
 
-The first entry made for the stores, `fip_own_csa3_stores_fix` by the first player (2026-12-03), is fip with a new row
+The first entry made for the stores, `fip_own_csa3_stores_fix` by clockwork-otter (2026-12-03), is fip with a new row
 chain and cell: each cell adds its product into two carry-save vectors, a sum and a carry, passed along the row and
-added once at its end, on the interface of the second player's `n1`/`n2` cell, and its product is the first player's
-offset form from `fip_row_csa4_off17`. The rest is fip's, its cycle formula included, with a searched ABC script:
-2.612 mm² × 4,385,586 cycles × 1,481 ps (its cell) = 16.96 mm²·ms, 0.985 × par, the best ranked entry.
+added once at its end, on the interface of ember-stoat's earlier `n1`/`n2` cell, and its product is clockwork-otter's
+earlier offset form from `fip_row_csa4_off17`. The rest is fip's, its cycle formula included, with a searched ABC
+script: 2.612 mm² × 4,385,586 cycles × 1,481 ps (its cell) = 16.96 mm²·ms, 0.985 × par, the best entry.
 
-**Before the stores.** The board started with five plain designs (2026-11-26): the classical array (par), the
-inner-product form (fip: the 1968 identity that halves the multiplications, [`gen_fip.py`](reference/gen_fip.py)),
-and Strassen at one and two levels ([`gen_strassen.py`](reference/gen_strassen.py)). The Strassen entries trailed
-par: a level saves passes (11 % fewer cycles at one level, 20 % at two on one array), but they paid more in area, for
-the activation block sums in extra buffer banks, one accumulator group per result block, and products of 17 and 18
-bits written with a plain `*`. As arithmetic on the board's figures, not a measurement: one level with par's memory
-would have stood at about 1.03 × par; with a cell that grows about 5 % per operand bit, about 1.13 × par; with both,
-about 0.95 × par.
-
-The first player's six entries (2026-11-26 to 2026-12-01) build on fip one change at a time: `fip_sign` writes the
-cell's $18 \times 18$ product as an unsigned core and sign rows; `fip_row_csa` and `fip_row_csa4` cut the row's
-48-bit accumulator add into carry-select slices of 8 and 4 bits; `fip_row_csa4_off17` offsets each pre-added operand
-by $2^{15}$ into 17 unsigned bits, so that one unsigned $17 \times 17$ product, two shifted subtractions and a constant
-give the signed product; `fip_row_off17_csa3` cuts the add into 3-bit slices; `fip_row_off17_fifo8hi_add44_csa3_fix1000`
-narrows it to 44 bits (a job's sums stay below $2^{43}$ in magnitude) and halves the result FIFO. The last stood at
-0.595 × par when it was made. The second player's `n1` (2026-12-01) is a design of its own on the inner-product
-identity: a three-stage carry-save cell, a row accumulator in five short limbs, a 13-stage output stage that sets the
-clock at 626 ps, and chunks of 4 E vectors, one weight burst per chunk.
-
-**The memory buffers nothing** (decided 2026-12-01, [the rule](#the-memory-buffers-nothing)). Every entry above was
-made when a beat the design had not taken waited for it, and every one leaned on that: the references by up to 108
-beats at the scored point, the six inner-product entries 34 to 39 (their loader is fip's), `n1` up to 40,831. The
-references were corrected (they request a tile only when they can take its beats as they come); the players' entries
-were listed, not ranked, until made again. `n2`, the second player's `n1` made again under that rule, takes every
-beat as it comes and led the board until the stores: 4.177 mm² × 4,509,585 cycles × 622 ps = 11.72 mm²·ms, 0.416 ×
-par.
+**Before the stores.** par is the classical array and fip the inner-product form (the 1968 identity that halves the
+multiplications, [`gen_fip.py`](reference/gen_fip.py)). When the memory stopped buffering (2026-12-01, [the
+rule](#the-memory-buffers-nothing)), both were corrected: they request a tile only when they can take its beats as they
+come.
