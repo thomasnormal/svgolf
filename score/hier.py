@@ -435,14 +435,17 @@ def synth_module(yosys, name, text, d, script=None, equiv=False, raw_abc=None):
 
 
 def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, progress=None, script=None,
-               equiv=False):
+               equiv=False, cache=None):
     """The two-stage flow with the SRAM black boxes: the netlist path and the run's facts. `flat`: canon.ys (the
     whole design flattened: a check-point run) and svgolf_seq.ys, with the pinned ABC script; else canon_hier.ys
     (every module kept) and stage 2 on every module in a Yosys of its own (module_texts, synth_module; `jobs` at once,
     hier_jobs), each with the declared ABC `script` (None: the pinned one), the netlist the modules' netlists one
     after the other, by name. With `equiv`, every module's netlist is checked equivalent to the module before the
     script (`equivalence`): a module that fails refuses the design (HierError); the facts give every module's
-    record."""
+    record. `cache` (a dict the caller keeps, optional): stage 2 of a module whose name and text, script and `equiv`
+    are those of one this run already synthesized is that one's (its netlist, seconds and record): stage 2 is a
+    function of exactly those, so a second pass at another LAT (check.py `scored_hier`) synthesizes only the modules
+    the parameter reaches."""
     if script is not None and flat:
         raise HierError("the flat check-point run (--flat, a tool) runs the pinned ABC script only")
     abc_fill(script)                                  # a refused script stops here, before anything runs
@@ -490,10 +493,20 @@ def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, pr
     # the largest first, so that the last to finish is a small one; where each runs is its index by name
     order = sorted(range(len(todo)), key=lambda k: (-len(todo[k][1]), k))
     results, seconds, checked = {}, {}, {}
+    keys = {k: (todo[k][0], hashlib.sha256(todo[k][1].encode()).hexdigest(), canon_script, bool(equiv))
+            for k in range(len(todo))}
+    reused = [k for k in order if cache is not None and keys[k] in cache]
+    for k in reused:
+        name = show(todo[k][0].lstrip("\\"))
+        results[k], seconds[name], rec = cache[keys[k]]
+        if rec is not None:
+            checked[name] = rec
+        if progress:
+            progress(f"hier: {name}: the same text as at the first pass: its netlist and check reused")
     with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
         futs = {pool.submit(synth_module, yosys, todo[k][0], todo[k][1], os.path.join(work, f"m{k:03d}"), script,
                             equiv): k
-                for k in order}
+                for k in order if k not in reused}
         failed = None
         for f in concurrent.futures.as_completed(futs):
             if f.cancelled():                         # after a failure: the modules not started
@@ -504,6 +517,8 @@ def synthesize(sources, top, params, work, flat=False, yosys=None, jobs=None, pr
                 results[k], seconds[name], rec = f.result()
                 if rec is not None:
                     checked[name] = rec
+                if cache is not None:
+                    cache[keys[k]] = (results[k], seconds[name], rec)
             except HierError as e:
                 if progress:
                     progress(f"hier: {name}: refused: {e}")
@@ -1049,15 +1064,19 @@ def flat_period(netlist_text, top, lib=None, pins=None):
     return {"period_ps": w["period_ps"], "cells": w["cells"], "flops": w["flops"], "critical": w.get("critical")}
 
 
-def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None, script=None, equiv=True):
+def score_design(sources, top, params, work, check_rule=True, progress=None, jobs=None, script=None, equiv=True,
+                 cache=None):
     """Synthesize with the hierarchy kept at `params` (ABC with the declared `script`, None: the pinned one), every
     module's netlist checked equivalent to it before the script (`equiv`), and compose. Returns the columns with the
-    flow's facts."""
-    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs, script=script, equiv=equiv)
+    flow's facts. `cache` (a dict the caller keeps across calls of one run, optional): a module synthesized or weighed
+    before, with the same text and the same inputs, is not done again (`synthesize`, `compose`)."""
+    netlist, facts = synthesize(sources, top, params, work, progress=progress, jobs=jobs, script=script, equiv=equiv,
+                                cache=None if cache is None else cache.setdefault("synth", {}))
     if progress:
         progress(f"hier: synthesized at {params} [{facts['seconds']} s]")
     with open(netlist) as fh:
-        cols = compose(fh.read(), top, check_rule=check_rule, progress=progress)
+        cols = compose(fh.read(), top, check_rule=check_rule, progress=progress,
+                       cache=None if cache is None else cache.setdefault("weigh", {}))
     cols.update(params=dict(params), flow=facts, hier_script_sha256=score.sha256_file(os.path.abspath(__file__)))
     return cols
 

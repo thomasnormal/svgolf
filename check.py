@@ -1915,12 +1915,13 @@ def scored_hier(task, srcs, top, declared, work, log, script=None):
     first = declared or explore.notional_period(task)
     params = explore.scored_params(task, first)
     tried = []
+    cache = {}            # the second pass synthesizes again only the modules whose text the new LAT changes
     for k in range(2):
         stage_start("hier", "the pinned passes on every module at " + point_str(params) + ", hierarchy kept "
                     "(minutes)")
         try:
             cols = hier.score_design(list(srcs), top, params, os.path.join(work, f"hier{k or ''}"), progress=log,
-                                     script=script)
+                                     script=script, cache=cache)
         except hier.RuleError as e:
             raise Reject("hier", str(e) + " (README.md, \"Exploration tasks\": the hierarchy rule)", findings=e.findings)
         except hier.HierError as e:
@@ -1947,6 +1948,18 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     top = task["top"]
     pnames = [p["name"] for p in task.get("parameters", [])]
     st["task"] = {"top": top, "parameters": pnames, "kind": task["kind"], "statement": None}
+    # where the time goes (additive, never part of a verdict): the wall seconds of each stage, in the result's
+    # `timing` as the run goes (a refused run keeps the stages it ran); the explore stage's per point and per run in
+    # its record (`stages.explore.points[k].timing`, check/explore.py)
+    since = [time.time()]
+    res["timing"] = {"stages_s": {}, "total_s": 0.0}
+
+    def lap(name):
+        now = time.time()
+        sts = res["timing"]["stages_s"]
+        sts[name] = round(sts.get(name, 0.0) + now - since[0], 1)
+        res["timing"]["total_s"] = round(res["timing"]["total_s"] + now - since[0], 1)
+        since[0] = now
     if not unproved:
         raise RuntimeError(f"task {task['name']} is an exploration task: it has no trusted statement yet, so a proof "
                            "cannot be checked against it; run with --unproved (and --declare)")
@@ -1958,6 +1971,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     except envelope.InfraError as e:
         raise RuntimeError(str(e))
     st["source"] = {"sha256": sha256_file(sv_path), "findings": findings}
+    lap("source")
     if findings:
         raise Reject("source", "the design text is refused:\n" + "\n".join(findings[:8]))
     with open(sv, "w", newline="") as fh:
@@ -1987,12 +2001,14 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
             fh.write(" ".join(pcanon.split()) + " " + canon)
         st["source"]["package"] = {"path": task.get("package"), "name": pname, "sha256": sha256_file(pkg_src)}
     srcs = ([pkg] if pkg else []) + [sv]
+    lap("source")
     # the declaration
     try:
         oracle = explore.load_oracle(task_dir, task)
     except Exception as e:   # noqa: BLE001  (the task's file)
         raise RuntimeError(f"the task's oracle does not load: {type(e).__name__}: {e}")
     declare, why = explore.load_declare(declare_path, oracle)
+    lap("declare")
     if declare is None:
         raise Reject("declare", why)
     declared = declare.get("period_ps")
@@ -2028,6 +2044,8 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
             proc, _ = envelope.run_extractor(ext_sv, top, [pt], env_path)
         except envelope.InfraError as e:
             raise RuntimeError(str(e))
+        finally:
+            lap("extract")
         if proc.returncode != 0 or not os.path.exists(env_path):
             raise Reject("extract", f"the extractor refused the design at {point_str(pt)}:\n{tail(proc.stderr + proc.stdout)}")
         with open(env_path) as fh:
@@ -2066,6 +2084,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     back = banlist.backstop_check(srcs + [sram], top, ops, small)
     front, back, diags = ([f.replace(sv, shown) for f in xs] for xs in (front, back, diags))
     st["banlist"] = {"operators": ops, "front": front, "backstop": back, "diagnostics": diags}
+    lap("banlist")
     if front or back or diags:
         raise Reject("banlist", f"banned run-time operators (or the design does not elaborate): {(front + back + diags)[:6]}")
     stage_start("fourstate", "the 4-state rules at " + " ".join(point_str(p) for p in small))
@@ -2076,6 +2095,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     fs["findings"] = [f.replace(os.path.realpath(sv), shown).replace(sv, shown) for f in fs["findings"]]
     fs["diagnostics"] = [f.replace(os.path.realpath(sv), shown).replace(sv, shown) for f in fs["diagnostics"]]
     st["fourstate"] = fs
+    lap("fourstate")
     if not fs["passed"]:
         raise Reject("fourstate", "an x or z value can arise in the design, or slang reports it illegal:\n"
                      + "\n".join((fs["findings"] + fs["diagnostics"])[:8]))
@@ -2090,12 +2110,15 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
             if r.info.get("findings") is not None:
                 st["hier"] = {"rule": "fails", "findings": r.info["findings"][:20]}
             raise
+        finally:
+            lap("hier")
         source = "declared" if declared and declared >= cols["module_period_ps"] else "measured"
         st["hier"] = dict(cols, rule="holds", effective_period_ps=period, period_source=source)
         scored_k = [k for k, pt in enumerate(task["explore"]["points"]) if pt.get("memory") == "scored"]
         if scored_k and points[scored_k[0]] != sparams:          # the scored parameters' LAT moved: extract there too
             points[scored_k[0]] = sparams
             extract_at(len(points) + scored_k[0], sparams)
+        since[0] = time.time()
         # the netlists of the check points marked `netlist` (the same passes, hierarchy kept): simulated below
         st["hier"]["netlists"] = []
         for k, pt in enumerate(task["explore"]["points"]):
@@ -2107,6 +2130,8 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
                 nl, facts = hier.synthesize(srcs, top, p, os.path.join(work, f"net_{k}"), script=script)
             except hier.HierError as e:
                 raise Reject("hier", f"at {point_str(p)}: {e}")
+            finally:
+                lap("hier")
             netlists[explore.point_text(p)] = nl
             st["hier"]["netlists"].append({"params": p, "netlist_sha256": facts["netlist_sha256"]})
     else:
@@ -2122,6 +2147,8 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         raise Reject("explore", r.msg)
     except (explore.InfraError, postsynth.InfraError) as e:
         raise RuntimeError(f"explore: {e}")
+    finally:
+        lap("explore")
     if source == "notional":
         res.setdefault("notes", []).append(st["explore"]["scored_period"]["note"])
     if do_score:

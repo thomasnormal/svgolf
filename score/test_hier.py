@@ -385,6 +385,32 @@ class Flow(unittest.TestCase):
         self.assertEqual(texts["a"]["\\leaf"], texts["b"]["\\leaf"])
         self.assertEqual(texts["b"]["\\leaf"], texts["c"]["\\leaf"])
 
+    def test_a_second_pass_synthesizes_only_the_modules_the_parameter_reaches(self):
+        """2026-12-03: check.py synthesizes again when the measured period moves LAT, with one `cache` for both
+        passes. A module whose stage-2 text is the same at both values (here `leaf`, which has no K) is not
+        synthesized again: its netlist and its equivalence record are the first pass's, and the second pass's netlist
+        and columns are byte for byte those of a pass without the cache; `top`, whose text K changes, is synthesized
+        again."""
+        sv, d = self.design("cache", DESIGN)
+        cache, said = {}, []
+        hier.score_design([sv], "top", {"K": 3}, os.path.join(d, "h3"), cache=cache)
+        cols = hier.score_design([sv], "top", {"K": 5}, os.path.join(d, "h5"), cache=cache, progress=said.append)
+        fresh = hier.score_design([sv], "top", {"K": 5}, os.path.join(d, "f5"))
+        for f in ("h5", "f5"):
+            with open(os.path.join(d, f, "netlist.v")) as fh:
+                said.append((f, fh.read()))
+        self.assertEqual(dict(said[-2:])["h5"], dict(said[-2:])["f5"])
+        drop = ("flow", "hier_script_sha256")
+        self.assertEqual({k: v for k, v in cols.items() if k not in drop},
+                         {k: v for k, v in fresh.items() if k not in drop})
+        self.assertEqual(cols["flow"]["netlist_sha256"], fresh["flow"]["netlist_sha256"])
+        self.assertEqual({m: r["verdict"] for m, r in cols["flow"]["equivalence"].items()},
+                         {m: r["verdict"] for m, r in fresh["flow"]["equivalence"].items()})
+        lines = [x for x in said if isinstance(x, str)]
+        self.assertTrue(any(x.startswith("hier: leaf: the same text as at the first pass") for x in lines), lines)
+        self.assertTrue(any(x.startswith("hier: synthesized top [") for x in lines), lines)
+        self.assertFalse(any(x.startswith("hier: synthesized leaf [") for x in lines), lines)
+
     def test_every_scored_netlist_is_checked_equivalent_to_its_module_before_the_script(self):
         """2026-12-02: a scored run checks every module's netlist against the module as the `abc -g ...` line
         receives it, flip-flops and child instances cut (`equivalence`); writing the two files for it leaves the
