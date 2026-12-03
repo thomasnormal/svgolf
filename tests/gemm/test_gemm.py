@@ -32,6 +32,9 @@ The two stores (decided 2026-12-02), on par with one edit each:
   job_ready held high through the job             passes: the environment offers a job only after job_done
   (reading the result store back, writing the activation store, a second read port: no such port exists; a design
   that declares one fails the port check, tests/checker/test_explore.py)
+A point's simulations run two at a time (SVGOLF_EXPLORE_JOBS):
+  par, and par with a dropped weight sign            the same record and the same refusal as one at a time
+  the queue itself (no simulator)                     judged in the rules' order; after a failure the rest stopped
 """
 import copy
 import importlib.util
@@ -41,7 +44,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SVGOLF = os.path.dirname(os.path.dirname(HERE))
@@ -775,6 +780,85 @@ class Simulation(unittest.TestCase):
     def test_without_a_formula_the_check_reports_the_measured_cycles(self):
         rec = self.check("nocycles", self.par, {"cycles": None, "layout": None})
         self.assertTrue(all("declared" not in row and row["measured"] for row in rec["points"][0]["cycles"]))
+
+    # ---- a point's simulations two at a time (SVGOLF_EXPLORE_JOBS, default 2), judged in the rules' order
+    def test_two_at_a_time_give_the_record_and_the_refusal_of_one_at_a_time(self):
+        """par at two points (result runs, their second data sets, cycle runs under two timings, drawn jobs), and par
+        with a dropped weight sign: the same record, and the same refusal with the same record, whether the runs go
+        one at a time or two at a time; only the timing differs."""
+        t = small_task(points=2, seeds=3, timings=[FULL, SLOW15], draws=2)
+        sign = self.edit("$signed(w_act) * $signed({1'b0, x_in})",
+                         "$signed({1'b0, w_act[14:0]}) * $signed({1'b0, x_in})")
+        got = {}
+        for jobs in ("1", "2"):
+            with mock.patch.dict(os.environ, {explore.JOBS_ENV: jobs}):
+                rec = self.check(f"par_jobs{jobs}", self.par, task=t)
+                with self.assertRaises(explore.Reject) as cm:
+                    self.check(f"sign_jobs{jobs}", sign, task=t)
+            self.assertEqual([p["timing"]["jobs"] for p in rec["points"]], [int(jobs)] * 2)
+            got[jobs] = (untimed_record(rec), cm.exception.msg, untimed_record(cm.exception.record))
+        self.assertEqual(got["1"], got["2"])
+        self.assertIn("the reference is", got["2"][1])
+
+
+def untimed_record(x):
+    """A record of check/explore.py without its wall-clock fields (`timing`, `seconds`, `build_seconds`)."""
+    if isinstance(x, dict):
+        return {k: untimed_record(v) for k, v in x.items() if k not in ("timing", "seconds", "build_seconds")}
+    if isinstance(x, list):
+        return [untimed_record(v) for v in x]
+    return x
+
+
+class Runs(unittest.TestCase):
+    """check/explore.py `Runs`, without a simulator: items run two at a time, the largest first and then in the order
+    they were queued; the check judges them in that order, so the first failure it reports is the one a run one at a
+    time reports, and the items it would not have reached are stopped."""
+
+    def run_items(self, width, items):
+        seen = []
+
+        def item(name, seconds, fails, note, cancel):
+            end = time.time() + seconds
+            while time.time() < end:
+                if cancel is not None and cancel.is_set():
+                    seen.append(("stopped", name))
+                    raise explore.Cancelled()
+                time.sleep(0.01)
+            seen.append(("done", name))
+            if fails:
+                raise explore.Reject(f"{name} fails")
+            return name
+        runs = explore.Runs(width)
+        ks = [runs.add(work, item, name, secs, fails) for name, work, secs, fails in items]
+        try:
+            return explore._judged(runs, lambda: [runs.get(k) for k in ks]), seen
+        except explore.Reject as e:
+            return e.msg, seen
+
+    ITEMS = [("a", 1, 0.3, False), ("b", 1, 0.1, True), ("long", 100, 30, False), ("d", 1, 0.1, True)]
+
+    def test_two_at_a_time_the_first_failure_in_order_and_the_rest_stopped(self):
+        t0 = time.time()
+        said, seen = self.run_items(2, self.ITEMS)
+        self.assertEqual(said, "b fails")
+        self.assertLess(time.time() - t0, 10)                       # the long item was stopped, not waited for
+        self.assertIn(("stopped", "long"), seen)
+        self.assertEqual(seen[:2], [("done", "a"), ("done", "b")])
+
+    def test_one_at_a_time_runs_nothing_ahead(self):
+        said, seen = self.run_items(1, self.ITEMS)
+        self.assertEqual((said, seen), ("b fails", [("done", "a"), ("done", "b")]))
+        self.assertEqual(self.run_items(1, [("a", 1, 0, False), ("b", 9, 0, False)]), (["a", "b"], [("done", "a"),
+                                                                                                    ("done", "b")]))
+
+    def test_the_number_at_once(self):
+        with mock.patch.dict(os.environ, {explore.JOBS_ENV: ""}):
+            self.assertEqual(explore.explore_jobs(), 2)
+        with mock.patch.dict(os.environ, {explore.JOBS_ENV: "1"}):
+            self.assertEqual(explore.explore_jobs(), 1)
+        with mock.patch.dict(os.environ, {explore.JOBS_ENV: "two"}), self.assertRaises(explore.InfraError):
+            explore.explore_jobs()
 
 
 if __name__ == "__main__":

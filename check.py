@@ -306,6 +306,10 @@ Environment:
                     `--postsynth` overrides it. Competition and verification
                     runs set `full`; the leaderboard's `add`/`verify` pass it
                     through (README.md, "Checking")
+  SVGOLF_EXPLORE_JOBS  an exploration task's simulations at once (default 2, the two CPUs a
+                    check is given; 1: one at a time): they are judged in their order either
+                    way (check/explore.py `Runs`). SVGOLF_HIER_JOBS: its modules synthesized
+                    at once (default 2, score/hier.py)
 
 v0 LIMITS (README.md, "Checker v0 limits"): the sandbox needs a mechanism on the machine (without
 one, `auto` runs the solution's Lean with the checker's privileges and says so); the parsers that run

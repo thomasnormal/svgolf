@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 from . import bwrap, seatbelt, selftest
 from .envscrub import scrubbed_env
@@ -29,6 +30,31 @@ ELAPSED = re.compile(r"^SVGOLF_ELAPSED ([\d.]+)([^\n]*)\n?", re.M)
 
 class Unavailable(RuntimeError):
     """`--sandbox require` and the mechanism is missing or failed its self-test."""
+
+
+class Cancelled(Exception):
+    """A run stopped from outside (its `cancel` event was set): the command's process group was killed. Raised only
+    when the caller passed `cancel` (check/explore.py, which runs a point's simulations two at a time and stops the
+    ones it no longer needs once an earlier one has failed)."""
+
+
+def _communicate(p, timeout, input_text, cancel):
+    """`p.communicate(input_text, timeout)`; with a `cancel` event (threading.Event), the same in steps of half a
+    second, raising Cancelled once the event is set. A timeout raises subprocess.TimeoutExpired as before."""
+    if cancel is None:
+        return p.communicate(input=input_text, timeout=timeout)
+    end = None if timeout is None else time.monotonic() + timeout
+    first = True
+    while True:
+        if cancel.is_set():
+            raise Cancelled()
+        step = 0.5 if end is None else max(0.0, min(0.5, end - time.monotonic()))
+        try:
+            return p.communicate(input=input_text if first else None, timeout=step)   # the input goes once
+        except subprocess.TimeoutExpired:
+            first = False
+            if end is not None and time.monotonic() >= end:
+                raise subprocess.TimeoutExpired(p.args, timeout)
 
 
 def physical_mb():
@@ -176,13 +202,14 @@ class Completed(subprocess.CompletedProcess):
     verdict = None
 
 
-def _run_group(cmd, env, cwd, timeout, input_text):
+def _run_group(cmd, env, cwd, timeout, input_text, cancel=None):
     """`subprocess.run(cmd, capture_output=True, text=True, ...)`, except that a timeout kills the command's whole
-    process group. `subprocess.run` kills only the direct child, so a `yosys` timeout left its `yosys-abc` running."""
+    process group. `subprocess.run` kills only the direct child, so a `yosys` timeout left its `yosys-abc` running.
+    With `cancel` (a threading.Event), setting it kills the group too (Cancelled)."""
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          stdin=None if input_text is None else subprocess.PIPE, start_new_session=True)
     try:
-        out, err = p.communicate(input=input_text, timeout=timeout)
+        out, err = _communicate(p, timeout, input_text, cancel)
     except BaseException:
         try:
             os.killpg(p.pid, signal.SIGKILL)
@@ -193,15 +220,16 @@ def _run_group(cmd, env, cwd, timeout, input_text):
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
-def run(cmd, spec, *, env=None, cwd=None, timeout=None, kind="tool", label=None, input_text=None):
+def run(cmd, spec, *, env=None, cwd=None, timeout=None, kind="tool", label=None, input_text=None, cancel=None):
     """`subprocess.run(cmd, capture_output=True, text=True, timeout=..., env=...)` for a process that touches
     submitted text. Without an active sandbox that is exactly what it is, with the scrubbed environment.
     With one the command runs under `spec` and under the supervisor (wall, memory, output, file-size limits);
     a timeout raises `subprocess.TimeoutExpired` as before, and a memory or output kill is an ordinary failure
-    (returncode 125 or 126, the reason on stderr)."""
+    (returncode 125 or 126, the reason on stderr). `cancel` (a threading.Event, optional): setting it stops the
+    command (the supervisor, told to stop, kills the command's group) and raises Cancelled."""
     pol = policy()
     if not pol.active:
-        return _run_group(cmd, env if env is not None else scrubbed_env(), cwd, timeout, input_text)
+        return _run_group(cmd, env if env is not None else scrubbed_env(), cwd, timeout, input_text, cancel)
     child_env = env if env is not None else scrubbed_env()
     argv = pol.command(spec, cmd, child_env, cwd, label)
     lim = limits(timeout, kind)
@@ -210,8 +238,19 @@ def run(cmd, spec, *, env=None, cwd=None, timeout=None, kind="tool", label=None,
     if cwd:
         sup += ["--cwd", cwd]
     sup += ["--"] + argv
-    p = subprocess.run(sup, capture_output=True, text=True, errors="replace", env=scrubbed_env(),
-                       stdin=subprocess.DEVNULL if input_text is None else None, input=input_text)
+    if cancel is None:
+        p = subprocess.run(sup, capture_output=True, text=True, errors="replace", env=scrubbed_env(),
+                           stdin=subprocess.DEVNULL if input_text is None else None, input=input_text)
+    else:
+        q = subprocess.Popen(sup, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                             env=scrubbed_env(), stdin=subprocess.DEVNULL if input_text is None else subprocess.PIPE)
+        try:
+            out, err = _communicate(q, None, input_text, cancel)     # the supervisor keeps the wall limit
+        except BaseException:
+            q.terminate()                     # SIGTERM: the supervisor kills the command's group and exits
+            q.communicate()
+            raise
+        p = subprocess.CompletedProcess(sup, q.returncode, out, err)
     if p.returncode == 124 and "SVGOLF_TIMEOUT" in p.stderr:
         raise subprocess.TimeoutExpired(cmd, timeout or 0, output=p.stdout, stderr=p.stderr)
     # the supervisor's closing line is not the tool's output (the LAST such line is the genuine one)

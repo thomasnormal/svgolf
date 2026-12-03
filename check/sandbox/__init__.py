@@ -16,7 +16,7 @@ import os
 
 from . import supervisor  # noqa: F401
 from .envscrub import scrubbed_env  # noqa: F401
-from .core import (MODES, Completed, Policy, Unavailable, configure, limits, policy, run,  # noqa: F401
+from .core import (MODES, Cancelled, Completed, Policy, Unavailable, configure, limits, policy, run,  # noqa: F401
                      SUPERVISOR)
 from .spec import Spec, real, tool_trees  # noqa: F401
 from .tools import exec_spec, python_spec, tool_env, tool_spec  # noqa: F401

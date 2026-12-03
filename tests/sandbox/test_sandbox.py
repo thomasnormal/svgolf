@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from unittest import mock
@@ -403,6 +404,46 @@ class UnsandboxedRun(unittest.TestCase):
             with self.assertRaises(subprocess.TimeoutExpired):
                 policy_mod.run(["sh", "-c", f"sleep 30 & echo $! > {pidfile}; wait"], None, timeout=1)
             self.assertTrue(dies(wait_pid(pidfile)), "a timeout left a grandchild running")
+
+    def test_a_cancel_kills_the_whole_group_and_without_one_nothing_changes(self):
+        """check/explore.py runs a point's simulations two at a time and stops those it no longer needs: setting
+        `cancel` stops the command's whole group (Cancelled); a run that ends first, or a timeout, is as before."""
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = os.path.join(d, "pid")
+            ev = threading.Event()
+            threading.Timer(0.5, ev.set).start()
+            t0 = time.time()
+            with self.assertRaises(policy_mod.Cancelled):
+                policy_mod.run(["sh", "-c", f"sleep 30 & echo $! > {pidfile}; wait"], None, timeout=60, cancel=ev)
+            self.assertLess(time.time() - t0, 10)
+            self.assertTrue(dies(wait_pid(pidfile)), "a cancel left a grandchild running")
+        p = policy_mod.run(["sh", "-c", "cat; echo err >&2; exit 3"], None, input_text="in\n", cancel=threading.Event())
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (3, "in\n", "err\n"))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            policy_mod.run(["sleep", "30"], None, timeout=1, cancel=threading.Event())
+
+
+class SupervisedCancel(unittest.TestCase):
+    """`run` under the supervisor (an active policy whose mechanism is the identity, so that no sandbox is needed):
+    setting `cancel` tells the supervisor to stop, and it kills the command's group."""
+
+    def setUp(self):
+        pol = mock.Mock(active=True, note={})
+        pol.command = lambda spec, cmd, env, cwd, label: list(cmd)
+        patcher = mock.patch.object(policy_mod, "policy", return_value=pol)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_cancel_stops_the_supervised_command(self):
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = os.path.join(d, "pid")
+            ev = threading.Event()
+            threading.Timer(0.5, ev.set).start()
+            with self.assertRaises(policy_mod.Cancelled):
+                policy_mod.run(["sh", "-c", f"sleep 30 & echo $! > {pidfile}; wait"], None, timeout=60, cancel=ev)
+            self.assertTrue(dies(wait_pid(pidfile)), "a cancel left the supervised command running")
+        p = policy_mod.run(["sh", "-c", "echo out; exit 2"], None, timeout=60, cancel=threading.Event())
+        self.assertEqual((p.returncode, p.stdout), (2, "out\n"))
 
 
 class SelfTest(unittest.TestCase):
