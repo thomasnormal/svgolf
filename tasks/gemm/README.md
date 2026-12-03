@@ -101,8 +101,9 @@ python3.12 score/ppa.py --pdk asap7 --fetch-liberty
 
 ### Checking an entry
 
-Start from par. The cheap check takes 15 to 20 minutes, the scored run 40 to 70 ([what each step
-costs](RULES.md#what-each-step-costs)); on Linux, add `--sandbox off` for now ([why](RULES.md#checking-an-entry)).
+Start from par. With two free CPUs the cheap check takes about 7 minutes and the scored run about 40, and the check
+says on stderr where the time goes ([what each step costs](RULES.md#what-each-step-costs)); on Linux, add
+`--sandbox off` for now ([why](RULES.md#checking-an-entry)).
 
 ```bash
 # start from par
