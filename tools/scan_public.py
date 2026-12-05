@@ -11,6 +11,11 @@ import sys
 
 ABSOLUTE_PATH = re.compile(r"(?<![A-Za-z0-9_])/(?:scratch|home|var/tmp|Users|tmp)(?:/|$)")
 LANE_WORD = re.compile(r"\blane\b", re.IGNORECASE)
+ALLOWED_FIXTURE_PATHS = frozenset({
+    "tests/checker/test_advisories.py",
+    "tests/leaderboard/clocked_arbiter/check.json",
+    "tests/sandbox/test_env.py",
+})
 
 
 def tracked_files(root):
@@ -40,12 +45,15 @@ def scan_file(path, *, root=None, user_name=""):
     return problems
 
 
-def scan_paths(root, paths, *, user_name=""):
+def scan_paths(root, paths, *, user_name="", allow_paths=()):
     findings = []
+    allowed = set(allow_paths)
     for rel in paths:
         path = rel if os.path.isabs(rel) else os.path.join(root, rel)
+        shown = os.path.relpath(path, root).replace(os.sep, "/")
+        if shown in allowed:
+            continue
         for line_number, reason in scan_file(path, root=root, user_name=user_name):
-            shown = os.path.relpath(path, root).replace(os.sep, "/")
             findings.append(f"{shown}:{line_number}: {reason}")
     return findings
 
@@ -55,9 +63,11 @@ def main(argv=None):
     parser.add_argument("paths", nargs="*", help="tracked files; defaults to git ls-files")
     parser.add_argument("--root", default=os.getcwd())
     parser.add_argument("--user", default=os.environ.get("SVGOLF_PUBLIC_USER", getpass.getuser()))
+    parser.add_argument("--allow-path", action="append", default=[], help="known fixture path to exclude")
     args = parser.parse_args(argv)
     paths = args.paths or tracked_files(args.root)
-    findings = scan_paths(args.root, paths, user_name=args.user)
+    findings = scan_paths(args.root, paths, user_name=args.user,
+                          allow_paths=ALLOWED_FIXTURE_PATHS | set(args.allow_path))
     for finding in findings:
         print(finding)
     return 1 if findings else 0

@@ -607,9 +607,10 @@ class Oracle(unittest.TestCase):
     def test_gemms_weight_images_word_for_word(self):
         rng = random.Random(9)
         layouts = {"canonical": None}
-        for stem in ("s1", "s2", "s2s"):
-            with open(os.path.join(GEMM_DIR, "reference", f"{stem}.json")) as fh:
-                layouts[stem] = json.load(fh)["layout"]
+        for entry in GEMM_TASK["entries"]:
+            with open(os.path.join(GEMM_DIR, entry["declare"])) as fh:
+                declaration = json.load(fh)
+            layouts[entry["declare"]] = declaration.get("layout")
         for lge in (2, 3):
             for q in range(0, 4):
                 lgn = lge + q

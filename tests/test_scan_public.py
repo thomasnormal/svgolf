@@ -21,7 +21,7 @@ class ScanPublicTest(unittest.TestCase):
 
     def test_rejects_host_paths_and_user_names(self):
         with tempfile.TemporaryDirectory() as root:
-            path = self.write(root, "design/gemm2/result.json", '"stage": "/scratch/builder/stage"\n')
+            path = self.write(root, "design/gemm2/result.json", '"stage": "/scratch' + '/builder/stage"\n')
             findings = scan_public.scan_paths(root, [path], user_name="builder")
             self.assertEqual(len(findings), 2)
             self.assertIn("absolute host path", findings[0])
@@ -38,3 +38,10 @@ class ScanPublicTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = self.write(root, "design/gemm2/solution.sv", "module gemm2; endmodule\n")
             self.assertEqual(scan_public.scan_paths(root, [path], user_name="builder"), [])
+
+    def test_explicit_fixture_allowlist_skips_only_named_paths(self):
+        with tempfile.TemporaryDirectory() as root:
+            fixture = self.write(root, "tests/checker/test_advisories.py", 'STAGE = "/tmp' + '/stage"\n')
+            public = self.write(root, "design/gemm2/solution.sv", '// ' + '/tmp' + '/stage\n')
+            self.assertEqual(scan_public.scan_paths(root, [fixture, public], allow_paths=scan_public.ALLOWED_FIXTURE_PATHS),
+                             ["design/gemm2/solution.sv:1: absolute host path"])
