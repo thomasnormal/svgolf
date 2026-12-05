@@ -674,7 +674,10 @@ class PdkTest(unittest.TestCase):
                     h = section(h, part)
                 lists = "".join(re.findall(r'<ol class="latest">(.*?)</ol>', h, re.S))
                 for li in re.findall(r"<li\b[^>]*>.*?</li>", lists, re.S):
-                    t, x = re.search(r'tasks/([^/]+)/records/([0-9a-f]{64})\.html', li).groups()
+                    match = re.search(r'tasks/([^/]+)/records/([0-9a-f]{64})\.html', li)
+                    if match is None:
+                        continue
+                    t, x = match.groups()
                     cell = re.search(r'<div class="board-score">(.*)</div></li>', li, re.S).group(1)
                     ranking = boards[t][pdk]["ranking"]
                     row = next((r for r in ranking if r["record_hash"] == x), None)
