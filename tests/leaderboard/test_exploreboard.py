@@ -344,10 +344,11 @@ class Repository(unittest.TestCase):
                 board = xb.load(t)
                 with open(os.path.join(SVGOLF, "tasks", t, "task.json")) as fh:
                     task = json.load(fh)
-                listed = {(e["sv"], e["declare"]) for e in task.get("entries", [])}
+                listed = {(os.path.normpath(os.path.join("tasks", t, e["sv"])),
+                           os.path.normpath(os.path.join("tasks", t, e["declare"])))
+                          for e in task.get("entries", [])}
                 for e in board["entries"]:
-                    self.assertIn((os.path.relpath(e["sv"], f"tasks/{t}"), os.path.relpath(e["declare"], f"tasks/{t}")),
-                                  listed)
+                    self.assertIn((os.path.normpath(e["sv"]), os.path.normpath(e["declare"])), listed)
                     memory = task["scoring"].get("memory")
                     if memory and not xb.is_stale(e, memory, task["scoring"].get("version")):  # LAT follows the period
                         want = dict(task["scoring"]["params"], LAT=-(-memory["tlat_ps"] // e["score"]["period_ps"]))
@@ -362,7 +363,8 @@ class Repository(unittest.TestCase):
                     self.assertTrue(e["checked"]["netlist_points"])
                     self.assertEqual(e["score"]["cycles_measured"], e["score"]["cycles"])
                     # a player's entry is marked so in task.json too (gen.py leaves its files alone)
-                    mine = next(x for x in task["entries"] if f"tasks/{t}/{x['sv']}" == e["sv"])
+                    mine = next(x for x in task["entries"]
+                                if os.path.normpath(os.path.join("tasks", t, x["sv"])) == os.path.normpath(e["sv"]))
                     self.assertEqual(mine.get("player"), e.get("player"))
                     if "player" in e:
                         self.assertTrue(os.path.isfile(xb.writeup_path(t, e["name"])))
