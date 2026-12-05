@@ -21,8 +21,8 @@ class ScanPublicTest(unittest.TestCase):
 
     def test_rejects_host_paths_and_user_names(self):
         with tempfile.TemporaryDirectory() as root:
-            path = self.write(root, "design/gemm2/result.json", '"stage": "/scratch/thomas-ahle/stage"\n')
-            findings = scan_public.scan_paths(root, [path], user_name="thomas-ahle")
+            path = self.write(root, "design/gemm2/result.json", '"stage": "/scratch/builder/stage"\n')
+            findings = scan_public.scan_paths(root, [path], user_name="builder")
             self.assertEqual(len(findings), 2)
             self.assertIn("absolute host path", findings[0])
             self.assertIn("user name", findings[1])
@@ -37,4 +37,4 @@ class ScanPublicTest(unittest.TestCase):
     def test_clean_file_passes(self):
         with tempfile.TemporaryDirectory() as root:
             path = self.write(root, "design/gemm2/solution.sv", "module gemm2; endmodule\n")
-            self.assertEqual(scan_public.scan_paths(root, [path], user_name="thomas-ahle"), [])
+            self.assertEqual(scan_public.scan_paths(root, [path], user_name="builder"), [])
