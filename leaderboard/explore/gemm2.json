@@ -1,0 +1,678 @@
+{
+ "entries": [
+  {
+   "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
+     "seconds": 650.6,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 869128380,
+      "cells": 74219,
+      "flops": 14192,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 1267
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 29474928,
+      "cells": 3056,
+      "flops": 173,
+      "instances": 8192,
+      "module": "gemm_cellf",
+      "period_ps": 1862
+     },
+     {
+      "area_e5um2": 12043080,
+      "cells": 1186,
+      "flops": 132,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 1788
+     },
+     {
+      "area_e5um2": 57146310,
+      "cells": 6265,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 1426
+     },
+     {
+      "area_e5um2": 3228176754,
+      "cells": 238000,
+      "flops": 71112,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 1235
+     },
+     {
+      "area_e5um2": 147214260,
+      "cells": 14230,
+      "flops": 840,
+      "instances": 2,
+      "module": "gemm_sum",
+      "period_ps": 1447
+     },
+     {
+      "area_e5um2": 1027551744,
+      "cells": 119874,
+      "flops": 2048,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 1113
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 22,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "(batch//(2*e))*(max(lat+((((2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+(((((2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max(((2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*((2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*((2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*(((2*e))//r)))*min((((2*e))//r),1)*(4+max(lat+((((2*e))//r)*r)-1,ceil_div(tlat+(((((2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*(((2*e))//r))*(4+max(lat+(((((2*e))//r)+1)*r)-1,ceil_div(tlat+((((((2*e))//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+((((batch%(2*e)))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+(((((batch%(2*e)))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max(((batch%(2*e)))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*((batch%(2*e)))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*((batch%(2*e)))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*(((batch%(2*e)))//r)))*min((((batch%(2*e)))//r),1)*(4+max(lat+((((batch%(2*e)))//r)*r)-1,ceil_div(tlat+(((((batch%(2*e)))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*(((batch%(2*e)))//r))*(4+max(lat+(((((batch%(2*e)))//r)+1)*r)-1,ceil_div(tlat+((((((batch%(2*e)))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2",
+   "declare": "tasks/gemm2/reference/fip.json",
+   "declare_sha256": "1bdacb8b1ebd363f6e165dec8468b506132a3ebd7f2933185a9e2ebed42ed239",
+   "layout": "declared",
+   "name": "fip",
+   "note": "gemm's inner-product form (half the multipliers per row, the weight and activation terms computed once) on par's gemm2 machine: the same buffer, tile loads and staging ring.",
+   "par": false,
+   "proved": false,
+   "score": {
+    "abc_script": null,
+    "abc_script_sha256": null,
+    "area_e5um2": 335425772682,
+    "area_um2": 3354257.72682,
+    "cells": 26483963,
+    "cycles": 4727426,
+    "cycles_measured": 4727426,
+    "declared_period_ps": null,
+    "flops": 1550416,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1862,
+    "params": {
+     "LAT": 22,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1862,
+    "period_source": "measured",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 201733,
+     "cycles_measured": 201733,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 375626846
+    },
+    "sram_area_um2": 794062.72512,
+    "sram_bits": 20971520,
+    "time_ps": 8802467212,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "tasks/gemm2/reference/fip.sv",
+   "sv_sha256": "4bf6e23b583bcf81ed8eb8ca450d20b44538981f786b13e2ba1c049f82bca29e",
+   "title": "fip: gemm's inner-product form on par's machine"
+  },
+  {
+   "assisted_by": [
+    "OpenAI Codex CLI"
+   ],
+   "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
+     "seconds": 829.1,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 799358706,
+      "cells": 66261,
+      "flops": 14192,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 701
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 30087288,
+      "cells": 3241,
+      "flops": 171,
+      "instances": 8192,
+      "module": "gemm_cellf",
+      "period_ps": 1154
+     },
+     {
+      "area_e5um2": 14355468,
+      "cells": 1539,
+      "flops": 132,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 750
+     },
+     {
+      "area_e5um2": 59426622,
+      "cells": 6683,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 957
+     },
+     {
+      "area_e5um2": 3263600322,
+      "cells": 244902,
+      "flops": 71112,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 809
+     },
+     {
+      "area_e5um2": 170654526,
+      "cells": 19037,
+      "flops": 840,
+      "instances": 2,
+      "module": "gemm_sum",
+      "period_ps": 538
+     },
+     {
+      "area_e5um2": 1118666538,
+      "cells": 134468,
+      "flops": 2048,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 761
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 35,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
+   "declare": "design/gemm2/ochre_tern_ringbatch/design.json",
+   "declare_sha256": "26a78cc34dfc018404391e80af49eafac12ad151e99c4f912d1c1a84cacfbc8c",
+   "layout": "declared",
+   "name": "ochre-tern-ringbatch",
+   "note": "Two-row-block result-ring batching with an offset cell, keeping the checked fip schedule and its memory traffic.",
+   "par": false,
+   "player": "ochre-tern",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "7d97323668529a3bd16ba5a26335668eff5f0d118a98fe0d3288277f043002b1",
+    "area_e5um2": 341133740622,
+    "area_um2": 3411337.40622,
+    "cells": 28121323,
+    "cycles": 5141602,
+    "cycles_measured": 5141602,
+    "declared_period_ps": 1154,
+    "flops": 1534032,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1154,
+    "params": {
+     "LAT": 35,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1154,
+    "period_source": "declared",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 282134,
+     "cycles_measured": 282134,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 325582636
+    },
+    "sram_area_um2": 794062.72512,
+    "sram_bits": 20971520,
+    "time_ps": 5933408708,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "design/gemm2/ochre_tern_ringbatch/solution.sv",
+   "sv_sha256": "967443d35f67187e96dab2751d1486735b4946799e142e2206b0571f30721e98",
+   "title": "Offset cell with two-row-block result batching"
+  },
+  {
+   "checked": {
+    "equivalence": {
+     "abc_proved": 6,
+     "equivalent": 8,
+     "modules": 8,
+     "seconds": 612.3,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 800930430,
+      "cells": 65686,
+      "flops": 14382,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 599
+     },
+     {
+      "area_e5um2": 525832074,
+      "cells": 67791,
+      "flops": 2064,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 564
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_array",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 20986452,
+      "cells": 2299,
+      "flops": 97,
+      "instances": 16384,
+      "module": "gemm_cell",
+      "period_ps": 1052
+     },
+     {
+      "area_e5um2": 6024456,
+      "cells": 729,
+      "flops": 12,
+      "instances": 128,
+      "module": "gemm_row",
+      "period_ps": 653
+     },
+     {
+      "area_e5um2": 59426622,
+      "cells": 6683,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 957
+     },
+     {
+      "area_e5um2": 4433999616,
+      "cells": 264448,
+      "flops": 132224,
+      "instances": 1,
+      "module": "gemm_skew",
+      "period_ps": 83
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 39,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "(batch//(4*e))*(max(lat+((((4*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+(((((4*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max(((4*e))+1,max(max(1,e-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e-max(lat,2))+1+lat+e,max(max(1,e-max(lat,2))+3,e+1)+e))+((n//e)-1)*(max(2*((4*e))+(2*e)+13,max(max(1,e-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e-max(lat,2))+1+lat+e,max(max(1,e-max(lat,2))+3,e+1)+e))+2)+2*((4*e))+(2*e)+14+((n//e)-(((n//e)*(4*e))//r-(n//e)*(((4*e))//r)))*min((((4*e))//r),1)*(4+max(lat+((((4*e))//r)*r)-1,ceil_div(tlat+(((((4*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(4*e))//r-(n//e)*(((4*e))//r))*(4+max(lat+(((((4*e))//r)+1)*r)-1,ceil_div(tlat+((((((4*e))//r)+1)*r)-1)*tbeat,period))))+min(batch%(4*e),1)*(max(lat+((((batch%(4*e)))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+(((((batch%(4*e)))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max(((batch%(4*e)))+1,max(max(1,e-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e-max(lat,2))+1+lat+e,max(max(1,e-max(lat,2))+3,e+1)+e))+((n//e)-1)*(max(2*((batch%(4*e)))+(2*e)+13,max(max(1,e-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e-max(lat,2))+1+lat+e,max(max(1,e-max(lat,2))+3,e+1)+e))+2)+2*((batch%(4*e)))+(2*e)+14+((n//e)-(((n//e)*(batch%(4*e)))//r-(n//e)*(((batch%(4*e)))//r)))*min((((batch%(4*e)))//r),1)*(4+max(lat+((((batch%(4*e)))//r)*r)-1,ceil_div(tlat+(((((batch%(4*e)))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(4*e)))//r-(n//e)*(((batch%(4*e)))//r))*(4+max(lat+(((((batch%(4*e)))//r)+1)*r)-1,ceil_div(tlat+((((((batch%(4*e)))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2",
+   "declare": "tasks/gemm2/reference/par.json",
+   "declare_sha256": "0e60fbfc04b546d49a31d80b8cb093fedb391b2e27b1d4fd43dc340770c54a5c",
+   "layout": "declared",
+   "name": "par",
+   "note": "gemm's par machine beside the one memory: a chunk of 2E vectors read once into an on-chip buffer, the weights read a tile at a time once per chunk, each row block's results written back in whole rows through a staging ring.",
+   "par": true,
+   "proved": false,
+   "score": {
+    "abc_script": "strash; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "7d97323668529a3bd16ba5a26335668eff5f0d118a98fe0d3288277f043002b1",
+    "area_e5um2": 501239120490,
+    "area_um2": 5012391.2049,
+    "cells": 39013482,
+    "cycles": 4882714,
+    "cycles_measured": 4882714,
+    "declared_period_ps": null,
+    "flops": 1764670,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1052,
+    "params": {
+     "LAT": 39,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1052,
+    "period_source": "measured",
+    "slowest_module": "gemm_cell",
+    "small_job": {
+     "cycles": 367341,
+     "cycles_measured": 367341,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 386442732
+    },
+    "sram_area_um2": 1432585.54368,
+    "sram_bits": 38797312,
+    "time_ps": 5136615128,
+    "traffic": {
+     "bits": 2684354560,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 32768
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "tasks/gemm2/reference/par.sv",
+   "sv_sha256": "8c8d126af80a942c6873cf4c4c46eff89faaf1756b96ca63937955964f0e5695",
+   "title": "par: gemm's plain array, a chunk's activations on the chip"
+  }
+ ],
+ "task": "gemm2",
+ "version": 1
+}

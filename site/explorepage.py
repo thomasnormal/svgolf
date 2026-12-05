@@ -258,7 +258,13 @@ def abc_mark(lbx, e):
     return f" · {ABC_MARK}" if lbx.abc_script_of(e) is not None else ""
 
 
-def status_badge():
+UNDER_DEVELOPMENT_NOTE = "The rules and scored job may still change; entries may be re-scored."
+
+
+def status_badge(task=None):
+    if task and task.get("under_development"):
+        return (page.badge("exploration: unproved entries", "draft") + " "
+                + page.badge("under development", "draft"))
     return page.badge("exploration: unproved entries", "draft")
 
 
@@ -283,7 +289,9 @@ def card_html(lbx, t, here, rel_link):
             f'<span class="label">exploration · {code(t.name)}</span></div>'
             f'<h3>{page.link(rel_link(here, t.page), esc(t.title))}</h3>'
             + (f"<p>{esc(t.subtitle)}</p>" if t.subtitle else "")
-            + f'<div class="tags">{status_badge()}</div>{number}</li>')
+            + f'<div class="tags">{status_badge(t.task)}</div>'
+            + (f'<p class="small muted">{esc(UNDER_DEVELOPMENT_NOTE)}</p>' if t.task.get("under_development") else "")
+            + f'{number}</li>')
 
 
 def factors(e):
@@ -618,7 +626,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                      f"Tasks</a> / {esc(t.name)}"),
         title_html=f'{esc(t.title)} <span class="task-id">{code(t.name)}</span>',
         sub_html=esc(t.subtitle) if t.subtitle else None,
-        tags_html=" ".join([status_badge(), page.badge("clocked, stream", "plain"),
+        tags_html=" ".join([status_badge(t.task), page.badge("clocked, stream", "plain"),
                             page.badge(f"scored at {point_text(t)}", "plain"),
                             page.badge("ASAP7 · composed score", "plain")]),
         lead_html=('<div class="btn-row head-docs">' + "".join(
@@ -634,7 +642,10 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
     # `figures`), drawn from the board's entries; here under the README's opening, where a ranked page has its statement
     designs = {e["sv_sha256"]: posixpath.basename(e["sv"]) for e in t.board["entries"]}
     figures = charts.figures(t, here, designs) if charts else ""
-    task_card = page.card(lead() + figures + open_secs + folded, tag="article", id_="task", label_html="This task")
+    task_card = page.card((f'<p class="small muted">{esc(UNDER_DEVELOPMENT_NOTE)}</p>'
+                           if t.task.get("under_development") else "")
+                          + lead() + figures + open_secs + folded,
+                          tag="article", id_="task", label_html="This task")
     board = page.card(
         board_html(lbx, t, here, rel_link, writeups), tag="section", id_="board",
         title_html="Exploration board", flush=True,

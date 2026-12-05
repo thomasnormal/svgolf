@@ -69,9 +69,19 @@ class ExplorePages(unittest.TestCase):
             return fh.read()
 
     def test_gemm_is_an_exploration_task_and_not_a_ranked_one(self):
-        self.assertEqual(self.tasks, ["gemm"])
+        self.assertEqual(self.tasks, ["gemm", "gemm2"])
         self.assertNotIn("gemm", self.config["tasks"])
-        self.assertEqual(xb.task_names(), ["gemm"])
+        self.assertNotIn("gemm2", self.config["tasks"])
+        self.assertEqual(xb.task_names(), ["gemm", "gemm2"])
+        self.assertEqual(self.config["explore_tasks"]["gemm2"], "listed")
+        self.assertTrue(os.path.exists(os.path.join(self.out, "explore", "gemm2", "index.html")))
+
+    def test_under_development_exploration_task_is_marked(self):
+        page = self.read("explore/gemm2/index.html")
+        home = self.read("index.html")
+        for text in (page, home):
+            self.assertIn("under development", text)
+            self.assertIn("The rules and scored job may still change; entries may be re-scored.", text)
 
     def test_the_task_page_says_unproved_and_composed(self):
         for t in self.tasks:
@@ -84,7 +94,7 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("Not a leaderboard: no entry here has a proof.", text)
                 self.assertIn("no wires, no clock tree", text)
                 self.assertIn("which a wrong design can pass too", text)
-                self.assertIn("The cycles per job were measured by running the scored job with identity weights", text)
+                self.assertIn("The cycles per job were measured by running the scored job with salted random weights", text)
                 # the limits are a section the page shows open, and the foot links it; the first entries' standing
                 # and what a proof will have to show are on the task's rules page (2026-12-02), linked from here
                 self.assertIn('href="#what-the-check-does-not-show"', page)
@@ -96,9 +106,10 @@ class ExplorePages(unittest.TestCase):
                 rules = self.read(f"explore/{t}/rules.html")
                 self.assertRegex(rules, r'<h2 id="the-first-entries">')
                 self.assertRegex(rules, r'<h2 id="what-a-proof-will-have-to-show">')
-                # the entries made before the stores were withdrawn (2026-12-03): the rules say so once
-                self.assertEqual(text_of(rules).count("were withdrawn from the board on 2026-12-03, and each returns "
-                                                      "when it is rebuilt for the stores"), 1)
+                # The original GEMM exploration board documents its withdrawn-store transition; GEMM2 has its own rules.
+                if t == "gemm":
+                    self.assertEqual(text_of(rules).count("were withdrawn from the board on 2026-12-03, and each returns "
+                                                          "when it is rebuilt for the stores"), 1)
                 self.assertNotIn("listed, not ranked", text_of(rules))
                 self.assertIn("No entry of this task is proved.", text_of(rules))
                 # the memory is timed in picoseconds, and the page says at what (decided 2026-11-30)
@@ -467,7 +478,7 @@ class ExplorePages(unittest.TestCase):
                     self.assertEqual(parts, mine_ranked)                       # the record page's parts, in its order
                     self.assertEqual(at, sorted(at))
                     self.assertIn(f'href="entries/{e["name"]}.html"', index)
-                    self.assertIn(f"<h1>{html.escape(e['title'], quote=False)}</h1>", page)
+                    self.assertIn(f"<h1>{html.escape(e['title'], quote=True)}</h1>", page)
                     head = re.search(r'<p class="crumbs">(.*?)</p>', page).group(1)
                     self.assertEqual(text_of(head), f"‹ Tasks / {t} / entry")
                     who = e.get("player") or "the maintainers"
@@ -573,7 +584,10 @@ class ExplorePages(unittest.TestCase):
                     banner = re.search(r'<p class="proof-line">(.*?)</p>', pane).group(1)
                     self.assertIn(">unproved</span>", banner)
                     self.assertIn('href="../index.html#what-the-check-does-not-show"', banner)
-                    self.assertIn("checked by simulation at (LGE = 2, LAT = 3)", text_of(banner))
+                    if t == "gemm":
+                        self.assertIn("checked by simulation at (LGE = 2, LAT = 3)", text_of(banner))
+                    else:
+                        self.assertIn("checked by simulation at (LGE = 2, LGR = 0, LAT = 3)", text_of(banner))
                     self.assertNotIn("PROVED", text_of(banner))
                     self.assertIn(f'download="{os.path.basename(e["sv"])}"', pane)
                     self.assertIn(f"{os.path.basename(e['declare'])} (the declaration: the cycle formula and the "
@@ -729,7 +743,10 @@ class ExplorePages(unittest.TestCase):
         summary = json.loads(self.read("data/site.json"))
         self.assertNotIn("gemm", [x["name"] for x in summary["tasks"]])
         self.assertFalse(os.path.exists(os.path.join(self.out, "data", "tasks", "gemm.json")))
-        self.assertNotIn("gemm", self.read("latest.html"))
+        latest = self.read("latest.html")
+        self.assertNotIn('href="tasks/gemm/index.html"', latest)
+        self.assertIn('href="explore/gemm/index.html"', latest)
+        self.assertIn('href="explore/gemm2/index.html"', latest)
         self.assertFalse(os.path.exists(os.path.join(self.out, "tasks", "gemm")))           # no page among the tasks' pages
 
     def test_the_weights_traffic_and_the_small_job_stand_beside_the_score(self):
@@ -744,12 +761,16 @@ class ExplorePages(unittest.TestCase):
             for e in board["entries"]:
                 traffic, small = explorepage.shown(e)
                 with self.subTest(entry=e["name"]):
-                    self.assertEqual(traffic is None, "weight_beats" not in e["score"])
+                    self.assertEqual(traffic is None, not ({"weight_beats", "traffic"} & e["score"].keys()))
                     self.assertEqual(small is None, "small_job" not in e["score"])
                     if traffic:
                         sc = e["score"]
-                        bits = sc["weight_beats"] * (16 << sc["params"]["LGE"])
-                        self.assertIn(f"{bits / 1e9:.2f} Gbit of weights read", traffic)
+                        if "traffic" in sc:
+                            bits = sc["traffic"]["bits"]
+                            self.assertIn(f"{bits / 1e9:.2f} Gbit through the memory", traffic)
+                        else:
+                            bits = sc["weight_beats"] * (16 << sc["params"]["LGE"])
+                            self.assertIn(f"{bits / 1e9:.2f} Gbit of weights read", traffic)
                         self.assertIn(" ".join(traffic.split()), text_of(m.group(1)))
                         self.assertIn("weights read", text_of(self.entry_html(t, e)))
                     if small:

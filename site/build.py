@@ -7372,7 +7372,7 @@ def entry_page(site, xt, e):
         pos = st["position"]
         status = (page.badge("on the Pareto frontier", "frontier") if pos["layer"] == 1 else
                   page.badge(f"layer {pos['layer']}", "layer"))
-    chips = [explorepage.status_badge(), page.badge(f"entry {e['name']}", "plain"),
+    chips = [explorepage.status_badge(xt.task), page.badge(f"entry {e['name']}", "plain"),
              page.badge("ASAP7 · composed score", "plain")]
     stale = explorepage.stale(lbx, xt, e)                          # checked under an earlier rule: its record stands
     if stale:
@@ -7801,15 +7801,19 @@ LATEST_DATE_NOTE = ("A record is dated by the day it was submitted (UTC), the da
 LATEST_SCORE_NOTE = "Under each score: how it compares with the best record of its task on this course, then with par."
 
 
-def latest_records(tasks):
+def latest_records(tasks, explore_tasks=()):
     """Every record of every task the site shows, as (task, record) pairs, newest first: by the record's date
     (`submitted_at`, compared as text, so that a record that gives a time sorts by it within its day), then by the
     task's place on the front page (the tutorial, then the tasks by number), the player and the record hash, so that
     one day's records come in the same order on every build. A cap is a slice of this list."""
     def place(t):
-        return (t.listing != "tutorial", t.number or "", t.name)
-    rows = sorted(((t, r) for t in tasks for r in t.records),
-                  key=lambda tr: (place(tr[0]), tr[1]["player"], tr[1]["record_hash"]))
+        return (getattr(t, "listing", "explore") != "tutorial", getattr(t, "number", "") or "", t.name)
+    rows = [(t, r) for t in tasks for r in t.records]
+    rows += [(t, {"exploration_entry": e, "submitted_at": t.entered[e["name"]]})
+             for t in explore_tasks for e in t.board["entries"] if e["name"] in t.entered]
+    rows = sorted(rows,
+                  key=lambda tr: (place(tr[0]), tr[1].get("player", ""),
+                                  tr[1].get("record_hash", tr[1].get("exploration_entry", {}).get("name", ""))))
     return sorted(rows, key=lambda tr: tr[1]["submitted_at"], reverse=True)      # stable: ties keep the order above
 
 
@@ -7890,6 +7894,21 @@ def latest_item(site, t, rec, here, *, dated=False):
     par's design, as the board names it) as a link to the record's page, the submission's title under it and the
     board's tags (par, a reference design's copy, a light check), and the score in both views (`latest_score`).
     `dated`: the date under the task (the front page's strip, which has no day headings)."""
+    if "exploration_entry" in rec:
+        e = rec["exploration_entry"]
+        date = f'<span class="latest-date">{esc(rec["submitted_at"][:10])}</span>' if dated else ""
+        task = (f'<div class="latest-where"><a class="latest-task" href="{esc(rel_link(here, t.page))}" '
+                f'title="{esc(t.title)}">{esc(t.name)}</a>{date}</div>')
+        who = esc(e.get("player") or "the maintainers")
+        title = e.get("title") or e["name"]
+        entry_href = rel_link(here, explorepage.entry_page_path(t, e))
+        name = page.link(entry_href, who)
+        title_html = f'<span class="board-title">{esc(title)}</span>' if title != (e.get("player") or "the maintainers") else ""
+        tags = '<div class="board-meta">' + " · ".join((page.badge("exploration", "draft"),
+                                                         page.badge("unproved", "draft"))) + '</div>'
+        score = f'{lbx.mm2ms(e):.2f} mm²·ms'
+        return (f'<li>{task}<div class="board-who"><div class="board-name">'
+                f'{name}{title_html}</div>{tags}</div><div class="board-score">{esc(score)}</div></li>')
     h = rec["record_hash"]
     is_ref = rec["player"] == site.config["reference_player"]
     ref = t.ref_of_record.get(h) if is_ref else None
@@ -7926,11 +7945,11 @@ def latest_foot(here):
 def latest_strip_html(site, tasks, here):
     """The front page's "Latest submissions": the LATEST_FRONT newest records (`latest_records`), each with its date,
     and a link to latest.html; "" with no record."""
-    rows = latest_records(tasks)
+    rows = latest_records(tasks, site.explore_tasks)
     if not rows:
         return ""
     items = "".join(latest_item(site, t, rec, here, dated=True) for t, rec in rows[:LATEST_FRONT])
-    see = page.button(rel_link(here, LATEST_PAGE), f"See all {len(rows)} records", "quiet sm", arrow=True)
+    see = page.button(rel_link(here, LATEST_PAGE), f"See all {len(rows)} submissions", "quiet sm", arrow=True)
     return page.card(f'<ol class="latest">{items}</ol>', tag="section", id_=LATEST_ID, cls="latest-strip", flush=True,
                      title_html=esc(LATEST_TITLE), actions_html=see, foot_html=latest_foot(here))
 
@@ -7939,7 +7958,7 @@ def latest_page(site, tasks):
     """latest.html: every record of every task the site shows, newest first (`latest_records`), under a heading per day
     (the date as the records give it, YYYY-MM-DD), and one line under the title on what the date is."""
     here = LATEST_PAGE
-    rows = latest_records(tasks)
+    rows = latest_records(tasks, site.explore_tasks)
     days = {}
     for t, rec in rows:
         days.setdefault(rec["submitted_at"][:10], []).append((t, rec))
@@ -7952,7 +7971,7 @@ def latest_page(site, tasks):
     n_tasks = len({t.name for t, _ in rows})
     label = f"newest first · scores on {pdk_text('sky130', 'ASAP7 placed and routed')}"
     body = (page.page_head(title_html=esc(LATEST_TITLE),
-                           sub_html=(f"Every record on every task, newest first: {esc(counted(len(rows), 'record'))} "
+                           sub_html=(f"Every submission on every task, newest first: {esc(counted(len(rows), 'submission'))} "
                                      f"on {esc(counted(n_tasks, 'task'))}. {esc(LATEST_DATE_NOTE)} "
                                      f"{esc(LATEST_SCORE_NOTE)}"))
             + (page.card("".join(parts), tag="section", id_="records", cls="latest-card", flush=True,

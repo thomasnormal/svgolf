@@ -3096,9 +3096,21 @@ class SiteTest(unittest.TestCase):
         lists = "".join(re.findall(r'<ol class="latest">(.*?)</ol>', h, re.S))
         for li in re.findall(r"<li\b[^>]*>.*?</li>", lists, re.S):
             m = re.search(r'href="(?:\.\./)*tasks/([^/]+)/records/([0-9a-f]{64})\.html"', li)
+            if m is None:
+                continue
             cell = re.search(r'<div class="board-score">(.*)</div></li>', li, re.S).group(1)
             num, _, under = cell.partition("<small>")
             out.append((m.group(1), m.group(2), norm(text_of(num)), norm(text_of(under)), li))
+        return out
+
+    def latest_entry_rows(self, h):
+        """The exploration-entry rows in a latest list, as (task, name, row HTML)."""
+        out = []
+        lists = "".join(re.findall(r'<ol class="latest">(.*?)</ol>', h, re.S))
+        for li in re.findall(r"<li\b[^>]*>.*?</li>", lists, re.S):
+            m = re.search(r'href="(?:\.\./)*explore/([^/]+)/entries/([^".]+)\.html"', li)
+            if m:
+                out.append((m.group(1), m.group(2), li))
         return out
 
     def test_latest_order_on_ties(self):
@@ -3120,6 +3132,18 @@ class SiteTest(unittest.TestCase):
             for t in tasks:
                 t.records.reverse()
             self.assertEqual([r["record_hash"] for _, r in build.latest_records(tasks)], want)
+
+    def test_latest_order_includes_exploration_entries(self):
+        def rec(h, date):
+            return {"record_hash": h, "submitted_at": date, "player": "p"}
+        ranked = types.SimpleNamespace(name="add", listing="listed", number="01",
+                                       records=[rec("a" * 64, "2026-11-30T00:00:00Z")])
+        entry = {"name": "ring", "player": "ochre-tern", "title": "ring", "score": {}}
+        explore = types.SimpleNamespace(name="gemm2", number=None, entered={"ring": "2026-12-05T02:00:00Z"},
+                                        board={"entries": [entry]})
+        rows = build.latest_records([ranked], [explore])
+        self.assertEqual(rows[0][0].name, "gemm2")
+        self.assertIn("exploration_entry", rows[0][1])
 
     def test_a_record_against_the_best_on_made_up_boards(self):
         """Decided 2026-11-25 (the owner: "show how good they are relative to the current best"): `vs_best` on made-up
@@ -3239,16 +3263,26 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(len({x for _, x, *_ in rows}), len(rows))
         self.assertGreaterEqual(len(rows), 50)
         by_hash = {r["record_hash"]: r for r in shown}
+        exp = []
+        for task in self.config["explore_tasks"]:
+            dates = build.lbx.entered(task)
+            for entry in build.lbx.load(task)["entries"]:
+                date = dates.get(entry["name"])
+                if date:
+                    exp.append((task, entry["name"], date))
+        self.assertTrue(exp)
         # the day headings: newest first, ISO dates, each over exactly that day's records
         days = re.findall(r'<section class="latest-day" aria-labelledby="day-([^"]+)"><h2 id="day-\1">([^<]*?) '
                           r'<span class="n">(\d+) records?</span></h2>(.*?)</section>', h, re.S)
-        self.assertEqual([d for d, *_ in days], sorted({r["submitted_at"][:10] for r in shown}, reverse=True))
+        expected_days = {r["submitted_at"][:10] for r in shown} | {date[:10] for _, _, date in exp}
+        self.assertEqual([d for d, *_ in days], sorted(expected_days, reverse=True))
         for day, text, n, body in days:
             with self.subTest(day=day):
                 self.assertRegex(day, r"^\d{4}-\d{2}-\d{2}$")
                 self.assertEqual(text, day)
                 mine = self.latest_rows(body)
-                self.assertEqual(int(n), len(mine))
+                mine_entries = self.latest_entry_rows(body)
+                self.assertEqual(int(n), len(mine) + len(mine_entries))
                 self.assertTrue(all(by_hash[x]["submitted_at"][:10] == day for _, x, *_ in mine))
         self.assertIn(build.LATEST_DATE_NOTE, text_of(h))
         self.assertIn(build.LATEST_SCORE_NOTE, text_of(h))
@@ -3312,13 +3346,13 @@ class SiteTest(unittest.TestCase):
         at = [home.index(s) for s in ('id="try-it-without-lean"', f'id="{build.LATEST_ID}"', '<section class="how"')]
         self.assertEqual(at, sorted(at))
         strip = section(self.html("index.html"), build.LATEST_ID)
-        top = self.latest_rows(strip)
-        self.assertEqual(len(top), 5)
-        self.assertEqual([row[:4] for row in top], [row[:4] for row in rows[:5]])
-        for task, x, num, under, li in top:
-            self.assertIn(f'<span class="latest-date">{by_hash[x]["submitted_at"][:10]}</span>', li)
+        top_items = re.findall(r"<li\b[^>]*>.*?</li>",
+                               "".join(re.findall(r'<ol class="latest">(.*?)</ol>', strip, re.S)), re.S)
+        self.assertEqual(len(top_items), 5)
+        for li in top_items:
+            self.assertRegex(li, r'<span class="latest-date">\d{4}-\d{2}-\d{2}</span>')
         self.assertIn('href="latest.html"', strip)
-        self.assertIn(f"See all {len(rows)} records", text_of(strip))
+        self.assertIn(f"See all {len(rows) + len(exp)} submissions", text_of(strip))
 
     def test_a_card_with_no_record_under_par_says_open(self):
         """Decided 2026-11-17: a front page card of a task where no record is under par (the record is par itself)

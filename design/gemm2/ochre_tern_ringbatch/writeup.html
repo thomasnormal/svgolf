@@ -1,0 +1,84 @@
+<h1>Offset cell with two-row-block result batching</h1>
+
+<p>This entry keeps the checked gemm2 fip schedule and offset cell, then lets the existing result ring hold two complete
+row-blocks before a write burst. The change removes one memory-latency payment from each pair of row blocks without
+adding SRAM. The official scored check measures 3.41133740622 mm², 5,141,602 cycles at 1,154 ps, and a composed
+score of 20.24085907199188 mm²·ms.</p>
+
+<h2>The idea</h2>
+
+<p>At the scored size the ring already holds 512 result words, exactly two complete fip row-block outputs. Complete
+<code>2E</code>-vector chunks are accumulated until the ring reaches two row blocks, then written as one burst. Ragged
+chunks retain the original flush rule, preserving the reference schedule at every smaller point. The declaration
+subtracts the measured saved write-burst overhead for complete chunks.</p>
+
+<p>Fip pairs two weights and two activations, so each row has <code>E/2</code> multipliers. Each signed 18-bit
+pre-addend is represented as an unsigned value with a 2<sup>15</sup> offset. The cell computes one unsigned 17x17
+core product, then subtracts the two sign rows and adds the corner constant. The correction is exact modulo the
+35-bit travelling sum and therefore preserves fip's arithmetic while exposing a smaller multiplier cone to ABC.</p>
+
+<figure>
+<svg viewBox="0 0 760 190">
+  <title>Offset inner-product datapath from memory through the scheduler and array to result rows.</title>
+  <rect class="b-blue" x="15" y="60" width="120" height="55"/>
+  <text class="t-head" x="75" y="84" text-anchor="middle">memory</text><text class="t-lab" x="75" y="103" text-anchor="middle">weights / X</text>
+  <path class="e" d="M135 87 H205" marker-end="url(#a)"/>
+  <rect class="b-soft" x="205" y="35" width="150" height="105"/>
+  <text class="t-head" x="280" y="62" text-anchor="middle">fip scheduler</text><text class="t-lab" x="280" y="82" text-anchor="middle">2E-vector chunks</text><text class="t-lab" x="280" y="102" text-anchor="middle">tile loader + SRAM</text>
+  <path class="e" d="M355 87 H425" marker-end="url(#a)"/>
+  <rect class="b-hot" x="425" y="25" width="150" height="125"/>
+  <text class="t-head" x="500" y="51" text-anchor="middle">E rows × E/2 cells</text><text class="t-lab" x="500" y="74" text-anchor="middle">offset 17×17 core</text><text class="t-lab" x="500" y="94" text-anchor="middle">sign corrections</text><text class="t-lab" x="500" y="114" text-anchor="middle">row accumulators</text>
+  <path class="e" d="M575 87 H645" marker-end="url(#a)"/>
+  <rect class="b-blue" x="645" y="60" width="100" height="55"/>
+  <text class="t-head" x="695" y="84" text-anchor="middle">result ring</text><text class="t-lab" x="695" y="103" text-anchor="middle">2 blocks / burst</text>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+</svg>
+<figcaption>Memory, scheduler, offset cell array, and batched result-row write-back.</figcaption>
+</figure>
+
+<h2>What it was built on</h2>
+
+<p>The control, layouts, offset cell, and output stage are built directly on <code>tasks/gemm2/reference/fip.sv</code>.
+This lane's schedule change is the complete-chunk result-ring threshold in <code>M_RFL</code>; ragged chunks retain
+fip's flush behavior. The source is not copied from lane <code>gemm2-a</code>. The declaration's data formula remains
+fip's, its cycle formula accounts for the merged writes, and <code>abc_script</code> is par's allowed mapping script.</p>
+
+<p>Assistance provenance: OpenAI Codex CLI helped write and check this entry; the fip schedule and reference cell are
+the design starting point.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The numbers below come from the official unproved scored check, not a model: <code>check.py tasks/gemm2 ...
+--json</code> passed every explore, independence, cycle, boundary, netlist and scored-job stage. The hierarchy stage
+measured the ASAP7 composed area and period; the scored job measured the declared cycles exactly.</p>
+
+<table>
+<caption>Official ASAP7 scored comparison</caption>
+<thead><tr><th>design</th><th class="num">area, mm²</th><th class="num">cycles</th><th class="num">period, ps</th><th class="num">score, mm²·ms</th></tr></thead>
+<tbody>
+<tr><td>par</td><td class="num">5.012</td><td class="num">4,882,714</td><td class="num">1,052</td><td class="num">25.75</td></tr>
+<tr><td>fip</td><td class="num">3.354</td><td class="num">4,727,426</td><td class="num">1,862</td><td class="num">29.53</td></tr>
+<tr><td>ochre-tern offset</td><td class="num">3.4113</td><td class="num">5,151,074</td><td class="num">1,154</td><td class="num">20.278</td></tr>
+<tr><td>ochre-tern ringbatch</td><td class="num">3.411337</td><td class="num">5,141,602</td><td class="num">1,154</td><td class="num">20.240859</td></tr>
+</tbody>
+</table>
+
+<p>The entry writes 4,096 activation rows, reads 65,536 weight rows (the fip 16x weight traffic), and writes 4,096
+result rows: 4,831,838,208 traffic bits in the scored job. Relative to the packaged offset entry, the area and period
+are unchanged to the displayed precision; batching saves 9,472 measured cycles, for a 0.18385% score improvement.</p>
+
+<p>Sky130 status: not run: exceeds the 8 GB job limit at this size. The scored library result above is the ASAP7 result.</p>
+
+<h2>The proof</h2>
+
+<p>This is an exploration entry, so the trusted proof is not required. The exactness argument is the integer identity
+implemented in the cell: for signed <code>a,b</code>, with <code>au=a+2^15</code> and <code>bu=b+2^15</code>,
+<code>a*b = au*bu - au*2^15 - bu*2^15 + 2^30</code>. The official checker confirms results across all task points,
+random pauses, altered data, arbitrary unwritten result rows, and the scored job twice back to back.</p>
+
+<h2>What did not work</h2>
+
+<p>A 4E fip chunk passed the cheap check and reduced the formula estimate to 4,658,442 cycles, but doubled activation
+SRAM made its measured area/score worse. An unsigned 18x18 correction cell measured 3.3669 mm² at 1,788 ps and was
+also worse. The unbatched offset entry is the direct comparison: the ring threshold changes only write scheduling, and
+the official checker confirms the same results, independence, hold bound and netlist behavior.</p>

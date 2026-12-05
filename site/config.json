@@ -24,7 +24,8 @@
     "sorter": "listed"
   },
   "explore_tasks": {
-    "gemm": "listed"
+    "gemm": "listed",
+    "gemm2": "listed"
   },
   "pages": {
     "rules": {
