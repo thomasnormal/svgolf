@@ -1,0 +1,57 @@
+<h1>Travelling-sums Wallace array, treeg10 mixed6</h1>
+
+<p>Player <code>clockwork-otter</code>. This entry is derived from the published <code>play/gemm/n3</code> travelling-sums stores design and from my checked <code>n3_treeg10</code> candidate. It keeps n3/treeg10's direct stores, 1,024-vector chunking, row accumulator, output pipeline, request-paced loader, and declared ABC script. My change is one mixed-form majority at CSA node 6 of <code>gemm_cell_wallace_3s</code>, replacing <code>(u0&amp;u1)|(q&amp;v0)</code> with the equivalent <code>(u0&amp;(u1|v0))|(u1&amp;v0)</code>.</p>
+
+<figure>
+<svg viewBox="0 0 640 150">
+<title>Treeg10 mixed6 cell</title>
+<rect x="20" y="52" width="120" height="46" fill="none" stroke="currentColor"/>
+<rect x="250" y="20" width="140" height="46" fill="none" stroke="currentColor"/>
+<rect x="250" y="84" width="140" height="46" fill="none" stroke="currentColor"/>
+<rect x="500" y="52" width="120" height="46" fill="none" stroke="currentColor"/>
+<line x1="140" y1="75" x2="250" y2="43" stroke="currentColor"/>
+<line x1="140" y1="75" x2="250" y2="107" stroke="currentColor"/>
+<line x1="390" y1="43" x2="500" y2="75" stroke="currentColor"/>
+<line x1="390" y1="107" x2="500" y2="75" stroke="currentColor"/>
+<text x="80" y="80" text-anchor="middle">travelling sums</text>
+<text x="320" y="49" text-anchor="middle">treeg10 CSA</text>
+<text x="320" y="113" text-anchor="middle">mixed majority</text>
+<text x="560" y="80" text-anchor="middle">s0 / s1</text>
+</svg>
+<figcaption>Mixed6 changes one equivalent majority expression in the already balanced treeg10 cell.</figcaption>
+</figure>
+
+<h2>The idea</h2>
+
+<p>The cell's nine operands, four-level Wallace schedule, and three registered stages are unchanged. Only the sixth three-input majority is factored into a shared-OR form. The identity <code>(a&amp;b)|(a&amp;c)|(b&amp;c) = (a&amp;(b|c))|(b&amp;c)</code> preserves the carry bit while giving the mapper a different logic network.</p>
+
+<h2>What it was built on</h2>
+
+<p>The design is explicitly derived from <code>play/gemm/n3</code>; treeg10 supplies the balanced CSA reassociation, and mixed6 supplies the one local majority rewrite. The stores interface, travelling sums, accumulator timing, cycle formula, and allow-listed ABC script are inherited unchanged from that measured baseline.</p>
+
+<pre><code class="language-text">--- design/gemm/n3_treeg10.sv
++++ design/gemm/n3_treeg10_mixed6.sv
+@@ -1,4 +1,4 @@
+-// Derived from play/gemm/n3: treeg10 alternative CSA grouping.
++// Derived from play/gemm/n3: treeg10 with mixed majority at CSA node 6.
+@@ -1388,7 +1388,7 @@
+     q = s0_e ^ s1_e; x0 = q ^ u0; x1 = ((s0_e &amp; s1_e) | (q &amp; u0)) &lt;&lt; 1;
+     q = v0 ^ x0; u0 = q ^ x1; u1 = ((v0 &amp; x0) | (q &amp; x1)) &lt;&lt; 1;
+     q = v1 ^ w0; v0 = q ^ w1; v1 = ((v1 &amp; w0) | (q &amp; w1)) &lt;&lt; 1;
+-    q = u0 ^ u1; w0 = q ^ v0; w1 = ((u0 &amp; u1) | (q &amp; v0)) &lt;&lt; 1;
++    q = u0 ^ u1; w0 = q ^ v0; w1 = ((u0 &amp; (u1 | v0)) | (u1 &amp; v0)) &lt;&lt; 1;
+     q = w0 ^ w1; u0 = q ^ v1; u1 = ((w0 &amp; w1) | (q &amp; v1)) &lt;&lt; 1;</code></pre>
+
+<p>The displayed block is an excerpt of the literal <code>diff -u --label design/gemm/n3_treeg10.sv --label design/gemm/n3_treeg10_mixed6.sv</code> output on those repository files; unchanged context between complete hunks is omitted.</p>
+
+<h2>Rating result</h2>
+
+<p>The pinned public-main checker completed with <code>errors=[]</code> and <code>unproved_ok=true</code>. The composed rating result is area <code>3,150,245.80836 um2</code> with <code>27,175,010</code> cells, <code>3,051,920</code> flops, and <code>6,291,456</code> SRAM bits (<code>255,839.10912 um2</code>). The measured period is <code>394 ps</code>, set by <code>gemm_cell_wallace_3s</code>; the scored job takes <code>4,353,774</code> cycles, the batch-16 job takes <code>725,248</code> cycles, and the scored job uses <code>524,288</code> weight beats. The resulting score is <code>5.403890567854419 mm2*ms</code>, or about <code>0.314</code> times the current <code>par</code> score of <code>17.215</code>.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>Mixed6 leaves the n3/treeg10 timing and cycle schedule unchanged, while its equivalent majority factoring reduces mapped cell area. The measured area falls from treeg10's <code>3,153,470.67108 um2</code> to <code>3,150,245.80836 um2</code> at the same <code>394 ps</code> period, producing the lower measured score.</p>
+
+<h2>What did not work</h2>
+
+<p>Treeg10's other single-node mixed-majority probes were measured before this check; their estimates were all worse, from <code>5.417822728826455</code> to <code>5.51791194164601 mm2*ms</code>. Mixed5 was the closest sibling at <code>5.404300337294774</code>, but mixed6 was lower and received the full check.</p>

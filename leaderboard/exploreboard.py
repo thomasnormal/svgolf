@@ -59,8 +59,9 @@ SCORE_KEYS = ("label", "version", "area_um2", "area_e5um2", "period_ps", "cycles
               "params", "job", "memory", "declared_period_ps", "period_source",
               "module_period_ps", "slowest_module", "flat_period_ps", "flat_period_at", "sram_area_um2", "sram_bits",
               "flops", "cells", "abc_script", "abc_script_sha256",
-              # shown beside the score, not scored (2026-12-02): the weights' beats the scored job read, the small job
-              "weight_beats", "small_job")
+              # shown beside the score, not scored (2026-12-02): the weights' beats the scored job read, the small job;
+              # gemm2's (2026-12-03): the rows the scored job read from each region and wrote, and their bits
+              "weight_beats", "small_job", "traffic")
 # a module's row of the check's hierarchy columns that an entry keeps (2026-12-01; site/build.py `entry_page`, the
 # Schematics tab's Cells table): its name, instances, own cells and flip-flops, own area (1e-5 µm²) and own period
 MODULE_KEYS = ("module", "instances", "cells", "flops", "area_e5um2", "period_ps")

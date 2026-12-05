@@ -914,6 +914,575 @@
    "title": "Travelling-sums Wallace array for the stores"
   },
   {
+   "assisted_by": [],
+   "checked": {
+    "equivalence": {
+     "abc_proved": 19,
+     "equivalent": 32,
+     "modules": 32,
+     "seconds": 306.9,
+     "yosys_sat_proved": 31
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 39656142,
+      "cells": 2772,
+      "flops": 1015,
+      "instances": 1,
+      "module": "gemm",
+      "period_ps": 369
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_bcast2",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_bcast2",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 32199930,
+      "cells": 3056,
+      "flops": 318,
+      "instances": 8192,
+      "module": "gemm_cell_wallace_3s",
+      "period_ps": 394
+     },
+     {
+      "area_e5um2": 7585974,
+      "cells": 571,
+      "flops": 158,
+      "instances": 1,
+      "module": "gemm_cpa39",
+      "period_ps": 336
+     },
+     {
+      "area_e5um2": 8207082,
+      "cells": 634,
+      "flops": 158,
+      "instances": 1,
+      "module": "gemm_cpa39",
+      "period_ps": 337
+     },
+     {
+      "area_e5um2": 7585974,
+      "cells": 571,
+      "flops": 158,
+      "instances": 128,
+      "module": "gemm_cpa39",
+      "period_ps": 336
+     },
+     {
+      "area_e5um2": 396317934,
+      "cells": 34569,
+      "flops": 4820,
+      "instances": 2,
+      "module": "gemm_cstree",
+      "period_ps": 225
+     },
+     {
+      "area_e5um2": 1307826,
+      "cells": 78,
+      "flops": 39,
+      "instances": 15,
+      "module": "gemm_cwpipe",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 3589596,
+      "cells": 282,
+      "flops": 70,
+      "instances": 1,
+      "module": "gemm_jobreg",
+      "period_ps": 224
+     },
+     {
+      "area_e5um2": 174960,
+      "cells": 16,
+      "flops": 4,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 349920,
+      "cells": 32,
+      "flops": 8,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 524880,
+      "cells": 48,
+      "flops": 12,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 699840,
+      "cells": 64,
+      "flops": 16,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 874800,
+      "cells": 80,
+      "flops": 20,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 1049760,
+      "cells": 96,
+      "flops": 24,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 1224720,
+      "cells": 112,
+      "flops": 28,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 1399680,
+      "cells": 128,
+      "flops": 32,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 1574640,
+      "cells": 144,
+      "flops": 36,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 1749600,
+      "cells": 160,
+      "flops": 40,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 1924560,
+      "cells": 176,
+      "flops": 44,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 2099520,
+      "cells": 192,
+      "flops": 48,
+      "instances": 34,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 2274480,
+      "cells": 208,
+      "flops": 52,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 2449440,
+      "cells": 224,
+      "flops": 56,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 2624400,
+      "cells": 240,
+      "flops": 60,
+      "instances": 2,
+      "module": "gemm_ldd4",
+      "period_ps": 94
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_ldgen",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 564246,
+      "cells": 47,
+      "flops": 12,
+      "instances": 32,
+      "module": "gemm_ldgen4",
+      "period_ps": 131
+     },
+     {
+      "area_e5um2": 22285530,
+      "cells": 2045,
+      "flops": 264,
+      "instances": 64,
+      "module": "gemm_mul16_cs",
+      "period_ps": 291
+     },
+     {
+      "area_e5um2": 1140156,
+      "cells": 68,
+      "flops": 34,
+      "instances": 968,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 2280312,
+      "cells": 136,
+      "flops": 68,
+      "instances": 8,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 3420468,
+      "cells": 204,
+      "flops": 102,
+      "instances": 8,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 4560624,
+      "cells": 272,
+      "flops": 136,
+      "instances": 8,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 5700780,
+      "cells": 340,
+      "flops": 170,
+      "instances": 8,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 6840936,
+      "cells": 408,
+      "flops": 204,
+      "instances": 8,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 7981092,
+      "cells": 476,
+      "flops": 238,
+      "instances": 8,
+      "module": "gemm_pipe34",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_rd_bcast",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 96228,
+      "cells": 9,
+      "flops": 2,
+      "instances": 4,
+      "module": "gemm_rd_root",
+      "period_ps": 82
+     },
+     {
+      "area_e5um2": 33534,
+      "cells": 2,
+      "flops": 1,
+      "instances": 18,
+      "module": "gemm_reg",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 43740,
+      "cells": 4,
+      "flops": 1,
+      "instances": 28,
+      "module": "gemm_reg",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 87480,
+      "cells": 8,
+      "flops": 2,
+      "instances": 9,
+      "module": "gemm_reg",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 335340,
+      "cells": 20,
+      "flops": 10,
+      "instances": 20,
+      "module": "gemm_reg",
+      "period_ps": 70
+     },
+     {
+      "area_e5um2": 20492190,
+      "cells": 1716,
+      "flops": 385,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 354
+     },
+     {
+      "area_e5um2": 75816,
+      "cells": 5,
+      "flops": 2,
+      "instances": 4,
+      "module": "gemm_rst_root",
+      "period_ps": 91
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_rst_tree",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 18118566,
+      "cells": 1296,
+      "flops": 424,
+      "instances": 128,
+      "module": "gemm_sc_cpa",
+      "period_ps": 344
+     },
+     {
+      "area_e5um2": 8377668,
+      "cells": 618,
+      "flops": 186,
+      "instances": 128,
+      "module": "gemm_sc_head",
+      "period_ps": 264
+     },
+     {
+      "area_e5um2": 61046460,
+      "cells": 5769,
+      "flops": 709,
+      "instances": 128,
+      "module": "gemm_sc_mul",
+      "period_ps": 340
+     },
+     {
+      "area_e5um2": 19395774,
+      "cells": 1797,
+      "flops": 268,
+      "instances": 128,
+      "module": "gemm_sc_tail",
+      "period_ps": 350
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 128,
+      "module": "gemm_scale_n3",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 2312035164,
+      "cells": 137892,
+      "flops": 68946,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 83
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_swap_bcast",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 15896574,
+      "cells": 990,
+      "flops": 463,
+      "instances": 1,
+      "module": "gemm_tpipe",
+      "period_ps": 196
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 3454002,
+      "cells": 341,
+      "flops": 45,
+      "instances": 1,
+      "module": "gemm_wload",
+      "period_ps": 305
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_wreg",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 9710280,
+      "cells": 766,
+      "flops": 197,
+      "instances": 64,
+      "module": "gemm_wreg34",
+      "period_ps": 353
+     },
+     {
+      "area_e5um2": 25611228,
+      "cells": 2308,
+      "flops": 316,
+      "instances": 64,
+      "module": "gemm_xpair_cs",
+      "period_ps": 291
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4
+     },
+     {
+      "LAT": 102,
+      "LGE": 7
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "(batch//(8*e))*((max(max(1,ceil_div(tlat,period))+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(4*max(0,1-e//8)+max(0,1-e//16)*min(e//8,1))+2)+(n//e)*((n//e)-1)*max(8*e,(max(0,e//2-max(1,e//16)-2-lat)+max(max(1,ceil_div(tlat,period))+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(4*max(0,1-e//8)+max(0,1-e//16)*min(e//8,1))+2))+((n//e)-1)*max(16*e+(e+max(e//2+6,12))+1,(max(0,e//2-max(1,e//16)-2-lat)+max(max(1,ceil_div(tlat,period))+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(4*max(0,1-e//8)+max(0,1-e//16)*min(e//8,1))+2))+16*e+(e+max(e//2+6,12))+24)+min((batch%(8*e)),1)*((max(max(1,ceil_div(tlat,period))+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(4*max(0,1-e//8)+max(0,1-e//16)*min(e//8,1))+2)+(n//e)*((n//e)-1)*max((batch%(8*e))+2*min((batch%(8*e))%4,1),(max(0,e//2-max(1,e//16)-2-lat)+max(max(1,ceil_div(tlat,period))+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(4*max(0,1-e//8)+max(0,1-e//16)*min(e//8,1))+2))+((n//e)-1)*max(2*(batch%(8*e))+(e+max(e//2+6,12))+1,(max(0,e//2-max(1,e//16)-2-lat)+max(max(1,ceil_div(tlat,period))+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(4*max(0,1-e//8)+max(0,1-e//16)*min(e//8,1))+2))+2*(batch%(8*e))+(e+max(e//2+6,12))+24)+2",
+   "declare": "design/gemm/n3_treeg10_mixed6.json",
+   "declare_sha256": "9bd029afb22202f175556199a744c12e80561befad032453dc14b1874da75beb",
+   "layout": "canonical",
+   "name": "n3_treeg10_mixed6",
+   "note": "A travelling-sums stores design with a treeg10 Wallace array and one mixed-form majority at CSA node 6.",
+   "par": false,
+   "player": "clockwork-otter",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; &get -n; &fraig -x; &put; dc2 -l; resub -K 12 -N 2; &get -n; &dsdb; &put; &get -n; &dsdb; &put; strash; &get -n; &dch -f",
+    "abc_script_sha256": "b1b283c082c2415477aff3c28003b7c5325691c8dbbaebf7e6e755b44a0bf28e",
+    "area_e5um2": 315024580836,
+    "area_um2": 3150245.80836,
+    "cells": 27175010,
+    "cycles": 4353774,
+    "cycles_measured": 4353774,
+    "declared_period_ps": null,
+    "flops": 3051920,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 394,
+    "params": {
+     "LAT": 102,
+     "LGE": 7
+    },
+    "period_ps": 394,
+    "period_source": "measured",
+    "slowest_module": "gemm_cell_wallace_3s",
+    "small_job": {
+     "cycles": 725248,
+     "cycles_measured": 725248,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 285747712
+    },
+    "sram_area_um2": 255839.10912,
+    "sram_bits": 6291456,
+    "time_ps": 1715386956,
+    "version": "composed_asap7_v3",
+    "weight_beats": 524288
+   },
+   "sv": "design/gemm/n3_treeg10_mixed6.sv",
+   "sv_sha256": "bca91903af962af1de74faa84736dc85392c74057a933584b049b75efe743d88",
+   "title": "Travelling-sums Wallace array, treeg10 mixed6"
+  },
+  {
    "checked": {
     "equivalence": {
      "abc_proved": 4,

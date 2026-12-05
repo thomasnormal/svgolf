@@ -7051,9 +7051,10 @@ def entry_dashboard_html(s, xt, e, st, par_e):
     score_facts = [("score", esc(f"{exact} µm² × {thin(sc['cycles'])} cycles × {thin(sc['period_ps'])} ps"))]
     if sc.get("version"):
         score_facts.append(("composed by", code(sc["version"])))
+    scored_weights = "salted random weights" if xt.name == "gemm2" else "identity weights"
     facts = ('<div class="dash-facts">' + facts_group("Area", area_facts)
              + facts_group("Time", time_facts, '<p class="fine">the cycles the scored job takes, measured with '
-                                               "identity weights, times the effective period: the longest of the "
+                                               f"{scored_weights}, times the effective period: the longest of the "
                                                "modules' own register-to-register periods, or a declared slower "
                                                "clock</p>")
              + facts_group("Score", score_facts + entry_more_facts(sc, used)) + "</div>")

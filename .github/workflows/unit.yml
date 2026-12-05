@@ -51,6 +51,11 @@ jobs:
           python3 score/test_hier.py
           python3 score/test_abc_script.py
           python3 tests/gemm/test_gemm.py
+      - name: The exploration task gemm2 (its oracle, its reference files, its tests; the simulations need Verilator)
+        run: |
+          python3 tasks/gemm2/oracle.py
+          python3 tasks/gemm2/reference/gen.py --check
+          python3 tests/gemm2/test_gemm2.py
       - name: The site builds with the records the pull request adds put back
         if: github.event_name == 'pull_request'
         run: |

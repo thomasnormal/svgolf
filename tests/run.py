@@ -649,14 +649,15 @@ dev_only = _dev_only()
 
 
 EXPLORE_TASK_KEYS = {"name", "title", "status", "kind", "top", "parameters", "ports", "banlist", "scoring", "explore",
-                     "oracle", "entries", "clock", "reset", "protocol"}
+                     "oracle", "entries", "clock", "reset", "protocol", "package"}
 
 
 def step_layout_explore():
     """The directory of every exploration task: task.json's keys, status `exploration`, the files a player needs
     and no other (README.md, task.json, oracle.py, env/, reference/), no Spec.lean (there is no statement), every
     entry a design and its declaration, nothing in reference/ but the entries and their generators, the generator's
-    --check, and a sound exploration board whose entries are the task's."""
+    --check, and a sound exploration board whose entries are the task's. The rules page (RULES.md) and the package of
+    port types task.json names (`package`, since 2026-12-02) are a player's files too."""
     good = True
     for t in explore_tasks_on_disk():
         task = task_json(t)
@@ -676,7 +677,8 @@ def step_layout_explore():
             checkpy().task_kind(task)
         except RuntimeError as e:
             errs.append(str(e))
-        extra = sorted(set(os.listdir(tdir)) - {"task.json", "README.md", "oracle.py", "env", "reference", "__pycache__"})
+        extra = sorted(set(os.listdir(tdir)) - {"task.json", "README.md", "RULES.md", "oracle.py", "env", "reference",
+                                                "__pycache__"} - ({task["package"]} if task.get("package") else set()))
         if extra:
             errs.append(f"files a player does not need in tasks/{t}/: {extra}")
         entries = task.get("entries") or []
@@ -1058,6 +1060,10 @@ def step_unit():
                        # the exploration task gemm (no Lean): the oracle, the generator, the declaration, and the
                        # simulation check on the reference and on wrong designs (Verilator)
                        ("tests/gemm/test_gemm.py", [PY, "tests/gemm/test_gemm.py"]),
+                       # the exploration task gemm2 (no Lean): the formula language, the oracle and its hooks in the
+                       # check, the environment, the references and wrong designs (the simulations need Verilator)
+                       ("tasks/gemm2/oracle.py", [PY, "tasks/gemm2/oracle.py"]),
+                       ("tests/gemm2/test_gemm2.py", [PY, "tests/gemm2/test_gemm2.py"]),
                        # check.py on an exploration task: the stages, the result, what it refuses
                        ("tests/checker/test_explore.py", [PY, "tests/checker/test_explore.py"]),
                        # the exploration boards: what `add` takes, and that they are no leaderboard

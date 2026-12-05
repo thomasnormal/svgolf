@@ -77,4 +77,4 @@ def credit(fig):
     return f"{size}. Figure by {fig.by}, generated from the design"
 
 
-from . import adders, multipliers, clmul, divider, matmul, clocked, sbox, example, gemm   # noqa: E402,F401  (they register their figures)
+from . import adders, multipliers, clmul, divider, matmul, clocked, sbox, example, gemm, gemm2   # noqa: E402,F401  (they register their figures)

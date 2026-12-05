@@ -307,13 +307,25 @@ def shown(e):
     free in the score): (the weights' traffic of the scored job, in words, or None; the time of the small job, in
     words, or None). The traffic is the beats the scored job's second run read, times the beat's 16 E bits, and the
     passes over the job's N x N 16-bit weights that makes; the small job's time is the declared formula at the entry's
-    period (task.json `scoring.small_job`, run at the scored point too). An entry made before has neither."""
+    period (task.json `scoring.small_job`, run at the scored point too). An entry made before has neither. A task whose
+    memory holds every matrix (gemm2) records `traffic` instead: the bits the scored job's second run moved and the
+    times each matrix went through the port."""
     s = e["score"]
     traffic = small = None
     if isinstance(s.get("weight_beats"), int) and s.get("params") and s.get("job"):
         bits = s["weight_beats"] * (16 << s["params"]["LGE"])
         passes = bits / ((1 << (2 * s["job"]["lgn"])) * 16)
         traffic = f"{bits / 1e9:.2f} Gbit of weights read, {passes:g} pass{'' if passes == 1 else 'es'}"
+    tr = s.get("traffic")
+    if isinstance(tr, dict) and isinstance(tr.get("bits"), int) and s.get("params") and s.get("job"):
+        rows = (1 << (2 * s["job"]["lgn"])) // ((1 << s["params"]["LGE"]) << s["params"].get("LGR", 0))
+        vrows = (s["job"]["batch"] << s["job"]["lgn"]) // ((1 << s["params"]["LGE"]) << s["params"].get("LGR", 0))
+        rd = tr.get("rows_read") or {}
+        times = lambda k, n: f"{k / n:g}" if n else "?"
+        traffic = (f"{tr['bits'] / 1e9:.2f} Gbit through the memory: the weights read {times(rd.get('weights', 0), rows)}"
+                   f"×, the activations {times(rd.get('activations', 0), vrows)}×, the results written "
+                   f"{times(tr.get('rows_written', 0), vrows)}×"
+                   + (f" and read {times(rd['results'], vrows)}×" if rd.get("results") else ""))
     sj = s.get("small_job")
     if isinstance(sj, dict) and isinstance(sj.get("time_ps"), int):
         small = f"batch {sj['job']['batch']}: {sj['time_ps'] / 1e6:,.0f} µs"
@@ -329,6 +341,9 @@ def shown_html(e):
 
 SHOWN_NOTE = ("Beside each score, not scored: the weights the scored job reads (the memory's port is free in the score) "
               "and the time of a job of 16 vectors by the entry's own formula.")
+SHOWN_NOTE_TRAFFIC = ("Beside each score, not scored: what the scored job moved through the memory (its bits, and how many "
+                      "times it read each matrix and wrote the results: the memory and its traffic are free in the "
+                      "score) and the time of a job of 16 vectors by the entry's own formula.")
 
 
 def under_par(lbx, t):
@@ -401,7 +416,8 @@ def board_html(lbx, t, here, rel_link, writeups=()):
         lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
         when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e)
         out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, lead))
-    note = f'<p class="fine" id="shown-note">{esc(SHOWN_NOTE)}</p>' if any(any(shown(e)) for e in rows) else ""
+    said = SHOWN_NOTE_TRAFFIC if any(isinstance(e["score"].get("traffic"), dict) for e in rows) else SHOWN_NOTE
+    note = f'<p class="fine" id="shown-note">{esc(said)}</p>' if any(any(shown(e)) for e in rows) else ""
     return page.board(out) + note + par_script_note(lbx, t) + board_table_html(lbx, t, here, rel_link, writeups)
 
 
@@ -548,6 +564,7 @@ def facts_html(t):
     task = t.task
     sp, job = task["scoring"]["params"], task["scoring"]["job"]
     mem = task["scoring"].get("memory")
+    scored_weights = "salted random weights" if t.name == "gemm2" else "identity weights"
     pts = ", ".join("(" + ", ".join(f"{k} = {v}" for k, v in sorted(p["params"].items())) + ")"
                     for p in task["explore"]["points"])
     pairs = [("top module", code(task["top"])),
@@ -558,7 +575,7 @@ def facts_html(t):
                  f"a beat, so {code('LAT')} = ⌈{fmt_int(mem['tlat_ps'])} / P⌉ at each entry's period P" if mem else "")),
              ("score", "area × cycles × period on the ASAP7 cells-only view, composed module by module; lower is "
               "better"),
-             ("simulated at", pts + "; the scored job itself, with identity weights"),
+             ("simulated at", pts + f"; the scored job itself, with {scored_weights}"),
              ("proof", "none yet: every entry is unproved")]
     return page.dl([(esc(k), v) for k, v in pairs])
 
@@ -654,7 +671,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                    '<span class="lg-par">par</span></div>'
                    '<p class="small">Not a leaderboard: no entry here has a proof. Each passed the simulation check, '
                    f'which a wrong design can pass too ({page.link("#what-the-check-does-not-show", "what it does not show")}). '
-                   "The cycles per job were measured by running the scored job with identity weights, the memory timed "
+                   "The cycles per job were measured by running the scored job with salted random weights, the memory timed "
                    "at each entry's period; the area and the period are composed from the modules: no wires, no clock "
                    "tree "
                    f'({page.link("#scoring", "how the score is composed")}).</p>'))

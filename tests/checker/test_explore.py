@@ -115,6 +115,22 @@ class Explore(unittest.TestCase):
         self.assertEqual((rc, res["stage"]), (1, "declare"), err)
         self.assertIn("no cycle formula is declared", res["errors"][0])
 
+    def test_a_gemm2_layout_that_is_not_a_bijection_is_refused_at_declare(self):
+        """gemm2 (2026-12-03): the declare stage verifies the data and weight layouts at every job size the check will
+        run, before the extractor or any simulation, and names the first index two entries share."""
+        g2 = os.path.join(SVGOLF, "tasks", "gemm2")
+        decl = os.path.join(self.tmp, "g2bad.json")
+        with open(os.path.join(g2, "reference", "par.json")) as fh:
+            d = json.load(fh)
+        with open(decl, "w") as fh:
+            json.dump(dict(d, data="i*batch + b - b%2"), fh)
+        rc, res, err = run_check(g2, os.path.join(g2, "reference", "par.sv"), "--unproved", "--declare", decl,
+                                 "--no-score")
+        self.assertEqual((rc, res["stage"]), (1, "declare"), err)
+        self.assertIn("the declared layout is not a bijection at LAT=3,LGE=2,LGR=0", res["errors"][0])
+        self.assertIn("(i, b) = (0, 1)", res["errors"][0])
+        self.assertNotIn("extract", res["stages"])
+
     def test_a_bad_declaration_is_refused(self):
         decl = os.path.join(self.tmp, "bad.json")
         with open(decl, "w") as fh:

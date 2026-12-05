@@ -612,7 +612,7 @@ class ModelTest(unittest.TestCase):
         ones its caption quotes (128 rows, 8,192 cells); the figures of the entries built on fip under the streamed
         interface went with those entries (withdrawn 2026-12-03): every gemm figure of a design is of an entry on the
         board."""
-        by_name = {os.path.basename(path)[:-3]: sha for sha, (_, _, path) in EXPLORE.items()}
+        by_name = {os.path.basename(path)[:-3]: sha for sha, (task, _, path) in EXPLORE.items() if task == "gemm"}
         self.assertEqual(by_name["fip"], matmul.GEMM_MACHINE)
         self.assertEqual(figs.get("gemm-machine").designs, (matmul.GEMM_MACHINE,))
         for fig in figs.REGISTRY.values():

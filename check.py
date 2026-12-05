@@ -2029,6 +2029,17 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         points = explore.points_at(task, provisional)
     except ValueError as e:
         raise Reject("declare", f"the declared period: {e}")
+    # a task whose declaration places the data by formulas (gemm2): each layout a bijection at every job size the
+    # check runs, before anything runs (check/explore.py `check_layouts`)
+    if declare.get("decl") is not None:
+        stage_start("declare", "the declared layouts: a bijection at every job size the check runs")
+        try:
+            why = explore.check_layouts(task, oracle, declare, provisional)
+        finally:
+            lap("declare")
+        st["declare"]["layouts"] = declare["layout"]
+        if why:
+            raise Reject("declare", f"the declared layout is not a bijection {why}")
     sram = os.path.join(stage, "sram_blackbox.sv")
     with open(sram, "w") as fh:
         fh.write(explore.sram_models("blackbox"))
@@ -2182,6 +2193,8 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         # `scoring.small_job`) by the declared formula at the effective period, run at the scored point too
         if ran[0].get("weight_beats") is not None:
             res["score"]["weight_beats"] = ran[0]["weight_beats"]
+        if ran[0].get("traffic") is not None:            # a task whose memory holds every matrix (gemm2): all it moved
+            res["score"]["traffic"] = ran[0]["traffic"]
         small = task["scoring"].get("small_job")
         if small:
             sc = explore.cycles_at(declare, sparams, small["lgn"], small["batch"], memory)

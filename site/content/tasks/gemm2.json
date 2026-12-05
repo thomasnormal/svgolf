@@ -1,0 +1,48 @@
+{
+ "title": "An inference layer beside one memory",
+ "subtitle": "Weights, activations and results all in one external memory, read and written in rows through one port; the entry chooses what to keep on the chip; exact 16-bit arithmetic, scored as throughput per area on ASAP7.",
+ "sections": [
+  "The interface",
+  "The layouts",
+  "Scoring",
+  "Start here",
+  "What the check does not show",
+  "The rules"
+ ],
+ "documents": [
+  {
+   "file": "RULES.md",
+   "label": "The rules"
+  },
+  {
+   "file": "SOUNDNESS.md",
+   "label": "Soundness pass"
+  },
+  {
+   "file": "SCORED_COST.md",
+   "label": "Scored-run cost"
+  },
+  {
+   "file": "READY.md",
+   "label": "Handoff report"
+  }
+ ],
+ "files": [
+  "task.json",
+  "gemm2_pkg.sv",
+  "oracle.py",
+  "env/tb.sv",
+  "reference/gen.py",
+  "svgolf/tasks/gemm/env/memtime.svh",
+  "svgolf/check/formula.py",
+  "svgolf/score/sram_asap7.json",
+  "svgolf/score/hier.py"
+ ],
+ "figures": [
+  {
+   "name": "gemm2-memory",
+   "alt": "The one memory with its three regions in rows behind one port, and the entry's box as par builds it: the control, an activation buffer for a chunk of 512 vectors, the array of 128 x 128 cells with their sums and output stages, and a staging ring writing whole rows back.",
+   "caption": "The task: the one memory, off the chip and free, its three regions in rows of 32 beats (8 KiB) behind one port that moves one burst at a time; and the box an entry builds, here as `par` builds it: what it keeps on the chip (a chunk's activations, a weight tile in the cells, a row block's sums, a staging ring) is its area, what it reads again is its time."
+  }
+ ]
+}
