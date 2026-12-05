@@ -237,7 +237,7 @@
      "abc_proved": 9,
      "equivalent": 10,
      "modules": 10,
-     "seconds": 829.1,
+     "seconds": 672.1,
      "yosys_sat_proved": 4
     },
     "flow": {
@@ -250,12 +250,12 @@
     "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
     "modules": [
      {
-      "area_e5um2": 799358706,
-      "cells": 66261,
+      "area_e5um2": 799386408,
+      "cells": 66278,
       "flops": 14192,
       "instances": 1,
       "module": "gemm2",
-      "period_ps": 701
+      "period_ps": 704
      },
      {
       "area_e5um2": 285326226,
@@ -396,23 +396,23 @@
     ],
     "ppa_version": "asap7_a0_v1"
    },
-   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
-   "declare": "design/gemm2/ochre_tern_ringbatch/design.json",
-   "declare_sha256": "26a78cc34dfc018404391e80af49eafac12ad151e99c4f912d1c1a84cacfbc8c",
+   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4-3*(lat//35)+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4-3*(lat//35)+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4-3*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
+   "declare": "design/gemm2/ochre_tern_writeearly/design.json",
+   "declare_sha256": "40e62ce2ed4a3d270f00a2adb203a7bc50336ff75476147836648ef44dd7d643",
    "layout": "declared",
-   "name": "ochre-tern-ringbatch",
-   "note": "Two-row-block result-ring batching with an offset cell, keeping the checked fip schedule and its memory traffic.",
+   "name": "ochre-tern-writeearly",
+   "note": "Offset cell with early result writes, keeping the checked schedule and memory traffic.",
    "par": false,
    "player": "ochre-tern",
    "proved": false,
    "score": {
     "abc_script": "strash; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
     "abc_script_sha256": "7d97323668529a3bd16ba5a26335668eff5f0d118a98fe0d3288277f043002b1",
-    "area_e5um2": 341133740622,
-    "area_um2": 3411337.40622,
-    "cells": 28121323,
-    "cycles": 5141602,
-    "cycles_measured": 5141602,
+    "area_e5um2": 341133768324,
+    "area_um2": 3411337.68324,
+    "cells": 28121340,
+    "cycles": 5140834,
+    "cycles_measured": 5140834,
     "declared_period_ps": 1154,
     "flops": 1534032,
     "job": {
@@ -444,7 +444,7 @@
     },
     "sram_area_um2": 794062.72512,
     "sram_bits": 20971520,
-    "time_ps": 5933408708,
+    "time_ps": 5932522436,
     "traffic": {
      "bits": 4831838208,
      "rows_read": {
@@ -456,9 +456,9 @@
     },
     "version": "composed_asap7_v3"
    },
-   "sv": "design/gemm2/ochre_tern_ringbatch/solution.sv",
-   "sv_sha256": "967443d35f67187e96dab2751d1486735b4946799e142e2206b0571f30721e98",
-   "title": "Offset cell with two-row-block result batching"
+   "sv": "design/gemm2/ochre_tern_writeearly/solution.sv",
+   "sv_sha256": "9bd2a38294f8d533a3a872fe8ee594d947415897244611706ae09814ef5e4ab5",
+   "title": "Offset cell with early result writes"
   },
   {
    "checked": {

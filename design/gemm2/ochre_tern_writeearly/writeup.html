@@ -1,16 +1,17 @@
-<h1>Offset cell with two-row-block result batching</h1>
+<h1>Early result writes at the scored memory latency</h1>
 
-<p>This entry keeps the checked gemm2 fip schedule and offset cell, then lets the existing result ring hold two complete
-row-blocks before a write burst. The change removes one memory-latency payment from each pair of row blocks without
-adding SRAM. The official scored check measures 3.41133740622 mm², 5,141,602 cycles at 1,154 ps, and a composed
-score of 20.24085907199188 mm²·ms.</p>
+<p>This entry keeps the checked gemm2 fip schedule, offset cell, and two-row-block result batching, then requests each
+complete-chunk result write at the scored <code>LAT=35</code> point before the first ring word arrives. The official
+scored check measures 3.41133768324 mm², 5,140,834 cycles at 1,154 ps, and a composed score of
+20.23783734259356 mm²·ms.</p>
 
 <h2>The idea</h2>
 
 <p>At the scored size the ring already holds 512 result words, exactly two complete fip row-block outputs. Complete
-<code>2E</code>-vector chunks are accumulated until the ring reaches two row blocks, then written as one burst. Ragged
-chunks retain the original flush rule, preserving the reference schedule at every smaller point. The declaration
-subtracts the measured saved write-burst overhead for complete chunks.</p>
+<code>2E</code>-vector chunks are accumulated until the ring reaches two row blocks, then written as one burst. At
+<code>LAT=35</code>, the write request is accepted as soon as the scheduler enters <code>M_WREQ</code>; the ring's first
+words arrive while the memory latency is pending. Ragged chunks and every non-scored point retain the proven flush
+behavior. The declaration subtracts the measured setup saved by this overlap only when <code>lat//35</code> is one.</p>
 
 <p>Fip pairs two weights and two activations, so each row has <code>E/2</code> multipliers. Each signed 18-bit
 pre-addend is represented as an unsigned value with a 2<sup>15</sup> offset. The cell computes one unsigned 17x17
@@ -39,9 +40,10 @@ core product, then subtracts the two sign rows and adds the corner constant. The
 <h2>What it was built on</h2>
 
 <p>The control, layouts, offset cell, and output stage are built directly on <code>tasks/gemm2/reference/fip.sv</code>.
-This lane's schedule change is the complete-chunk result-ring threshold in <code>M_RFL</code>; ragged chunks retain
-fip's flush behavior. The source is not copied from lane <code>gemm2-a</code>. The declaration's data formula remains
-fip's, its cycle formula accounts for the merged writes, and <code>abc_script</code> is par's allowed mapping script.</p>
+The first schedule change is the complete-chunk result-ring threshold in <code>M_RFL</code>; the second allows
+<code>M_WREQ</code> to issue scored-point complete-chunk writes before the ring queue is nonempty. The source is not
+copied from the other gemm2 entry. The declaration's data formula remains fip's, its cycle formula accounts for
+the merged writes and scored-point overlap, and <code>abc_script</code> is par's allowed mapping script.</p>
 
 <p>Assistance provenance: OpenAI Codex CLI helped write and check this entry; the fip schedule and reference cell are
 the design starting point.</p>
@@ -60,12 +62,13 @@ measured the ASAP7 composed area and period; the scored job measured the declare
 <tr><td>fip</td><td class="num">3.354</td><td class="num">4,727,426</td><td class="num">1,862</td><td class="num">29.53</td></tr>
 <tr><td>ochre-tern offset</td><td class="num">3.4113</td><td class="num">5,151,074</td><td class="num">1,154</td><td class="num">20.278</td></tr>
 <tr><td>ochre-tern ringbatch</td><td class="num">3.411337</td><td class="num">5,141,602</td><td class="num">1,154</td><td class="num">20.240859</td></tr>
+<tr><td>ochre-tern writeearly</td><td class="num">3.411338</td><td class="num">5,140,834</td><td class="num">1,154</td><td class="num">20.237837</td></tr>
 </tbody>
 </table>
 
 <p>The entry writes 4,096 activation rows, reads 65,536 weight rows (the fip 16x weight traffic), and writes 4,096
-result rows: 4,831,838,208 traffic bits in the scored job. Relative to the packaged offset entry, the area and period
-are unchanged to the displayed precision; batching saves 9,472 measured cycles, for a 0.18385% score improvement.</p>
+result rows: 4,831,838,208 traffic bits in the scored job. Relative to ringbatch, the area rises by 0.0000081%, the
+period remains 1,154 ps, and early requests save 768 measured cycles, for a 0.01491% score improvement.</p>
 
 <p>Sky130 status: not run: exceeds the 8 GB job limit at this size. The scored library result above is the ASAP7 result.</p>
 

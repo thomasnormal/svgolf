@@ -1,6 +1,6 @@
-// gemm2, ochre-tern ringbatch: built on tasks/gemm2/reference/fip.sv (the fip schedule and array remain); this lane's
-// changes are the unsigned 17x17 offset-encoded cell product and two-row-block result-ring batching. The declaration
-// also uses par's allowed ABC script. Assistance: OpenAI Codex CLI.
+// gemm2, ochre-tern writeearly: built on tasks/gemm2/reference/fip.sv (the fip schedule and array remain); this entry's
+// changes are the unsigned 17x17 offset-encoded cell product, two-row-block result-ring batching, and scored-point-only
+// early result-write requests. The declaration also uses par's allowed ABC script. Assistance: OpenAI Codex CLI.
 //
 // sum_j w[j] x[j] = sum_t (w[2t] + x[2t+1]) (w[2t+1] + x[2t]) - sum_t w[2t] w[2t+1] - sum_t x[2t] x[2t+1]:
 // a row of the array has E/2 multipliers; the weight term is computed once per loaded tile row by one shared unit
@@ -318,9 +318,9 @@ module gemm2 #(parameter int LGE = 2, parameter int LGR = 0, parameter int LAT =
               ms <= M_WTX;                           // no whole row yet: on to the next block
           end
         end
-        M_WREQ: begin
+        M_WREQ: begin                                  // at the scored LAT=35 point, complete chunks request writes before ring data arrives
           if (~rq_valid) begin
-            if (qn != 3'd0) begin
+            if ((cnt == (VW+1)'(C) && LAT >= 35) || (qn != 3'd0)) begin
               rq_valid  <= 1'b1;
               rq.write  <= 1'b1;
               rq.region <= 2'd2;

@@ -7802,6 +7802,17 @@ LATEST_DATE_NOTE = ("A record is dated by the day it was submitted (UTC), the da
 LATEST_SCORE_NOTE = "Under each score: how it compares with the best record of its task on this course, then with par."
 
 
+def latest_day_count(rows):
+    records = sum("exploration_entry" not in rec for _, rec in rows)
+    entries = len(rows) - records
+    labels = []
+    if records:
+        labels.append(counted(records, "record"))
+    if entries:
+        labels.append(counted(entries, "entry"))
+    return " · ".join(labels)
+
+
 def latest_records(tasks, explore_tasks=()):
     """Every record of every task the site shows, as (task, record) pairs, newest first: by the record's date
     (`submitted_at`, compared as text, so that a record that gives a time sorts by it within its day), then by the
@@ -7967,7 +7978,7 @@ def latest_page(site, tasks):
     for day, recs in days.items():                  # newest first: the rows' order
         did = f"day-{day}"
         parts.append(f'<section class="latest-day" aria-labelledby="{esc(did)}"><h2 id="{esc(did)}">{esc(day)} '
-                     f'<span class="n">{esc(counted(len(recs), "record"))}</span></h2><ol class="latest">'
+                     f'<span class="n">{esc(latest_day_count(recs))}</span></h2><ol class="latest">'
                      + "".join(latest_item(site, t, rec, here) for t, rec in recs) + "</ol></section>")
     n_tasks = len({t.name for t, _ in rows})
     label = f"newest first · scores on {pdk_text('sky130', 'ASAP7 placed and routed')}"

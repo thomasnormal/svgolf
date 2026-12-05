@@ -3273,16 +3273,21 @@ class SiteTest(unittest.TestCase):
         self.assertTrue(exp)
         # the day headings: newest first, ISO dates, each over exactly that day's records
         days = re.findall(r'<section class="latest-day" aria-labelledby="day-([^"]+)"><h2 id="day-\1">([^<]*?) '
-                          r'<span class="n">(\d+) records?</span></h2>(.*?)</section>', h, re.S)
+                          r'<span class="n">([^<]+)</span></h2>(.*?)</section>', h, re.S)
         expected_days = {r["submitted_at"][:10] for r in shown} | {date[:10] for _, _, date in exp}
         self.assertEqual([d for d, *_ in days], sorted(expected_days, reverse=True))
-        for day, text, n, body in days:
+        for day, text, count_text, body in days:
             with self.subTest(day=day):
                 self.assertRegex(day, r"^\d{4}-\d{2}-\d{2}$")
                 self.assertEqual(text, day)
                 mine = self.latest_rows(body)
                 mine_entries = self.latest_entry_rows(body)
-                self.assertEqual(int(n), len(mine) + len(mine_entries))
+                expected_count = []
+                if mine:
+                    expected_count.append(build.counted(len(mine), "record"))
+                if mine_entries:
+                    expected_count.append(build.counted(len(mine_entries), "entry"))
+                self.assertEqual(count_text, " · ".join(expected_count))
                 self.assertTrue(all(by_hash[x]["submitted_at"][:10] == day for _, x, *_ in mine))
         self.assertIn(build.LATEST_DATE_NOTE, text_of(h))
         self.assertIn(build.LATEST_SCORE_NOTE, text_of(h))
