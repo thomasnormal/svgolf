@@ -1190,7 +1190,7 @@ class References(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_the_task_lists_them_with_their_declarations(self):
-        listed = [e["sv"] for e in self.task["entries"]]
+        listed = [e["sv"] for e in self.task["entries"] if "player" not in e]
         self.assertEqual(listed, ["reference/par.sv", "reference/fip.sv", "reference/mirror.sv"])
         for e in self.task["entries"]:
             d, why = explore.load_declare(os.path.join(sim.TASK_DIR, e["declare"]), O)
