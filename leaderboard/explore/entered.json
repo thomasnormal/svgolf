@@ -27,6 +27,22 @@
    "entered": "2026-12-03T13:00:26Z",
    "from": "add"
   },
+  "ochre-tern-abc2": {
+   "entered": "2026-12-06T09:20:53Z",
+   "from": "add"
+  },
+  "ochre-tern-queue3-narrowctl": {
+   "entered": "2026-12-06T09:22:05Z",
+   "from": "add"
+  },
+  "ochre-tern-queue3-qwidth": {
+   "entered": "2026-12-06T09:21:24Z",
+   "from": "add"
+  },
+  "ochre-tern-queue3-vcount": {
+   "entered": "2026-12-06T09:22:54Z",
+   "from": "add"
+  },
   "ochre-tern-writeearly": {
    "entered": "2026-12-05T08:41:33Z",
    "from": "add"

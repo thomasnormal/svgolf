@@ -237,6 +237,934 @@
      "abc_proved": 9,
      "equivalent": 10,
      "modules": 10,
+     "seconds": 677.5,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 800170812,
+      "cells": 66369,
+      "flops": 14192,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 645
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 30011472,
+      "cells": 3224,
+      "flops": 171,
+      "instances": 8192,
+      "module": "gemm_cellf",
+      "period_ps": 1162
+     },
+     {
+      "area_e5um2": 14270904,
+      "cells": 1525,
+      "flops": 132,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 747
+     },
+     {
+      "area_e5um2": 59724054,
+      "cells": 6730,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 960
+     },
+     {
+      "area_e5um2": 3263614902,
+      "cells": 244872,
+      "flops": 71112,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 813
+     },
+     {
+      "area_e5um2": 170654526,
+      "cells": 19037,
+      "flops": 840,
+      "instances": 2,
+      "module": "gemm_sum",
+      "period_ps": 538
+     },
+     {
+      "area_e5um2": 1134824094,
+      "cells": 137388,
+      "flops": 2048,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 762
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 35,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4-4*(lat//35)+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4-4*(lat//35)+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
+   "declare": "design/gemm2/ochre_tern_abc2/design.json",
+   "declare_sha256": "2b4f00c9b1553da5939c757b9b7678c7414bb36254239c6cdf420692c01802e1",
+   "layout": "declared",
+   "name": "ochre-tern-abc2",
+   "note": "Direct result-write requests with ABC2 mapping; official full checker remake matches the declared score.",
+   "par": false,
+   "player": "ochre-tern",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "c1a6a63fa3c77a6caa4f1a2abfe5485f924e678e83da665b4e852e7f913e93c3",
+    "area_e5um2": 340556887296,
+    "area_um2": 3405568.87296,
+    "cells": 27989281,
+    "cycles": 5105794,
+    "cycles_measured": 5105794,
+    "declared_period_ps": 1154,
+    "flops": 1534032,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1162,
+    "params": {
+     "LAT": 35,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1162,
+    "period_source": "measured",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 280064,
+     "cycles_measured": 280064,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 325434368
+    },
+    "sram_area_um2": 794062.72512,
+    "sram_bits": 20971520,
+    "time_ps": 5932932628,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "design/gemm2/ochre_tern_abc2/solution.sv",
+   "sv_sha256": "c56100cb51973e7750b2903a3f3ef7679a301c56eb40ea13ac75d7b3776fb703",
+   "title": "Direct result-write requests with ABC2 mapping"
+  },
+  {
+   "assisted_by": [
+    "OpenAI Codex CLI"
+   ],
+   "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
+     "seconds": 680.8,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 658628172,
+      "cells": 53992,
+      "flops": 12127,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 706
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 30011472,
+      "cells": 3224,
+      "flops": 171,
+      "instances": 8192,
+      "module": "gemm_cellf",
+      "period_ps": 1162
+     },
+     {
+      "area_e5um2": 14270904,
+      "cells": 1525,
+      "flops": 132,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 747
+     },
+     {
+      "area_e5um2": 59724054,
+      "cells": 6730,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 960
+     },
+     {
+      "area_e5um2": 3263614902,
+      "cells": 244872,
+      "flops": 71112,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 813
+     },
+     {
+      "area_e5um2": 170654526,
+      "cells": 19037,
+      "flops": 840,
+      "instances": 2,
+      "module": "gemm_sum",
+      "period_ps": 538
+     },
+     {
+      "area_e5um2": 1134824094,
+      "cells": 137388,
+      "flops": 2048,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 762
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 35,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4-4*(lat//35)+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4-4*(lat//35)+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
+   "declare": "design/gemm2/ochre_tern_queue3_narrowctl/design.json",
+   "declare_sha256": "9111d58878d5b705b5367643601bdb6e1a0d69f50fb7caea7383af63690d33f0",
+   "layout": "declared",
+   "name": "ochre-tern-queue3-narrowctl",
+   "note": "Queue3 control-width reduction; official full checker remake matches the declared score.",
+   "par": false,
+   "player": "ochre-tern",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "c1a6a63fa3c77a6caa4f1a2abfe5485f924e678e83da665b4e852e7f913e93c3",
+    "area_e5um2": 340415344656,
+    "area_um2": 3404153.44656,
+    "cells": 27976904,
+    "cycles": 5089282,
+    "cycles_measured": 5089282,
+    "declared_period_ps": 1164,
+    "flops": 1531967,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1162,
+    "params": {
+     "LAT": 35,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1164,
+    "period_source": "declared",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 279039,
+     "cycles_measured": 279039,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 324801396
+    },
+    "sram_area_um2": 794062.72512,
+    "sram_bits": 20971520,
+    "time_ps": 5923924248,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "design/gemm2/ochre_tern_queue3_narrowctl/solution.sv",
+   "sv_sha256": "4c640995ac3e7ae8aa1f3492e3e0853fb564937b79ef0b21bc5e2c6221b401a4",
+   "title": "Queue3 control-width reduction with ABC script 2"
+  },
+  {
+   "assisted_by": [
+    "OpenAI Codex CLI"
+   ],
+   "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
+     "seconds": 677.4,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 659828106,
+      "cells": 54119,
+      "flops": 12143,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 706
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 30011472,
+      "cells": 3224,
+      "flops": 171,
+      "instances": 8192,
+      "module": "gemm_cellf",
+      "period_ps": 1162
+     },
+     {
+      "area_e5um2": 14270904,
+      "cells": 1525,
+      "flops": 132,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 747
+     },
+     {
+      "area_e5um2": 59724054,
+      "cells": 6730,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 960
+     },
+     {
+      "area_e5um2": 3263614902,
+      "cells": 244872,
+      "flops": 71112,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 813
+     },
+     {
+      "area_e5um2": 170654526,
+      "cells": 19037,
+      "flops": 840,
+      "instances": 2,
+      "module": "gemm_sum",
+      "period_ps": 538
+     },
+     {
+      "area_e5um2": 1134824094,
+      "cells": 137388,
+      "flops": 2048,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 762
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 35,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4-4*(lat//35)+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4-4*(lat//35)+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
+   "declare": "design/gemm2/ochre_tern_queue3_qwidth/design.json",
+   "declare_sha256": "c0aa8119377091597c17dc31dca9495b87d8ba1b953f5046238a5debeb73082b",
+   "layout": "declared",
+   "name": "ochre-tern-queue3-qwidth",
+   "note": "Queue3 occupancy-width reduction; official full checker remake matches the declared score.",
+   "par": false,
+   "player": "ochre-tern",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "c1a6a63fa3c77a6caa4f1a2abfe5485f924e678e83da665b4e852e7f913e93c3",
+    "area_e5um2": 340416544590,
+    "area_um2": 3404165.4459,
+    "cells": 27977031,
+    "cycles": 5089282,
+    "cycles_measured": 5089282,
+    "declared_period_ps": 1164,
+    "flops": 1531983,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1162,
+    "params": {
+     "LAT": 35,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1164,
+    "period_source": "declared",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 279039,
+     "cycles_measured": 279039,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 324801396
+    },
+    "sram_area_um2": 794062.72512,
+    "sram_bits": 20971520,
+    "time_ps": 5923924248,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "design/gemm2/ochre_tern_queue3_qwidth/solution.sv",
+   "sv_sha256": "8626d5ed257bc081b49941bd1b2890a160f177246e494c5a1e421ae56452b041",
+   "title": "Queue3 occupancy-width reduction with ABC script 2"
+  },
+  {
+   "assisted_by": [
+    "OpenAI Codex CLI"
+   ],
+   "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
+     "seconds": 773.9,
+     "yosys_sat_proved": 4
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 650673324,
+      "cells": 53121,
+      "flops": 12051,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 707
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 30011472,
+      "cells": 3224,
+      "flops": 171,
+      "instances": 8192,
+      "module": "gemm_cellf",
+      "period_ps": 1162
+     },
+     {
+      "area_e5um2": 14270904,
+      "cells": 1525,
+      "flops": 132,
+      "instances": 128,
+      "module": "gemm_rowf",
+      "period_ps": 747
+     },
+     {
+      "area_e5um2": 59724054,
+      "cells": 6730,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 960
+     },
+     {
+      "area_e5um2": 3263614902,
+      "cells": 244872,
+      "flops": 71112,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 813
+     },
+     {
+      "area_e5um2": 170654526,
+      "cells": 19037,
+      "flops": 840,
+      "instances": 2,
+      "module": "gemm_sum",
+      "period_ps": 538
+     },
+     {
+      "area_e5um2": 1134824094,
+      "cells": 137388,
+      "flops": 2048,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 762
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 35,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "((batch//(2*e))*(max(lat+(((2*e)*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((2*e)*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((2*e)+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(2*e)+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(2*e)+(e+e//2+1)+14+((n//e)-(((n//e)*(2*e))//r-(n//e)*((2*e)//r)))*min(((2*e)//r),1)*(4-4*(lat//35)+max(lat+(((2*e)//r)*r)-1,ceil_div(tlat+((((2*e)//r)*r)-1)*tbeat,period)))+(((n//e)*(2*e))//r-(n//e)*((2*e)//r))*(4-4*(lat//35)+max(lat+((((2*e)//r)+1)*r)-1,ceil_div(tlat+(((((2*e)//r)+1)*r)-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(((batch%(2*e))*(n//e)+r-1)//r*r)-1,ceil_div(tlat+((((batch%(2*e))*(n//e)+r-1)//r*r)-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+(n//e)*((n//e)-1)*max((batch%(2*e))+1,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+((n//e)-1)*(max(2*(batch%(2*e))+(e+e//2+1)+13,max(max(1,(e//2)-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,(e//2)-max(lat,2))+1+lat+e,max(max(1,(e//2)-max(lat,2))+3,(e//2)+1)+e))+2)+2*(batch%(2*e))+(e+e//2+1)+14+((n//e)-(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r)))*min(((batch%(2*e))//r),1)*(4+max(lat+(((batch%(2*e))//r)*r)-1,ceil_div(tlat+((((batch%(2*e))//r)*r)-1)*tbeat,period)))+(((n//e)*(batch%(2*e)))//r-(n//e)*((batch%(2*e))//r))*(4+max(lat+((((batch%(2*e))//r)+1)*r)-1,ceil_div(tlat+(((((batch%(2*e))//r)+1)*r)-1)*tbeat,period))))+min(1,((n//e)*batch)%r)*(6+max(lat+(r)-1,ceil_div(tlat+((r)-1)*tbeat,period)))+2)-((batch//(2*e))*(n//(2*e))*(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))))",
+   "declare": "design/gemm2/ochre_tern_queue3_vcount/design.json",
+   "declare_sha256": "523b0cbd59dab517911dc515ef29f342dbbbc4071128b7e120803fdac100ad46",
+   "layout": "declared",
+   "name": "ochre-tern-queue3-vcount",
+   "note": "Queue3 bounded counter narrowing; official full checker remake matches the declared score.",
+   "par": false,
+   "player": "ochre-tern",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "c1a6a63fa3c77a6caa4f1a2abfe5485f924e678e83da665b4e852e7f913e93c3",
+    "area_e5um2": 340407389808,
+    "area_um2": 3404073.89808,
+    "cells": 27976033,
+    "cycles": 5089282,
+    "cycles_measured": 5089282,
+    "declared_period_ps": 1164,
+    "flops": 1531891,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1162,
+    "params": {
+     "LAT": 35,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1164,
+    "period_source": "declared",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 279039,
+     "cycles_measured": 279039,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 324801396
+    },
+    "sram_area_um2": 794062.72512,
+    "sram_bits": 20971520,
+    "time_ps": 5923924248,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "design/gemm2/ochre_tern_queue3_vcount/solution.sv",
+   "sv_sha256": "437de986d10c7f95bbfd624678a69058888afe71a0babe861badaa99bd12547d",
+   "title": "Queue3 bounded counter narrowing"
+  },
+  {
+   "assisted_by": [
+    "OpenAI Codex CLI"
+   ],
+   "checked": {
+    "equivalence": {
+     "abc_proved": 9,
+     "equivalent": 10,
+     "modules": 10,
      "seconds": 672.1,
      "yosys_sat_proved": 4
     },
