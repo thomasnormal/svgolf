@@ -1,0 +1,40 @@
+{
+  "name": "majmul",
+ "under_development": true,
+  "title": "Noisy-majority 8-bit multiplier",
+  "status": "exploration",
+ "kind": "explore-stream",
+ "top": "majmul",
+  "format": "netlist.txt",
+  "checker": "checker.py",
+  "width": 8,
+  "gates": [3, 5, 7, 9, 15],
+  "noise": "Phi(-45*m/(n+8))",
+  "requirements": {"silent_upper": 3e-7, "flag_upper": 0.01},
+  "score": "sum of gate arities; depth breaks ties",
+  "references": [
+    "reference/par.net",
+    "reference/simple_flagged.net",
+    "reference/dadda_maj5_hybrid.net",
+    "reference/balanced_maj5_array.net"
+  ],
+  "parameters": [],
+  "explore": {
+    "points": [{"params": {}}],
+    "score": {
+      "field": "votes",
+      "label": "sum of gate arities",
+      "unit": "votes",
+      "lower_is_better": true,
+      "tie_break": "depth"
+    },
+    "check": "exact probability bounds over all 65,536 input pairs",
+    "reference_writeups": true
+  },
+  "entries": [
+    {"sv": "reference/par.net", "declare": "reference/par.json", "note": "Exact-PASS reference."},
+    {"sv": "reference/simple_flagged.net", "declare": "reference/simple_flagged.json", "note": "Exact-PASS reference."},
+    {"sv": "reference/dadda_maj5_hybrid.net", "declare": "reference/dadda_maj5_hybrid.json", "note": "Exact-PASS Dadda-style MAJ5 hybrid."},
+    {"sv": "reference/balanced_maj5_array.net", "declare": "reference/balanced_maj5_array.json", "note": "Exact-PASS balanced MAJ5 array."}
+  ]
+}
