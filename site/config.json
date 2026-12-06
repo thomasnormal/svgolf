@@ -25,7 +25,8 @@
   },
   "explore_tasks": {
     "gemm": "listed",
-    "gemm2": "listed"
+    "gemm2": "listed",
+    "majmul": "listed"
   },
   "pages": {
     "rules": {

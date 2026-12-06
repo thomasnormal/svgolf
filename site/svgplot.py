@@ -95,9 +95,11 @@ class Scale:
             step = max(1, round(step))
         v = math.ceil(self.lo / step) * step
         out = []
-        while v <= self.hi + 1e-9:
+        tolerance = max(math.ulp(self.lo), math.ulp(self.hi), abs(step) * 1e-9)
+        while v <= self.hi + tolerance:
             if not self.log or v > 0:
-                out.append(round(v, 6))
+                rounded = round(v, 6)
+                out.append(rounded if rounded else v)
             v += step
         return out
 

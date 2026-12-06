@@ -39,5 +39,11 @@
  },
  "sorter": {
   "sorter_ins": "2026-11-03T22:01:22Z"
+ },
+ "majmul": {
+  "par": "2026-12-04T13:07:34Z",
+  "simple_flagged": "2026-12-04T13:07:34Z",
+  "dadda_maj5_hybrid": "2026-12-04T13:07:34Z",
+  "balanced_maj5_array": "2026-12-04T13:07:34Z"
  }
 }

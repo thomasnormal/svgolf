@@ -35,7 +35,7 @@ def references():
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as fh:
                 refs = json.load(fh).get("references", [])
-            out[t] = [os.path.splitext(os.path.basename(r["sv"]))[0] for r in refs]
+            out[t] = [os.path.splitext(os.path.basename(r["sv"] if isinstance(r, dict) else r))[0] for r in refs]
     return out
 
 

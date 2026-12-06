@@ -1,0 +1,7 @@
+{
+  "title": "Noisy-majority 8-bit multiplier",
+  "subtitle": "Build an unsigned multiplier from noisy majority gates, with a dual-rail error flag and sound probability bounds.",
+  "sections": ["Start here", "Scoring", "What the check does not show", "Netlist format"],
+  "documents": [{"file": "RULES.md", "label": "The rules"}],
+  "files": ["task.json", "README.md", "RULES.md", "checker.py", "reference/par.net", "reference/simple_flagged.net", "reference/dadda_maj5_hybrid.net", "reference/balanced_maj5_array.net", "reference/gen.py", "figure.svg", "tests/failing/README.md", "tests/failing/best_known.net", "tests/failing/best_known.json", "tests/failing/best_2388.net", "tests/failing/best_2388.json", "tests/failing/ablation_2163.net", "tests/failing/ablation_2163.json", "tests/failing/ablation_2184.net", "tests/failing/ablation_2184.json", "tests/failing/pure3m3_1911.net", "tests/failing/pure3m3_1911.json", "tests/failing/ha_early_1977.net", "tests/failing/ha_early_1977.json"]
+}

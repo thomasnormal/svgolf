@@ -5264,7 +5264,8 @@ def signed_pct(rel):
 
 def counted(n, noun):
     """'1 buffer', '0 buffers', '1 450 cells' (thin-space groups)."""
-    return f"{thin(n)} {noun}{'' if n == 1 else 's'}"
+    plural = "entries" if noun == "entry" and n != 1 else ("entry" if noun == "entry" else noun + ("" if n == 1 else "s"))
+    return f"{thin(n)} {plural}"
 
 
 def ordinal(n):
@@ -6933,7 +6934,8 @@ class EntryTask:
 
     def __init__(self, xt):
         self.name, self.listing, self.page = xt.name, "explore", xt.page
-        self.point = dict(xt.task["scoring"]["params"])
+        self.task = xt.task
+        self.point = dict(xt.task.get("scoring", {}).get("params", {}))
 
 
 def entry_point(e):
@@ -6941,6 +6943,9 @@ def entry_point(e):
     ps (cycles x period), so that its score (area x time) is the board's (exploreboard.score_value). Par is a reference
     (never in the field, never ranked); every other entry is a record, a player's with its player."""
     sc = e["score"]
+    if "votes" in sc:
+        return {"id": e["name"], "kind": "reference" if e.get("par") else "record", "player": e.get("player"),
+                "area": sc["votes"], "time": 1}
     return {"id": e["name"], "kind": "reference" if e.get("par") else "record", "player": e.get("player"),
             "area": sc["area_e5um2"], "time": sc["cycles"] * sc["period_ps"]}
 
@@ -6992,6 +6997,21 @@ def entry_dashboard_html(s, xt, e, st, par_e):
     (`vs_par_html`, par's entry linked) and "on this page" (`among_row`); then the record page's fold: each card's
     secondary numbers (`facts_group`), how the numbers are measured and compared."""
     sc = e["score"]
+    if "votes" in sc:
+        par_value = par_e["score"]["votes"] if par_e else None
+        value = sc["votes"]
+        best = min(x["score"]["votes"] for x in xt.board["entries"] if lbx.is_ranked(x))
+        under = (1 - best / par_value) if par_value else 0
+        score_card = mcard("score", "Score", big_html(value, "votes"),
+                           esc(f"depth {sc.get('depth', 0)}; lower is better"), [], [])
+        depth_card = mcard("time", "Tie-break · depth", big_html(sc.get("depth", 0), "levels"),
+                           "longest gate path", [], [])
+        proof = page.details(DASH_MORE, facts_group("Score", [("score", esc(f"{value} votes")),
+                                                                  ("tie-break", esc(f"depth {sc.get('depth', 0)}"))]),
+                             cls="reveal dash-more")
+        return (f'<section id="dashboard" aria-label="the declared numbers"><div class="pdk"><div class="dash">'
+                f'{score_card}{depth_card}{mcard("under", "Under par", big_html(round(under * 100), "%"),
+                                                  "lower score than par", [], [])}</div><div class="dash-note">{proof}</div></div></section>')
     area, time = sc["area_e5um2"], sc["cycles"] * sc["period_ps"]
     exact = grouped(lb.fmt_um2_e5(area))
     sram = sc.get("sram_area_um2")
@@ -7124,6 +7144,8 @@ def entry_schematics_html(site, xt, e, s, w):
     period). "" when it has neither (the tab is left out)."""
     panes = []
     point = scale_label(f"at {point_text(EntryTask(xt).point)} · scored")
+    if "votes" in e.get("score", {}):
+        return ""
     fig = entry_figure(site, xt, e, w)
     if fig is not None:
         f, alt, caption = fig
@@ -7156,6 +7178,15 @@ def entry_charts_html(s, xt, e, st, me, par, pts):
     Pareto front of the entries, fitted to the cluster with an all-entries view when that hides one; the numbers in a
     table under it). Drawn from the board's numbers alone."""
     here, entries = s.here, {x["name"]: x for x in xt.board["entries"]}
+    if "votes" in e.get("score", {}):
+        rows = []
+        for p in sorted(pts, key=lambda x: (standing.score(x), x["id"])):
+            ent = entries[p["id"]]
+            rows.append(page.Row([code(p["id"]), esc(ent["title"]), esc(ent["score"]["votes"]),
+                                  esc(ent["score"].get("depth", 0))],
+                                 cls="is-subject" if p["id"] == e["name"] else None))
+        return page.card(page.table(["entry", "design", "votes", "depth"], rows, numeric=(2, 3), stack=True),
+                         tag="section", id_="compare", title_html="Scores on the board")
     sid = e["name"]
     unit = ENTRY_UNIT
     # the ranks and the neighbours are the RANKED entries' (an entry marked not ranked, exploreboard `unrank`, has none)
@@ -7296,6 +7327,14 @@ def entry_reproduce_html(site, s, xt, e):
     this entry's last line, as check.py writes it from these numbers), the board's check; then its check's facts
     ("The check"), where a record's checker card sits."""
     sc, ch = e["score"], e.get("checked") or {}
+    if "votes" in sc:
+        readme = f"svgolf/tasks/{xt.name}/README.md"
+        run = wrap_command(f"python3.12 tasks/{xt.name}/checker.py {e['sv']}", width=72)
+        return page.card("<h3>Check the entry</h3>" + page.code_block(run, "bash", name="shell", term=True)
+                         + "<p>The checker evaluates the exact probability bounds over all 65,536 input pairs.</p>"
+                         + page.code_block(f"score: {sc['votes']} votes; depth: {sc.get('depth', 0)}\n", None,
+                                           name="checker output"),
+                         tag="section", title_html="Reproduce and verify")
     readme = f"svgolf/tasks/{xt.name}/README.md"
     text = read_text(readme)
     paras = text.split("\n\n")
@@ -7374,6 +7413,7 @@ def entry_page(site, xt, e):
         status = (page.badge("on the Pareto frontier", "frontier") if pos["layer"] == 1 else
                   page.badge(f"layer {pos['layer']}", "layer"))
     chips = [explorepage.status_badge(xt.task), page.badge(f"entry {e['name']}", "plain"),
+             page.badge("exact checker", "plain") if "votes" in e.get("score", {}) else
              page.badge("ASAP7 · composed score", "plain")]
     stale = explorepage.stale(lbx, xt, e)                          # checked under an earlier rule: its record stands
     if stale:
@@ -7390,7 +7430,10 @@ def entry_page(site, xt, e):
     sv_text, decl_text = read_text("svgolf/" + e["sv"]), read_text("svgolf/" + e["declare"])
     base = f"explore/{xt.name}/entries/{e['name']}"
     ch = e.get("checked") or {}
-    points = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("points") or [])
+    if "votes" in e.get("score", {}):
+        points = "all 65,536 input pairs"
+    else:
+        points = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("points") or [])
     netlist = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("netlist_points") or [])
     banner = (f'<p class="proof-line">{page.badge("unproved", "draft")} '
               + " · ".join([f'{page.link(rel_link(here, xt.page + "#task"), "the task")} has no statement yet: '
@@ -7435,7 +7478,8 @@ def entry_page(site, xt, e):
         panes["schematics"] = schematics
     panes["charts"] = entry_charts_html(s, xt, e, st, me, par, pts)
     panes["reproduce"] = entry_reproduce_html(site, s, xt, e)
-    detail_page(site, here, head, overview, panes, tabs=ENTRY_TABS, course=EXPLORE_COURSE,
+    detail_page(site, here, head, overview, panes, tabs=ENTRY_TABS,
+                course=("task-declared score" if "votes" in e.get("score", {}) else EXPLORE_COURSE),
                 title=f"{title} · {who} on {xt.name} · entry {e['name']}",
                 description=f"svGolf exploration task {xt.name}: the entry {e['name']}"
                             + (f" by {e['player']}" if "player" in e else " of the maintainers")

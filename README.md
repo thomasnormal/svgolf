@@ -144,6 +144,8 @@ Start from a task's own `tasks/<name>/README.md`: it states the task, what is ba
 reference design and its proof. If your Lean wrapper is not the default (a shared machine), set
 `SVGOLF_LEAN_WRAP` once; `check.py` and `leaderboard.py` both read it, and `SVGOLF_LEAN_WRAP_ONCE=1`
 makes `check.py` take the wrapper once for the whole run instead of once per `lake`/`lean` call.
+For a postsynthesis check whose Verilator executable is not on `PATH`, set `SVGOLF_VERILATOR` to its absolute
+executable path; its runtime root is discovered from that installation.
 
 ## Rules
 

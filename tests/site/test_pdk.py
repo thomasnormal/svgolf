@@ -159,7 +159,9 @@ class PdkTest(unittest.TestCase):
                     self.assertNotIn("pdk-select", head)
                     continue
                 if path.startswith("explore/"):
-                    self.assertIn('<select id="pdk-fixed" disabled><option selected>ASAP7 · cells only, composed'
+                    task_name = path.split("/", 2)[1]
+                    expected = "task-declared score" if task_name == "majmul" else "ASAP7 · cells only, composed"
+                    self.assertIn(f'<select id="pdk-fixed" disabled><option selected>{expected}'
                                   "</option></select>", head)
                     self.assertNotIn("data-pdk-select", head)
                     continue

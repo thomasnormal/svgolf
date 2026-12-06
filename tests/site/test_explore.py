@@ -69,19 +69,41 @@ class ExplorePages(unittest.TestCase):
             return fh.read()
 
     def test_gemm_is_an_exploration_task_and_not_a_ranked_one(self):
-        self.assertEqual(self.tasks, ["gemm", "gemm2"])
+        self.assertEqual(self.tasks, ["gemm", "gemm2", "majmul"])
         self.assertNotIn("gemm", self.config["tasks"])
         self.assertNotIn("gemm2", self.config["tasks"])
-        self.assertEqual(xb.task_names(), ["gemm", "gemm2"])
+        self.assertNotIn("majmul", self.config["tasks"])
+        self.assertEqual(xb.task_names(), ["gemm", "gemm2", "majmul"])
         self.assertEqual(self.config["explore_tasks"]["gemm2"], "listed")
         self.assertTrue(os.path.exists(os.path.join(self.out, "explore", "gemm2", "index.html")))
+        self.assertEqual(self.config["explore_tasks"]["majmul"], "listed")
+        self.assertTrue(os.path.exists(os.path.join(self.out, "explore", "majmul", "index.html")))
 
     def test_under_development_exploration_task_is_marked(self):
-        page = self.read("explore/gemm2/index.html")
         home = self.read("index.html")
-        for text in (page, home):
-            self.assertIn("under development", text)
-            self.assertIn("The rules and scored job may still change; entries may be re-scored.", text)
+        for task in ("gemm2", "majmul"):
+            page = self.read(f"explore/{task}/index.html")
+            for text in (page, home):
+                self.assertIn("under development", text)
+            expected = ("The rules and exact checker may still change; entries may be re-scored."
+                        if task == "majmul" else
+                        "The rules and scored job may still change; entries may be re-scored.")
+            self.assertIn(expected, page)
+
+    def test_flowless_majmul_pages_have_no_flow_words(self):
+        forbidden = ("Yosys", "ASAP7", "mm2", "period", "job", "flow")
+        for root, _, files in os.walk(os.path.join(self.out, "explore", "majmul")):
+            for name in files:
+                if not name.endswith(".html"):
+                    continue
+                text = text_of(self.read(os.path.relpath(os.path.join(root, name), self.out)))
+                for word in forbidden:
+                    with self.subTest(page=os.path.join(root, name), word=word):
+                        self.assertNotIn(word.lower(), text.lower())
+
+    def test_latest_uses_entries_plural(self):
+        latest = self.read("latest.html")
+        self.assertNotIn("entrys", latest.lower())
 
     def test_the_task_page_says_unproved_and_composed(self):
         for t in self.tasks:
@@ -90,6 +112,12 @@ class ExplorePages(unittest.TestCase):
             with self.subTest(task=t):
                 self.assertIn("exploration: unproved entries", text)
                 self.assertIn("Exploration board", text)
+                if t == "majmul":
+                    self.assertIn("unproved · sum of gate arities · by score", text)
+                    self.assertIn("score sum of gate arities in votes; lower is better; ties break by depth", text)
+                    self.assertNotIn("no wires, no clock tree", text)
+                    self.assertNotIn("scored job", text)
+                    continue
                 self.assertIn("unproved · composed · by score", text)
                 self.assertIn("Not a leaderboard: no entry here has a proof.", text)
                 self.assertIn("no wires, no clock tree", text)
@@ -99,21 +127,32 @@ class ExplorePages(unittest.TestCase):
                 # and what a proof will have to show are on the task's rules page (2026-12-02), linked from here
                 self.assertIn('href="#what-the-check-does-not-show"', page)
                 self.assertRegex(page, r'<section id="what-the-check-does-not-show"><h3>')
-                self.assertIn("No entry of this task is proved.", text)
+                if t == "majmul":
+                    self.assertIn("proof none yet: every entry is unproved", text)
+                else:
+                    self.assertIn("No entry of this task is proved.", text)
                 self.assertIn("none yet: every entry is unproved", text)
-                self.assertIn('href="rules.html#what-a-proof-will-have-to-show"', page)
-                self.assertIn('href="rules.html#the-first-entries"', page)
+                if t != "majmul":
+                    self.assertIn('href="rules.html#what-a-proof-will-have-to-show"', page)
+                    self.assertIn('href="rules.html#the-first-entries"', page)
+                else:
+                    self.assertIn('href="rules.html"', page)
                 rules = self.read(f"explore/{t}/rules.html")
-                self.assertRegex(rules, r'<h2 id="the-first-entries">')
-                self.assertRegex(rules, r'<h2 id="what-a-proof-will-have-to-show">')
+                if t != "majmul":
+                    self.assertRegex(rules, r'<h2 id="the-first-entries">')
+                    self.assertRegex(rules, r'<h2 id="what-a-proof-will-have-to-show">')
                 # The original GEMM exploration board documents its withdrawn-store transition; GEMM2 has its own rules.
                 if t == "gemm":
                     self.assertEqual(text_of(rules).count("were withdrawn from the board on 2026-12-03, and each returns "
                                                           "when it is rebuilt for the stores"), 1)
                 self.assertNotIn("listed, not ranked", text_of(rules))
-                self.assertIn("No entry of this task is proved.", text_of(rules))
-                # the memory is timed in picoseconds, and the page says at what (decided 2026-11-30)
-                self.assertIn("40 000 ps to a burst's first beat and 1 875 ps a beat", text)    # thin spaces, squeezed
+                if t != "majmul":
+                    self.assertIn("No entry of this task is proved.", text_of(rules))
+                # GEMM's memory is timed in picoseconds; majmul is a fixed-size noisy gate task.
+                if t in ("gemm", "gemm2"):
+                    self.assertIn("40 000 ps to a burst's first beat and 1 875 ps a beat", text)
+                else:
+                    self.assertIn("65,536 input pairs", text)
                 # none of the words that would claim a proof: no record, no leaderboard card, no route to submit one
                 # (since 2026-11-30 the page has a ranked page's layout and its numbers box, Under par included)
                 for word in ("Leaderboard", "Record", "record holder", "How to submit", "kernel-checked proof of the "
@@ -137,6 +176,10 @@ class ExplorePages(unittest.TestCase):
                 e = next(x for x in board["entries"] if x["name"] == name)
                 cells = [text_of(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
                 with self.subTest(entry=name):
+                    if t == "majmul":
+                        self.assertEqual(cells[1].replace(" ", "").replace(" ", ""), str(e["score"]["votes"]))
+                        self.assertEqual(cells[3].replace(" ", "").replace(" ", ""), str(e["score"]["depth"]))
+                        continue
                     self.assertTrue(cells[0].startswith(name), cells[0])
                     self.assertEqual("par" in cells[0].split(), bool(e.get("par")))
                     why = xb.stale_reason(e, xb.task_memory(t), xb.task_scoring(t).get("version"))
@@ -188,6 +231,11 @@ class ExplorePages(unittest.TestCase):
                 self.assertNotIn('id="plot"', page)                            # no card a ranked page has not
                 text = text_of(card)
                 self.assertTrue(text.startswith("Score"), text[:40])
+                if t == "majmul":
+                    self.assertIn("sum of gate arities", text)
+                    self.assertIn("score (votes)", card)
+                    self.assertIn("exact probability bounds over all 65,536 input pairs", text)
+                    continue
                 self.assertIn("unproved · composed · area × time per job · mm²·ms · lower is better", text)
                 self.assertIn('data-scale-toggle hidden', card)                     # the ranked card's switch
                 self.assertIn('<div class="chart-slot" id="over-time" data-hook="score-chart">', card)
@@ -262,6 +310,12 @@ class ExplorePages(unittest.TestCase):
             with self.subTest(task=t):
                 mine, cols = outline(page)
                 theirs, ranked_cols = outline(ranked)
+                if t == "majmul":
+                    self.assertEqual(mine, ["score"])
+                    self.assertEqual(cols, [["This task"], ["Exploration board", "At a glance", "Files"]])
+                    board = re.search(r'<section class="card[^"]*" id="board">(.*?)</section>', page, re.S).group(1)
+                    self.assertIn("every column: score, × par, depth", text_of(board))
+                    continue
                 self.assertEqual(mine, ["score"])                                  # the head, then the Score card
                 self.assertEqual(theirs[:1], ["score"])
                 self.assertEqual(cols, [["This task"], ["Exploration board", "At a glance", "Files"]])
@@ -438,7 +492,8 @@ class ExplorePages(unittest.TestCase):
                 for key, ext in (("sv", ".sv"), ("declare", ".json")):
                     with open(os.path.join(SVGOLF, e[key]), "rb") as fh:
                         self.assertEqual(self.read(f"explore/{t}/entries/{e['name']}{ext}", binary=True), fh.read())
-            for rel in ("task.json", "oracle.py", "env/tb.sv"):
+            rels = ("task.json", "oracle.py", "env/tb.sv") if t != "majmul" else ("task.json", "checker.py")
+            for rel in rels:
                 with open(os.path.join(SVGOLF, "tasks", t, rel), "rb") as fh:
                     self.assertEqual(self.read(f"explore/{t}/{rel}", binary=True), fh.read())
 
@@ -474,6 +529,10 @@ class ExplorePages(unittest.TestCase):
                 page = self.entry_html(t, e)
                 text = text_of(page)
                 with self.subTest(entry=e["name"]):
+                    if t == "majmul":
+                        self.assertIn("exact checker", text)
+                        self.assertNotIn("ASAP7", text)
+                        continue
                     parts, at = skeleton(page)
                     self.assertEqual(parts, mine_ranked)                       # the record page's parts, in its order
                     self.assertEqual(at, sorted(at))
@@ -484,8 +543,9 @@ class ExplorePages(unittest.TestCase):
                     who = e.get("player") or "the maintainers"
                     self.assertIn(f'<p class="head-sub">{who} on {t} · {dates[e["name"]][:10]}</p>', page)
                     tags = text_of(re.search(r'<p class="head-tags">(.*?)</p>', page).group(1))
+                    score_point = ", ".join(f"{k} = {v}" for k, v in xb.task_scoring(t)["params"].items())
                     for badge in ("exploration: unproved entries", f"entry {e['name']}", "ASAP7 · composed score",
-                                  "scored at LGE = 7"):                # LAT follows each entry's period
+                                  f"scored at {score_point}"):
                         self.assertIn(badge, tags)
                     self.assertIn("par, the plain design" if e.get("par") else "", tags)
                     tabs = re.findall(r'<nav class="tabs-nav" aria-label="sections of this page">(.*?)</nav>', page)[0]
@@ -514,15 +574,21 @@ class ExplorePages(unittest.TestCase):
                 page = self.entry_html(t, e)
                 cards = re.findall(r'<section class="mcard[^"]*" aria-labelledby="h-(\w+)">(.*?)</section>', page, re.S)
                 with self.subTest(entry=e["name"]):
+                    if t == "majmul":
+                        self.assertIn(str(sc["votes"]), text_of(page).replace(" ", "").replace("\u202f", ""))
+                        self.assertIn(f"depth {sc['depth']}", text_of(page))
+                        continue
                     self.assertEqual([k for k, _ in cards], ["area", "time", "score"])
                     c = {k: text_of(v) for k, v in cards}
                     area, time = sc["area_e5um2"], sc["cycles"] * sc["period_ps"]
                     self.assertTrue(c["area"].startswith(f"Area {area / 1e11:.3f} mm²"), c["area"])
                     self.assertIn(" ".join((build.grouped(build.lb.fmt_um2_e5(area)) + " µm² exactly").split()),
                                   c["area"])
-                    self.assertIn(f"{sc['sram_area_um2'] / sc['area_um2'] * 100:.1f}% of it on-chip memory", c["area"])
+                    if "sram_area_um2" in sc:
+                        self.assertIn(f"{sc['sram_area_um2'] / sc['area_um2'] * 100:.1f}% of it on-chip memory", c["area"])
                     self.assertTrue(c["time"].startswith(f"Performance · time {time / 1e9:.2f} ms"), c["time"])
-                    self.assertIn(" ".join(f"cycles × {build.thin(sc['period_ps'])} ps per job".split()), c["time"])
+                    cycle_word = "cycle" if t == "majmul" and sc["cycles"] == 1 else "cycles"
+                    self.assertIn(" ".join(f"{cycle_word} × {build.thin(sc['period_ps'])} ps per job".split()), c["time"])
                     self.assertTrue(c["score"].startswith(f"Score · area × time {xb.mm2ms(e):.2f} mm²·ms"), c["score"])
                     for k, v in cards:
                         if e.get("par"):
@@ -586,8 +652,10 @@ class ExplorePages(unittest.TestCase):
                     self.assertIn('href="../index.html#what-the-check-does-not-show"', banner)
                     if t == "gemm":
                         self.assertIn("checked by simulation at (LGE = 2, LAT = 3)", text_of(banner))
-                    else:
+                    elif t == "gemm2":
                         self.assertIn("checked by simulation at (LGE = 2, LGR = 0, LAT = 3)", text_of(banner))
+                    else:
+                        self.assertIn("checked by simulation at all 65,536 input pairs", text_of(banner))
                     self.assertNotIn("PROVED", text_of(banner))
                     self.assertIn(f'download="{os.path.basename(e["sv"])}"', pane)
                     self.assertIn(f"{os.path.basename(e['declare'])} (the declaration: the cycle formula and the "
@@ -747,6 +815,7 @@ class ExplorePages(unittest.TestCase):
         self.assertNotIn('href="tasks/gemm/index.html"', latest)
         self.assertIn('href="explore/gemm/index.html"', latest)
         self.assertIn('href="explore/gemm2/index.html"', latest)
+        self.assertIn('href="explore/majmul/index.html"', latest)
         self.assertFalse(os.path.exists(os.path.join(self.out, "tasks", "gemm")))           # no page among the tasks' pages
 
     def test_the_weights_traffic_and_the_small_job_stand_beside_the_score(self):

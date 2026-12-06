@@ -77,7 +77,10 @@ def explore_entries():
             with open(os.path.join(d, name), encoding="utf-8") as fh:
                 board = json.load(fh)
             with open(os.path.join(SVGOLF, "tasks", board["task"], "task.json"), encoding="utf-8") as fh:
-                params = json.load(fh)["scoring"]["params"]
+                task = json.load(fh)
+            params = (task.get("scoring") or {}).get("params")
+            if params is None:
+                continue
             for e in board["entries"]:
                 out[e["sv_sha256"]] = (board["task"], params, os.path.join(SVGOLF, e["sv"]))
     return out

@@ -212,7 +212,25 @@ def fmt_int(n):
     return f"{n:,}".replace(",", " ")
 
 
-def score_text(lbx, e):
+def score_spec(t):
+    return (t.task.get("explore") or {}).get("score") or {}
+
+
+def custom_score(t):
+    return bool(score_spec(t).get("field"))
+
+
+def score_label(t):
+    return score_spec(t).get("label", "composed score")
+
+
+def score_unit(t):
+    return score_spec(t).get("unit", "mm²·ms per job")
+
+
+def score_text(lbx, e, t=None):
+    if t is not None and custom_score(t):
+        return fmt_int(e["score"][score_spec(t)["field"]])
     return f"{lbx.mm2ms(e):.2f}"
 
 
@@ -261,6 +279,11 @@ def abc_mark(lbx, e):
 UNDER_DEVELOPMENT_NOTE = "The rules and scored job may still change; entries may be re-scored."
 
 
+def development_note(t):
+    return ("The rules and exact checker may still change; entries may be re-scored."
+            if custom_score(t) else UNDER_DEVELOPMENT_NOTE)
+
+
 def status_badge(task=None):
     if task and task.get("under_development"):
         return (page.badge("exploration: unproved entries", "draft") + " "
@@ -290,15 +313,17 @@ def card_html(lbx, t, here, rel_link):
             f'<h3>{page.link(rel_link(here, t.page), esc(t.title))}</h3>'
             + (f"<p>{esc(t.subtitle)}</p>" if t.subtitle else "")
             + f'<div class="tags">{status_badge(t.task)}</div>'
-            + (f'<p class="small muted">{esc(UNDER_DEVELOPMENT_NOTE)}</p>' if t.task.get("under_development") else "")
+            + (f'<p class="small muted">{esc(development_note(t))}</p>' if t.task.get("under_development") else "")
             + f'{number}</li>')
 
 
-def factors(e):
+def factors(e, t=None):
     """An entry's score as its two factors, as a ranked board writes a score's ('460.4 µm² × 2.60 ns'): its area and
     its time per job, cycles × period ('3.169 mm² × 7.58 ms'; the cycles and the period are in the every-column
     table)."""
     s = e["score"]
+    if t is not None and custom_score(t):
+        return f"depth {fmt_int(s.get('depth', 0))}"
     return f"{fmt_area(s['area_um2'])} mm² × {s['cycles'] * s['period_ps'] / 1e9:.2f} ms"
 
 
@@ -311,6 +336,8 @@ def shown(e):
     memory holds every matrix (gemm2) records `traffic` instead: the bits the scored job's second run moved and the
     times each matrix went through the port."""
     s = e["score"]
+    if "votes" in s:
+        return None, None
     traffic = small = None
     if isinstance(s.get("weight_beats"), int) and s.get("params") and s.get("job"):
         bits = s["weight_beats"] * (16 << s["params"]["LGE"])
@@ -367,8 +394,17 @@ def numbers_html(lbx, t, notes=False):
     if not b or not p:
         return ""
     href = f"#{SCORE_TERMS_TEXT}" if notes else None
-    who = b.get("player") or b["name"]
     under = under_par(lbx, t)
+    if custom_score(t):
+        return page.stats([
+            page.Stat("Par", score_text(lbx, p, t), unit=score_unit(t),
+                      note=f"{p['name']} · depth {fmt_int(p['score'].get('depth', 0))}" if notes else None,
+                      label_href=href),
+            page.Stat("Best entry", score_text(lbx, b, t), unit=score_unit(t),
+                      note=f"{b['name']} · depth {fmt_int(b['score'].get('depth', 0))}" if notes else None,
+                      label_href=href),
+            page.Stat("Under par", pct(under), kind="good" if under > 0 else None, label_href=href)])
+    who = b.get("player") or b["name"]
     mark = stale_mark(lbx, t, b)
     return page.stats([
         page.Stat("Par", score_text(lbx, p), unit="mm²·ms", note=f"{p['name']} · {factors(p)}" if notes else None,
@@ -402,12 +438,12 @@ def board_html(lbx, t, here, rel_link, writeups=()):
                                      f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
                                                                                        if when else "")
                                      + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e),
-                                     score_text(lbx, e), esc(factors(e)), v / worst, "par"))
+                                     score_text(lbx, e, t), esc(factors(e, t)), v / worst, "par"))
             continue
         name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
         if not lbx.is_ranked(e):                          # listed after the ranked rows, with no rank and its reason
             when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + unranked_mark(lbx, e)
-            out.append(page.BoardRow("–", name + title, when + shown_html(e), score_text(lbx, e), esc(factors(e)),
+            out.append(page.BoardRow("–", name + title, when + shown_html(e), score_text(lbx, e, t), esc(factors(e, t)),
                                      v / worst, None))
             continue
         k += 1
@@ -415,7 +451,7 @@ def board_html(lbx, t, here, rel_link, writeups=()):
             rank, prev = k, v
         lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
         when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e)
-        out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e), esc(factors(e)), v / worst, lead))
+        out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e, t), esc(factors(e, t)), v / worst, lead))
     said = SHOWN_NOTE_TRAFFIC if any(isinstance(e["score"].get("traffic"), dict) for e in rows) else SHOWN_NOTE
     note = f'<p class="fine" id="shown-note">{esc(said)}</p>' if any(any(shown(e)) for e in rows) else ""
     return page.board(out) + note + par_script_note(lbx, t) + board_table_html(lbx, t, here, rel_link, writeups)
@@ -452,9 +488,17 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
         title = page.link(rel_link(here, entry_page_path(t, e)), esc(e["title"]))
         by = (f" · by {esc(e['player'])}" if "player" in e else "") + abc_mark(lbx, e)
         by += stale_mark(lbx, t, e) + unranked_mark(lbx, e)
-        body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
-                     f"<strong>{score_text(lbx, e)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
-                     fmt_int(s["period_ps"])])
+        if custom_score(t):
+            body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
+                         f"<strong>{score_text(lbx, e, t)}</strong>", rel, fmt_int(s["depth"])])
+        else:
+            body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
+                         f"<strong>{score_text(lbx, e, t)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
+                         fmt_int(s["period_ps"])])
+    if custom_score(t):
+        return page.details("every column: score, × par, depth", page.table(
+            ["entry", f"{score_label(t)}, {score_unit(t)}", "× par", "depth"], body,
+            numeric=(1, 2, 3), stack=True))
     return page.details("every column: score, × par, area, cycles per job, period", page.table(
         ["entry", "score, mm²·ms per job", "× par", "area, mm²", "cycles per job", "period, ps"], body,
         numeric=(1, 2, 3, 4, 5), stack=True) + par_script_note(lbx, t).replace(' id="par-script"', ""))
@@ -478,6 +522,15 @@ def score_point(lbx, t, e, here, rel_link, writeups):
     s = e["score"]
     when = t.entered[e["name"]]
     kind = "par" if e.get("par") else (f"entry by {e['player']}" if "player" in e else "entry")
+    if custom_score(t):
+        tip = [f"{e['title']} · {e['name']}", f"{kind} · {when}",
+               f"Score: {score_text(lbx, e, t)} {score_unit(t)}", f"Depth: {fmt_int(s['depth'])}",
+               "unproved · exact checker"]
+        value = lbx.score_value(e)
+        return {"id": e["name"], "kind": "reference" if e.get("par") else "record", "date": when,
+                "value": value, "score": value, "tip": tip,
+                "href": rel_link(here, entry_target(t, e, writeups)), "brief": f"{e['title']} · {e['name']}",
+                "attrs": {"id": e["name"], "entry": e["name"], **({"player": e["player"]} if "player" in e else {})}}
     tip = [f"{e['title']} · {e['name']}", f"{kind} · {when}", f"Score: {score_text(lbx, e)} {SCORE_UNIT}",
            f"Area: {fmt_area(s['area_um2'])} mm²", f"Time per job: {s['cycles'] * s['period_ps'] / 1e9:.3f} ms",
            "unproved · composed"]
@@ -492,6 +545,15 @@ def score_note(t, here, rel_link, charts):
     ids, which the numbers' labels link): the build the numbers are made with, how the score is composed and what the
     check does not show; then the definitions of the score, Par, Best entry and Under par, which say that the score
     is composed and every entry unproved."""
+    if custom_score(t):
+        spec = score_spec(t)
+        direction = "lower is better" if spec.get("lower_is_better", True) else "higher is better"
+        terms = (f"<strong>{esc(spec['label'])}</strong> is the declared score in {esc(spec['unit'])}; {direction}. "
+                 f"Ties break by {esc(spec.get('tie_break', 'the declared tie-break'))}. "
+                 f"The check is {esc((t.task.get('explore') or {}).get('check', 'the task checker'))}. "
+                 "Every entry is unproved.")
+        return page.details("What the score, Par, Best entry and Under par mean",
+                            f'<p id="{SCORE_TERMS_TEXT}">{terms}</p>', cls="note", id_="score-terms")
     line = ('<p class="small score-links">Composed with '
             + page.link(rel_link(here, f"rules.html#{charts.rating_anchor}"), f"Yosys {esc(charts.yosys())}")
             + "\u00a0· " + page.link("#scoring", "How the score is composed")
@@ -522,13 +584,16 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
         return ""
     par = lbx.par_entry(t.board)
     pts = [score_point(lbx, t, e, here, rel_link, writeups) for e in entries]
-    line = ({"value": lbx.mm2ms(par), "label": f"par: {par['name']}, {score_text(lbx, par)} {SCORE_UNIT}",
+    line = ({"value": lbx.score_value(par) if custom_score(t) else lbx.mm2ms(par),
+             "label": f"par: {par['name']}, {score_text(lbx, par, t)} {score_unit(t) if custom_score(t) else SCORE_UNIT}",
              "note": "unproved"} if par and par["name"] in t.entered else None)
     note = score_note(t, here, rel_link, charts)
     slot = charts.score_slot(
-        pts, par=line, unit=SCORE_UNIT, value_fmt=lambda v: f"{v:.2f}",
+        pts, par=line, unit=score_unit(t) if custom_score(t) else SCORE_UNIT,
+        value_fmt=(lambda v: f"{int(v):,}" if custom_score(t) else f"{v:.2f}"),
         until=max([p["date"] for p in pts] + [charts.as_of() or ""]),
-        title=f"{t.name}: the score of each entry by date, unproved and composed",
+        title=(f"{t.name}: the score of each entry by date, unproved and exact checker"
+               if custom_score(t) else f"{t.name}: the score of each entry by date, unproved and composed"),
         desc_tail="The same entries as numbers: the exploration board under the chart.",
         legend=charts.legend_html({p["kind"] for p in pts}, front="the best score so far", par=bool(line),
                                   words={"record": "entry (unproved)",
@@ -537,12 +602,15 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
     if slot is None:
         return ""
     return page.card(slot, tag="section", id_="score", title_html="Score",
-                     actions_html='<span class="label">unproved · composed · area × time per job · '
-                                  f'<span class="nocase">mm²·ms</span> · lower is better</span>{charts.scale_toggle()}')
+                     actions_html=(f'<span class="label">unproved · {esc(score_label(t))} · '
+                     f'<span class="nocase">{esc(score_unit(t))}</span> · lower is better</span>'
+                                   if custom_score(t) else '<span class="label">unproved · composed · area × time per job · '
+                                  f'<span class="nocase">mm²·ms</span> · lower is better</span>')
+                     + charts.scale_toggle())
 
 def point_text(t):
     """The scoring point, as a ranked page's badge says it ("scored at LGE = 7"; LAT follows each entry's period)."""
-    return ", ".join(f"{k} = {v}" for k, v in t.task["scoring"]["params"].items())
+    return ", ".join(f"{k} = {v}" for k, v in t.task.get("scoring", {}).get("params", {}).items()) or "the declared task score"
 
 
 def notice_html(t, build_error):
@@ -562,6 +630,27 @@ def notice_html(t, build_error):
 
 def facts_html(t):
     task = t.task
+    if custom_score(t):
+        spec = score_spec(t)
+        point_params = [p.get("params", p) for p in (task.get("explore") or {}).get("points", [])]
+        pts = ", ".join("(" + ", ".join(f"{k} = {v}" for k, v in sorted(params.items())) + ")"
+                        for params in point_params if params)
+        rows = [(esc("top module"), code(task["top"])),
+                        (esc("gate set"), ", ".join(code(str(g)) for g in task["gates"])),
+                        (esc("score"), f"{esc(spec['label'])} in {esc(spec['unit'])}; lower is better; ties break by "
+                                      f"{esc(spec['tie_break'])}"),
+                        (esc("check"), esc((task.get("explore") or {}).get("check", "the task checker"))),
+                        (esc("input coverage"), esc(pts or "all 65,536 input pairs")),
+                        (esc("proof"), "none yet: every entry is unproved")]
+        req = task.get("requirements")
+        if isinstance(req, dict):
+            silent = req.get("silent_upper", "—")
+            if isinstance(silent, float):
+                silent = format(silent, ".0e").replace("e-0", "e-").replace("e+0", "e+")
+            flag = "1%" if req.get("flag_upper") == 0.01 else req.get("flag_upper", "—")
+            rows.insert(-1, (esc("requirements"),
+                             f"silent wrong product ≤ {silent}; flag raised ≤ {flag}"))
+        return page.dl(rows)
     sp, job = task["scoring"]["params"], task["scoring"]["job"]
     mem = task["scoring"].get("memory")
     scored_weights = "salted random weights" if t.name == "gemm2" else "identity weights"
@@ -600,11 +689,12 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
             dest = f"explore/{t.name}/entries/{e['name']}{ext}"
             site.copy(dest, "svgolf/" + e[key])
             site.task_pages.setdefault("svgolf/" + e[key], dest)
-        if "player" in e:
+        writeup_path = lbx.writeup_path(t.name, e["name"])
+        if "player" in e or os.path.isfile(writeup_path):
             # what the player wrote stays exempt from the internal markers, as a record's fields are
-            site.player_text.update([e["player"], *e.get("assisted_by", []), e.get("note") or ""])
-            path = lbx.writeup_path(t.name, e["name"])
-            src = "svgolf/" + os.path.relpath(path, lbx.SVGOLF).replace(os.sep, "/")
+            if "player" in e:
+                site.player_text.update([e["player"], *e.get("assisted_by", []), e.get("note") or ""])
+            src = "svgolf/" + os.path.relpath(writeup_path, lbx.SVGOLF).replace(os.sep, "/")
             try:
                 w_title, w_body = writeup.render(read_text(src), source=src)
             except ValueError as err:          # (collect's `problems` refuses a missing or malformed one first)
@@ -618,7 +708,8 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
     for rel, _, dest in docs:
         site.task_pages[f"{t.dir}/{rel}"] = dest
     for rel, label, dest in docs:
-        document_page(site, t, rel, label, dest, read_text, course)
+        document_page(site, t, rel, label, dest, read_text,
+                      "task-declared score" if custom_score(t) else course)
     text = read_text(readme)
     lines = text.split("\n")
     secs = {title: (start, end) for level, title, start, end in md.split_sections(text) if level in (2, 3)}
@@ -638,14 +729,18 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
         return site.render_md(body[:cut] if cut >= 0 else body, source=readme, here=here, first_line=2,
                               slugger=slugger).html
 
+    tags = [status_badge(t.task), page.badge("exact checker", "plain"),
+            page.badge(f"scored at {score_label(t)}", "plain"),
+            page.badge(f"unit: {score_unit(t)}", "plain")] if custom_score(t) else [
+                status_badge(t.task), page.badge("clocked, stream", "plain"),
+                page.badge(f"scored at {point_text(t)}", "plain"),
+                page.badge("ASAP7 · composed score", "plain")]
     head = page.page_head(
         crumbs_html=(f'<a href="{rel_link(here, "index.html")}"><span class="back" aria-hidden="true">‹</span>'
                      f"Tasks</a> / {esc(t.name)}"),
         title_html=f'{esc(t.title)} <span class="task-id">{code(t.name)}</span>',
         sub_html=esc(t.subtitle) if t.subtitle else None,
-        tags_html=" ".join([status_badge(t.task), page.badge("clocked, stream", "plain"),
-                            page.badge(f"scored at {point_text(t)}", "plain"),
-                            page.badge("ASAP7 · composed score", "plain")]),
+        tags_html=" ".join(tags),
         lead_html=('<div class="btn-row head-docs">' + "".join(
             page.button(rel_link(here, dest), esc(label), "quiet sm", arrow=True) for _, label, dest in docs)
             + "</div>") if docs else None,
@@ -659,22 +754,29 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
     # `figures`), drawn from the board's entries; here under the README's opening, where a ranked page has its statement
     designs = {e["sv_sha256"]: posixpath.basename(e["sv"]) for e in t.board["entries"]}
     figures = charts.figures(t, here, designs) if charts else ""
-    task_card = page.card((f'<p class="small muted">{esc(UNDER_DEVELOPMENT_NOTE)}</p>'
+    task_card = page.card((f'<p class="small muted">{esc(development_note(t))}</p>'
                            if t.task.get("under_development") else "")
                           + lead() + figures + open_secs + folded,
                           tag="article", id_="task", label_html="This task")
     board = page.card(
         board_html(lbx, t, here, rel_link, writeups), tag="section", id_="board",
         title_html="Exploration board", flush=True,
-        actions_html='<span class="label">unproved · composed · by score</span>',
-        foot_html=('<div class="legend-row"><span>score: area × time per job (cycles × period), mm²·ms</span>'
+        actions_html=(f'<span class="label">unproved · {esc(score_label(t))} · by score</span>'
+                      if custom_score(t) else '<span class="label">unproved · composed · by score</span>'),
+        foot_html=(('<div class="legend-row"><span>score: sum of gate arities, votes; lower is better</span>'
+                    '<span class="lg-par">par</span></div>'
+                    '<p class="small">Not a leaderboard: no entry here has a proof. The checker computes the stated '
+                    'probability bounds exactly for all 65,536 input pairs; only the checker program itself lacks a Lean proof.'
+                    f' ({page.link("#what-the-check-does-not-show", "what it does not show")}).</p>')
+                   if custom_score(t) else
+                  ('<div class="legend-row"><span>score: area × time per job (cycles × period), mm²·ms</span>'
                    '<span class="lg-par">par</span></div>'
                    '<p class="small">Not a leaderboard: no entry here has a proof. Each passed the simulation check, '
                    f'which a wrong design can pass too ({page.link("#what-the-check-does-not-show", "what it does not show")}). '
                    "The cycles per job were measured by running the scored job with salted random weights, the memory timed "
                    "at each entry's period; the area and the period are composed from the modules: no wires, no clock "
                    "tree "
-                   f'({page.link("#scoring", "how the score is composed")}).</p>'))
+                   f'({page.link("#scoring", "how the score is composed")}).</p>')))
     facts = page.card(facts_html(t), id_="facts", label_html="At a glance")
     files = page.card('<div class="btn-row">'
                       + "".join(page.button(rel_link(here, dest), esc(posixpath.basename(rel)), "quiet sm",
@@ -688,4 +790,4 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
             + f'<div class="split"><div class="col">{task_card}</div><div class="col">{board}{facts}{files}</div></div>')
     site.page(here, f"{t.title} ({t.name})", body, scripts=("charts.js",) if score else (), scores=True,
               description=f"svGolf exploration task {t.name}: {t.title}. {t.subtitle} Entries are unproved.",
-              course=course)
+              course=("task-declared score" if custom_score(t) else course))
