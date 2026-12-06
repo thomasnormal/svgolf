@@ -1,0 +1,58 @@
+{
+ "task": "majmul",
+ "version": 1,
+ "entries": [
+  {
+   "name": "par",
+   "title": "uniform MAJ9 baseline",
+   "note": "Exact all-input checker PASS; omitted flag is the fixed clear pair.",
+   "par": true,
+   "proved": false,
+   "sv": "tasks/majmul/reference/par.net",
+   "declare": "tasks/majmul/reference/par.json",
+   "sv_sha256": "c9c6a1b3841e2ae0b2f28e16bdf2498682124ced4d316179fda98dbdc9f89f92",
+   "declare_sha256": "268a3a29978804e0783aa6c3b93861a5d2fc144417e51f5302a475849f342d10",
+   "score": {"label": "sum of gate arities", "votes": 3915, "depth": 19},
+   "checked": {"description": "exact probability bounds over all 65,536 input pairs"}
+  },
+  {
+   "name": "simple_flagged",
+   "title": "simple flagged array",
+   "note": "Exact all-input checker PASS; regular dual-rail array and monotone collector.",
+   "par": false,
+   "proved": false,
+   "sv": "tasks/majmul/reference/simple_flagged.net",
+   "declare": "tasks/majmul/reference/simple_flagged.json",
+   "sv_sha256": "c34d0898842649e430c76dfbd8196fbffb0267327511830b7ae5b684bd182d29",
+   "declare_sha256": "e12611df9cc9a1d0008077b65eb8fa88be044376ce799e19b7d3c09d6208e2c0",
+   "score": {"label": "sum of gate arities", "votes": 3966, "depth": 33},
+   "checked": {"description": "exact probability bounds over all 65,536 input pairs"}
+  },
+  {
+   "name": "dadda_maj5_hybrid",
+   "title": "Dadda MAJ5 hybrid",
+   "note": "Dadda-style MAJ5 compressor; product bundles vote the partial products and the omitted flag is the fixed clear pair.",
+   "par": false,
+   "proved": false,
+   "sv": "tasks/majmul/reference/dadda_maj5_hybrid.net",
+   "declare": "tasks/majmul/reference/dadda_maj5_hybrid.json",
+   "sv_sha256": "bfa958a39f4bad1e17fbe000a951e1bd30161531c2c58374d8fc669954e4d977",
+   "declare_sha256": "fb96da3a4f71e19e47cf845f481c529cd4727126a998bd6ae0af9c591863c8bd",
+   "score": {"label": "sum of gate arities", "votes": 3621, "depth": 19},
+   "checked": {"description": "exact probability bounds over all 65,536 input pairs"}
+  },
+  {
+   "name": "balanced_maj5_array",
+   "title": "Balanced MAJ5 array",
+   "note": "Balanced MAJ5 partial-product array; product bundles vote redundancy and a dual-rail collector flags disagreement.",
+   "par": false,
+   "proved": false,
+   "sv": "tasks/majmul/reference/balanced_maj5_array.net",
+   "declare": "tasks/majmul/reference/balanced_maj5_array.json",
+   "sv_sha256": "8a5971046038d0a550546fde3abbc904b7ee630708be083681cdc6df336c8748",
+   "declare_sha256": "76d74815e03244b28f4b5fc643e61923bbe81220bafbd91d57d35f4d9befe46b",
+   "score": {"label": "sum of gate arities", "votes": 2622, "depth": 33},
+   "checked": {"description": "exact probability bounds over all 65,536 input pairs"}
+  }
+ ]
+}

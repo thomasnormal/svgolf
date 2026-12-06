@@ -349,6 +349,13 @@ class Repository(unittest.TestCase):
                           for e in task.get("entries", [])}
                 for e in board["entries"]:
                     self.assertIn((os.path.normpath(e["sv"]), os.path.normpath(e["declare"])), listed)
+                    if "votes" in e["score"]:
+                        self.assertEqual(e["score"]["label"], "sum of gate arities")
+                        self.assertIsInstance(e["score"]["votes"], int)
+                        self.assertIsInstance(e["score"]["depth"], int)
+                        self.assertEqual(e["checked"]["description"],
+                                         "exact probability bounds over all 65,536 input pairs")
+                        continue
                     memory = task["scoring"].get("memory")
                     if memory and not xb.is_stale(e, memory, task["scoring"].get("version")):  # LAT follows the period
                         want = dict(task["scoring"]["params"], LAT=-(-memory["tlat_ps"] // e["score"]["period_ps"]))

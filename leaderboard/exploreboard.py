@@ -214,6 +214,17 @@ def writeup_path(task, name, board_dir=None):
     return os.path.join(board_dir or BOARD_DIR, "writeups", task, f"{name}.html")
 
 
+def reference_writeups(task, root=None):
+    """Whether a task explicitly supplies writeups for maintainer-owned board entries."""
+    path = os.path.join(root or SVGOLF, "tasks", task, "task.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    return bool((data.get("explore") or {}).get("reference_writeups"))
+
+
 def _leaderboard():
     """leaderboard.py as a module (its writeup checks), loaded by path as the tests load it."""
     spec = importlib.util.spec_from_file_location("svgolf_leaderboard_for_exploreboard",
@@ -264,11 +275,15 @@ def abc_script_of(entry):
 def score_value(entry):
     """The composed score of an entry, exactly: area (1e-5 um^2) x cycles x period (ps). Lower is better."""
     s = entry["score"]
+    if "votes" in s:
+        return s["votes"]
     return s["area_e5um2"] * s["cycles"] * s["period_ps"]
 
 
 def mm2ms(entry):
     """The composed score in mm^2 * ms per job (for display)."""
+    if "votes" in entry["score"]:
+        return score_value(entry)
     return score_value(entry) / 1e5 / 1e6 / 1e9
 
 
@@ -452,9 +467,14 @@ def problems(task, board_dir=None, root=None):
         if e["name"] in seen:
             bad.append(f"{task}: entry {e['name']} twice")
         seen.add(e["name"])
-        if e.get("proved") is not False or (e.get("score") or {}).get("label") != "composed":
-            bad.append(f"{task}: entry {e['name']} must be unproved with a composed score")
-        if (e.get("score") or {}).get("cycles_measured") != (e.get("score") or {}).get("cycles"):
+        if e.get("proved") is not False:
+            bad.append(f"{task}: entry {e['name']} must be unproved")
+        if (e.get("score") or {}).get("label") not in ("composed", "sum of gate arities"):
+            bad.append(f"{task}: entry {e['name']} has an unsupported score label")
+        if "votes" in (e.get("score") or {}):
+            if not isinstance(e["score"].get("votes"), int) or not isinstance(e["score"].get("depth"), int):
+                bad.append(f"{task}: entry {e['name']}: votes and depth must be integers")
+        if "votes" not in (e.get("score") or {}) and (e.get("score") or {}).get("cycles_measured") != (e.get("score") or {}).get("cycles"):
             bad.append(f"{task}: entry {e['name']}: its cycles are not the measured count of the scored job (check it "
                        "again and `add` the new result)")
         for key in ("sv", "declare"):
@@ -493,7 +513,12 @@ def problems(task, board_dir=None, root=None):
             elif name in waiting:
                 bad += [f"{task}: writeups/{task}/{f} (a pending entry): {p}"
                         for p in writeup_form_problems(os.path.join(wdir, f), root)]
-            elif "player" not in rows[name]:
+            elif name not in rows:
+                bad.append(f"{task}: writeups/{task}/{f} is the writeup of no board entry")
+            elif "player" in rows[name] or reference_writeups(task, root):
+                bad += [f"{task}: writeups/{task}/{f}: {p}"
+                        for p in writeup_form_problems(os.path.join(wdir, f), root)]
+            else:
                 bad.append(f"{task}: writeups/{task}/{f} is the writeup of no player's entry")
     return bad
 

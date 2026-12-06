@@ -63,5 +63,23 @@
    "entered": "2026-12-03T13:00:25Z",
    "from": "add"
   }
+ },
+ "majmul": {
+  "par": {
+   "entered": "2026-12-06T14:10:50Z",
+   "from": "history"
+  },
+  "simple_flagged": {
+   "entered": "2026-12-06T14:10:50Z",
+   "from": "history"
+  },
+  "dadda_maj5_hybrid": {
+   "entered": "2026-12-06T14:10:50Z",
+   "from": "history"
+  },
+  "balanced_maj5_array": {
+   "entered": "2026-12-06T14:10:50Z",
+   "from": "history"
+  }
  }
 }
