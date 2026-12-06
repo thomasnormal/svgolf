@@ -1,0 +1,3 @@
+width 8
+g = MAJ3 1*2 0
+out 0 = g

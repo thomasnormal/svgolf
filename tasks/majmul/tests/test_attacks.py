@@ -1,0 +1,54 @@
+import unittest
+from pathlib import Path
+
+from tasks.majmul.checker import check, validate_netlist
+from tasks.majmul.netlist import Netlist
+from tasks.majmul.model import make_variant
+
+ROOT = Path(__file__).parent / "attacks"
+PAR = Path(__file__).parents[1] / "reference" / "par.net"
+
+
+class SoundnessAttacks(unittest.TestCase):
+    def test_wrong_output_is_caught_exhaustively(self):
+        result = check(str(ROOT / "sampled_wrong.net"), max_inputs=256)
+        self.assertFalse(result["verdict"]["functional"])
+
+    def test_single_fault_escape_is_not_ignored(self):
+        result = check(str(ROOT / "weak_output.net"), tight=True, max_inputs=64)
+        self.assertGreater(result["bounds"]["single"]["escaped"], 0)
+        self.assertFalse(result["verdict"]["silent"])
+
+    def test_constant_raised_flag_is_refused(self):
+        result = check(str(ROOT / "raised_constant.net"), max_inputs=64)
+        self.assertFalse(result["verdict"]["functional"])
+
+    def test_constant_clear_flag_does_not_hide_errors(self):
+        result = check(str(ROOT / "weak_clear.net"), max_inputs=64)
+        self.assertGreater(result["bounds"]["tree"]["silent_ub"], 0)
+
+    def test_structural_attacks_are_refused(self):
+        for name in ("unlisted.net", "not_gate.net", "loop.net", "even_bundle.net", "bad_flag.net",
+                     "single_flag.net", "bad_repeat.net", "undriven.net"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    validate_netlist(str(ROOT / name))
+
+    def test_constant_padding_is_evaluated_at_actual_margin(self):
+        nl = Netlist.parse((ROOT / "constant_padding.net").read_text())
+        variant = make_variant("R0")
+        self.assertEqual(nl.gates()[0].ins, [("1", 2), ("0", 1)])
+        self.assertLess(variant.p("MAJ3", 3), variant.p("MAJ3", 1))
+
+    def test_sampled_designs_still_get_all_requested_inputs(self):
+        result = check(str(ROOT / "sampled_wrong.net"), max_inputs=256)
+        self.assertEqual(result["functional"]["total"], 256)
+
+    def test_monte_carlo_lucky_design_is_still_over_bound(self):
+        result = check(str(ROOT / "monte_lucky.net"), tight=True, max_inputs=64)
+        self.assertTrue(result["verdict"]["functional"])
+        self.assertFalse(result["verdict"]["silent"])
+
+
+if __name__ == "__main__":
+    unittest.main()
