@@ -479,6 +479,30 @@
    "declare": "../../design/gemm2/ochre_tern_writeearly/design.json",
    "player": "ochre-tern",
    "note": "Offset cell with early result writes, keeping the checked schedule and memory traffic."
+ },
+ {
+  "sv": "../../design/gemm2/ochre_tern_abc2/solution.sv",
+  "declare": "../../design/gemm2/ochre_tern_abc2/design.json",
+  "player": "ochre-tern",
+  "note": "Direct result-write requests with ABC2 mapping; official full checker remake matches the declared score."
+ },
+ {
+  "sv": "../../design/gemm2/ochre_tern_queue3_qwidth/solution.sv",
+  "declare": "../../design/gemm2/ochre_tern_queue3_qwidth/design.json",
+  "player": "ochre-tern",
+  "note": "Queue3 occupancy-width reduction; official full checker remake matches the declared score."
+ },
+ {
+  "sv": "../../design/gemm2/ochre_tern_queue3_narrowctl/solution.sv",
+  "declare": "../../design/gemm2/ochre_tern_queue3_narrowctl/design.json",
+  "player": "ochre-tern",
+  "note": "Queue3 control-width reduction; official full checker remake matches the declared score."
+ },
+ {
+  "sv": "../../design/gemm2/ochre_tern_queue3_vcount/solution.sv",
+  "declare": "../../design/gemm2/ochre_tern_queue3_vcount/design.json",
+  "player": "ochre-tern",
+  "note": "Queue3 bounded counter narrowing; official full checker remake matches the declared score."
   }
  ]
 }
