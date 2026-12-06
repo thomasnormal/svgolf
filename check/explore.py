@@ -402,7 +402,8 @@ def build(work, tag, point, sources, tb, depth, timeout=900, netlist=False, hold
     `explore`): the environment's top (`tb_top`) and netlist switch (`netlist_define`); `oracle`: its
     `tb_build_params` when it has them (gemm2; gemm's are MEMBEATS, XSEGS, MAXSTALL, HOLD_BEATS); `includes`: more
     directories on the include path (task.json `explore.include`)."""
-    vl = postsynth.verilator_info()[0]
+    vl, _, vl_root = postsynth.verilator_info()
+    vl_tree = os.path.dirname(os.path.dirname(vl_root))
     cxx = postsynth.cxx_path()
     make = postsynth.tool("make")
     d = os.path.join(work, f"{tag}_vl")
@@ -431,10 +432,11 @@ def build(work, tag, point, sources, tb, depth, timeout=900, netlist=False, hold
     vspec = mspec = None
     if sandbox.policy().active:
         env = sandbox.tool_env(d, {"OBJCACHE": "", "LC_ALL": "C", "CXX": cxx})
-        reads = ([os.path.abspath(s) for s in sources] + [os.path.abspath(tb), os.path.dirname(os.path.abspath(tb)), d]
+        reads = ([os.path.abspath(s) for s in sources] + [os.path.abspath(tb), os.path.dirname(os.path.abspath(tb)), d,
+                 vl_root, vl_tree]
                  + ([os.path.abspath(package)] if package else []) + incs[1:])
         vspec = sandbox.tool_spec([vl], read=reads, write=[d], label="verilator")
-        mspec = sandbox.tool_spec([make, cxx], read=[d], write=[d], label="make (C++ build)")
+        mspec = sandbox.tool_spec([make, cxx], read=[d, vl_root, vl_tree], write=[d], label="make (C++ build)")
     note = {} if note is None else note
     try:
         t0 = time.time()

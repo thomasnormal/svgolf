@@ -309,7 +309,8 @@ def config(task):
 
 
 def tool(name):
-    p = shutil.which(name)
+    override = os.environ.get("SVGOLF_VERILATOR") if name == "verilator" else None
+    p = override or shutil.which(name)
     if not p:
         raise InfraError(f"`{name}` is not on PATH (the postsynth stage needs Verilator 5, a C++ "
                          "compiler and make; Yosys is the rating build, score/yosys_wasm.py)")
@@ -1359,7 +1360,8 @@ def vl_build(srcs, top, params, ins, outs, work, tag, timeout, rtl=False, harnes
     generated harness): a failure there says the toolchain is broken or out of
     resources, not that the design is wrong, so it raises InfraError.
     Returns (exe, seconds, None) on success."""
-    vl = verilator_info()[0]
+    vl, _, vl_root = verilator_info()
+    vl_tree = os.path.dirname(os.path.dirname(vl_root))
     cxx = cxx_path()
     make = tool("make")
     d = os.path.join(work, f"{tag}_vl")
@@ -1379,9 +1381,9 @@ def vl_build(srcs, top, params, ins, outs, work, tag, timeout, rtl=False, harnes
     vspec = mspec = None
     if sandbox.policy().active:        # the translator and the C++ build read the sources, write `d`
         env = sandbox.tool_env(d, {"OBJCACHE": "", "LC_ALL": "C", "CXX": cxx})
-        reads = [os.path.abspath(x) for x in srcs] + [d]
+        reads = [os.path.abspath(x) for x in srcs] + [d, vl_root, vl_tree]
         vspec = sandbox.tool_spec([vl], read=reads, write=[d], label="verilator")
-        mspec = sandbox.tool_spec([make, cxx], read=[d], write=[d], label="make (C++ build)")
+        mspec = sandbox.tool_spec([make, cxx], read=[d, vl_root, vl_tree], write=[d], label="make (C++ build)")
     t0 = time.time()
     try:
         c = run_group(cmd, timeout, spec=vspec, label="verilator", env=env, cwd=d)
