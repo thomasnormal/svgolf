@@ -35,9 +35,10 @@ pairs and does not need network access. The first run automatically compiles `tr
 compiler (`g++` or equivalent) is also required; later runs reuse that binary while its source is unchanged.
 The checker reports its measured seconds in the JSON result and uses disjoint
 worker ranges. Full checks can take many minutes or longer, depending on the
-reference and the machine; see `outbox/CHECKER-COST.md` for the cost model and
-the measured fresh-clone timings. If a run reaches the time limit, rerun with
-fewer inputs while developing and then retry the full command before submitting.
+reference and the machine; the accompanying checker-cost report gives the cost
+model and measured fresh-clone timings. If a run reaches the time limit, rerun
+with fewer inputs while developing and then retry the full command before
+submitting.
 
 Write a plain-text netlist in the format below and run `python3.12 checker.py DESIGN.net` from
 this directory. For a full result with a useful final line, run:
