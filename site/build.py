@@ -7436,14 +7436,21 @@ def entry_page(site, xt, e):
     else:
         points = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("points") or [])
     netlist = ", ".join(f"({point_words(p, s.t)})" for p in ch.get("netlist_points") or [])
+    if "votes" in e.get("score", {}):
+        check_line = (f"checked by guaranteed probability upper bounds for {esc(points)}, without sampling; "
+                      "the checker program itself has no Lean proof: " + page.link(
+                          rel_link(here, xt.page + "#what-the-check-does-not-show"),
+                          "what the check does not show"))
+    else:
+        check_line = (f"checked by simulation at {esc(points)}" + (f", the gate netlist at {esc(netlist)}"
+                                                                    if netlist else "")
+                      + "; a wrong design can pass it: " + page.link(
+                          rel_link(here, xt.page + "#what-the-check-does-not-show"),
+                          "what the check does not show"))
     banner = (f'<p class="proof-line">{page.badge("unproved", "draft")} '
               + " · ".join([f'{page.link(rel_link(here, xt.page + "#task"), "the task")} has no statement yet: '
                             "nothing is proved",
-                            f"checked by simulation at {esc(points)}" + (f", the gate netlist at {esc(netlist)}"
-                                                                          if netlist else ""),
-                            "a wrong design can pass it: " + page.link(rel_link(here, xt.page
-                                                                                 + "#what-the-check-does-not-show"),
-                                                                        "what the check does not show")])
+                            check_line])
               + "</p>")
     sources = sources_card(s, sv_text, "", sv_name, "", "svgolf/" + e["sv"], "", 0, [(base + ".sv", "download")],
                            folded=(f"{code(decl_name)} (the declaration: the cycle formula and the layout)",

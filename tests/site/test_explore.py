@@ -666,7 +666,10 @@ class ExplorePages(unittest.TestCase):
                     elif t == "gemm2":
                         self.assertIn("checked by simulation at (LGE = 2, LGR = 0, LAT = 3)", text_of(banner))
                     else:
-                        self.assertIn("checked by simulation at all 65,536 input pairs", text_of(banner))
+                        self.assertIn("guaranteed probability upper bounds for all 65,536 input pairs, without sampling",
+                                      text_of(banner))
+                        self.assertIn("checker program itself has no Lean proof", text_of(banner))
+                        self.assertNotIn("a wrong design can pass it", text_of(banner))
                     self.assertNotIn("PROVED", text_of(banner))
                     self.assertIn(f'download="{os.path.basename(e["sv"])}"', pane)
                     self.assertIn(f"{os.path.basename(e['declare'])} (the declaration: the cycle formula and the "
