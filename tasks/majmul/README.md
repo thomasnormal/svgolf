@@ -33,11 +33,11 @@ For a concrete MAJ3 example with inputs `(1,1,0)`, `m=1` and `n=3`, so
 Use Python 3.12 and run the checker from this directory; the checker is exhaustive over all 65,536 input
 pairs and does not need network access. The first run automatically compiles `tree_kernel.cpp`, so a C++17
 compiler (`g++` or equivalent) is also required; later runs reuse that binary while its source is unchanged.
-The historical timing table below is retained for comparison, but its command,
-commit, build state, and range split were not recorded well enough to reproduce
-the numbers. The current checker reports its measured seconds in the JSON result
-and uses disjoint worker ranges; see `outbox/CHECKER-COST.md` for the cost model
-and the measured serial baseline.
+The checker reports its measured seconds in the JSON result and uses disjoint
+worker ranges. Full checks can take many minutes or longer, depending on the
+reference and the machine; see `outbox/CHECKER-COST.md` for the cost model and
+the measured fresh-clone timings. If a run reaches the time limit, rerun with
+fewer inputs while developing and then retry the full command before submitting.
 
 Write a plain-text netlist in the format below and run `python3.12 checker.py DESIGN.net` from
 this directory. For a full result with a useful final line, run:
@@ -46,8 +46,9 @@ this directory. For a full result with a useful final line, run:
 python3.12 checker.py reference/par.net --json par-result.json >/dev/null && python3.12 -c 'import json; r=json.load(open("par-result.json")); v=r["verdict"]; print("accepted={} score={} silent_ub={} flag_ub={}".format(v["accepted"], r["score"], r["worst_silent"]["upper"], r["worst_flag"]["upper"]))'
 ```
 
-The expected final output line for the checked `par` reference is
-`accepted=True score=3915 silent_ub=4.1055862102841733e-13 flag_ub=4.1055862102841733e-13`.
+The expected final output line for the checked `par` reference on the current
+parallel checker is
+`accepted=True score=3915 silent_ub=8.080995296826837e-13 flag_ub=0`.
 For quick iteration, use the checker’s `--max-inputs N` smoke-check option, then run the full 65,536-input
 check before treating a result as a verdict. `MAJ3`, `MAJ5`, `MAJ7`, `MAJ9`, and `MAJ15` are the only gates. Primary
 bits and their complements (`a0` and `~a0`) are free dual-rail inputs; constants `0` and `1` are
@@ -66,15 +67,6 @@ The score is the sum of gate arities; depth breaks ties. The all-input-checker P
 show the uniform-MAJ9 baseline, a simple flagged construction, a Dadda-style MAJ5 hybrid, and a
 balanced MAJ5 array. Failed all-input-checker examples are kept under `tests/failing/` with the
 requirement each one misses.
-
-| reference | full-check time on the rating host |
-|---|---:|
-| `par` | 373.461 s (6.2 min) |
-| `simple_flagged` | 395.610 s (6.6 min) |
-| `dadda_maj5_hybrid` | 722.996 s (12.0 min) |
-| `balanced_maj5_array` | 3,152.585 s (52.5 min) |
-
-The six retained failing examples took about 20,961–27,995 s (5.8–7.8 hours) on that host.
 
 ## Scoring
 
