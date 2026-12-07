@@ -53,6 +53,19 @@
    "declare_sha256": "76d74815e03244b28f4b5fc643e61923bbe81220bafbd91d57d35f4d9befe46b",
    "score": {"label": "sum of gate arities", "votes": 2622, "depth": 33},
    "checked": {"description": "exact probability bounds over all 65,536 input pairs"}
+  },
+  {
+   "name": "positive_n_32",
+   "title": "MAJ3/MAJ9 dadda-style array",
+   "note": "Independent all-input checker PASS; 359 MAJ3 and 167 MAJ9 gates with a dual-rail flag.",
+   "par": false,
+   "proved": false,
+   "sv": "tasks/majmul/reference/positive_n_32.net",
+   "declare": "tasks/majmul/reference/positive_n_32.json",
+   "sv_sha256": "2f90c869b7bad03e15ae43e9a5c595f9901d5079d7d3c4ed0a926173f9570a07",
+   "declare_sha256": "5b03dea3ce575487c8b34291d0c4c08bff7a7a3a7640620990099b7bbcee7a2b",
+   "score": {"label": "sum of gate arities", "votes": 2580, "depth": 24},
+   "checked": {"description": "guaranteed probability upper bounds over all 65,536 input pairs"}
   }
  ]
 }

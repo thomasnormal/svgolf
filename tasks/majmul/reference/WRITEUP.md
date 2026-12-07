@@ -11,6 +11,8 @@ The checker reports a sound interval for every input.
   compressed partial products; the omitted flag is the fixed clear pair.
 - **balanced_maj5_array** is the lowest-cost passing reference, a balanced MAJ5 construction costing
   2,622. Its product bundles vote redundant partial products and its dual-rail collector flags disagreement.
+- **positive_n_32** is an independently checked MAJ3/MAJ9 Dadda-style array costing 2,580 at depth 24.
+  It uses 359 MAJ3 gates and 167 MAJ9 gates; its all-input bounds are below both task limits.
 
 The probability-bound table in `VERDICTS.md` records all ten reviewed designs. The six lower-cost
 examples that fail are named under `tests/failing/`, with the missed requirement recorded there.

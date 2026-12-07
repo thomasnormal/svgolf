@@ -35,6 +35,7 @@
     {"sv": "reference/par.net", "declare": "reference/par.json", "note": "All-input checker PASS reference."},
     {"sv": "reference/simple_flagged.net", "declare": "reference/simple_flagged.json", "note": "All-input checker PASS reference."},
     {"sv": "reference/dadda_maj5_hybrid.net", "declare": "reference/dadda_maj5_hybrid.json", "note": "All-input checker PASS Dadda-style MAJ5 hybrid."},
-    {"sv": "reference/balanced_maj5_array.net", "declare": "reference/balanced_maj5_array.json", "note": "All-input checker PASS balanced MAJ5 array."}
+    {"sv": "reference/balanced_maj5_array.net", "declare": "reference/balanced_maj5_array.json", "note": "All-input checker PASS balanced MAJ5 array."},
+    {"sv": "reference/positive_n_32.net", "declare": "reference/positive_n_32.json", "note": "Independent all-input checker PASS; 359 MAJ3 and 167 MAJ9 gates, with a dual-rail flag."}
   ]
 }
