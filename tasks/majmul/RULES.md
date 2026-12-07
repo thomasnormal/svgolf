@@ -45,8 +45,8 @@ exact and proves sound upper bounds for
 * `P(product wrong and flag clear) <= 3e-7`, and
 * `P(flag raised) <= 0.01`.
 
-“For every input” means all 65,536 pairs, not a random subset. The record checker runs the exact
-history evaluator independently for every pair. A history is a set of forced gate failures in
+“For every input” means all 65,536 pairs, not a random subset. The record checker evaluates every
+pair independently with adaptive history enumeration. A history is a set of forced gate failures in
 topological order. Given a retained history, the evaluator propagates the circuit exactly,
 recomputes each later gate's margin after earlier flips, and multiplies the corresponding
 conditional failure or no-failure factors. No fault-free margin is substituted for a retained
@@ -78,6 +78,6 @@ combinational loop, an even or missing product bundle, a malformed flag, or a no
 It also refuses a flag that is raised in the fault-free circuit. A constant-clear flag is legal but
 offers no protection; it is included to make the unflagged reference precise.
 
-The checker is trusted code for this exploration task. Its probability result is a proved upper
-bound from exact enumeration plus residual mass, never a Monte-Carlo estimate or confidence
-interval.
+The checker is trusted code for this exploration task. Its probability result is a guaranteed upper
+bound from exact retained-history evaluation plus residual mass, never a Monte-Carlo estimate or
+confidence interval.
