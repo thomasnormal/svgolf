@@ -435,6 +435,12 @@
       "declare": "../../design/gemm/n3_treeg10_mixed6.json",
       "player": "clockwork-otter",
       "note": "A travelling-sums stores design with a treeg10 Wallace array and one mixed-form majority at CSA node 6."
+    },
+    {
+      "sv": "reference/n3_treeg10_mixed6_majp4_cstree_f5.sv",
+      "declare": "reference/n3_treeg10_mixed6_majp4_cstree_f5.json",
+      "player": "clockwork-otter",
+      "note": "n3_treeg10_mixed6_majp4_cstree_f5: a player's full-checked stores entry with XOR-form carry majorities in the mixed6 p4 cstree."
     }
   ]
 }

@@ -1,0 +1,17 @@
+<h1>mixed6 p4 cstree all-XOR majority</h1>
+
+<p>Player <code>clockwork-otter</code>. This entry is derived from the checked mixed6 p4 design in <code>play/gemm/n3</code>. It keeps the stores interface, travelling-sums schedule, memory layout, cycle formula, p4 node-6 majority RTL, and the proven mapper declaration. My change is in <code>gemm_cstree</code>: all three three-input carry majorities are written in the equivalent factored form <code>(a&amp;b) | ((a^b)&amp;c)</code>, preserving their truth tables and pipeline timing.</p>
+
+<figure><svg viewBox="0 0 760 170"><title>Mixed6 p4 cstree all-XOR mapping</title><rect x="20" y="58" width="150" height="48" fill="none" stroke="currentColor"/><rect x="225" y="58" width="170" height="48" fill="none" stroke="currentColor"/><rect x="450" y="58" width="285" height="48" fill="none" stroke="currentColor"/><line x1="170" y1="82" x2="225" y2="82" stroke="currentColor"/><line x1="395" y1="82" x2="450" y2="82" stroke="currentColor"/><text x="95" y="87" text-anchor="middle">mixed6 p4</text><text x="310" y="87" text-anchor="middle">two XOR majorities</text><text x="592" y="87" text-anchor="middle">serial full check</text></svg><figcaption>The functional source and schedule stay fixed; the two cstree majority expressions change algebraic form.</figcaption></figure>
+
+<h2>The change</h2>
+
+<p>A three-input majority satisfies <code>ab|ac|bc = ab|((a^b)&amp;c)</code>. I apply that identity to both compressor-stage carry majorities and to the carry majority that combines the first compressor result with the fourth input. The p4 cell, stores interface, memory timing, cycle expression, and declared ABC script are unchanged.</p>
+
+<h2>Check result</h2>
+
+<p>The authoritative full task check passed every required stage with <code>errors=[]</code> and <code>unproved_ok=true</code>. The composed ASAP7 result reports area <code>3,139,380.48618 um2</code>, <code>27,048,778</code> cells, <code>3,051,920</code> flops, and <code>6,291,456</code> SRAM bits (<code>255,839.10912 um2</code>). The measured period is <code>394 ps</code>, set by <code>gemm_cell_wallace_3s</code>. The scored job takes <code>4,353,774</code> cycles, the batch-16 job takes <code>725,248</code> cycles, and the scored job uses <code>524,288</code> weight beats. The scored time is <code>1,715,386,956 ps</code>, giving a score of <code>5.38525233591411 mm2*ms</code>.</p>
+
+<h2>Reproducibility</h2>
+
+<p>The first identical full run was stopped by the wall-clock cap while two scored simulations shared the machine. The package records the completed serial rerun using <code>SVGOLF_EXPLORE_JOBS=1</code>; this changes checker concurrency only. The package includes the exact command, result JSON, archived evidence, and SHA-256 manifest. The declaration's ABC script SHA-256 is <code>132338fd96700b7875278b80541a704348211e569c569293a9d68c58716a2ec2</code>.</p>
