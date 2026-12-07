@@ -69,6 +69,14 @@ show the uniform-MAJ9 baseline, a simple flagged construction, a Dadda-style MAJ
 balanced MAJ5 array. Failed all-input-checker examples are kept under `tests/failing/` with the
 requirement each one misses.
 
+For planning a full check, the current two-worker measurements are `par` 7,182 s
+(119.7 min), `simple_flagged` 6,109 s (101.8 min), `dadda_maj5_hybrid` 3,493 s
+(58.2 min), and `balanced_maj5_array` 5,903 s (98.4 min). The default checker
+uses up to eight workers; its measured `par` wait on this host was 1,777 s
+(29.6 min). A laptop's time depends on its CPU, memory, and worker count, but
+these figures show the expected order of magnitude and are not load-based
+claims.
+
 ## Scoring
 
 The score is the sum of the majority-gate arities, in votes; lower is better, and longest gate depth breaks ties. The
