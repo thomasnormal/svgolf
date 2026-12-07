@@ -390,17 +390,26 @@ def main(argv=None):
     parser.add_argument("--max-inputs", type=int, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--json", metavar="PATH")
     args = parser.parse_args(argv)
+    timed_out = False
     try:
         output = check(args.netlist, tight=args.tight, max_inputs=args.max_inputs, light=args.light)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        output = {"verdict": {"accepted": False}, "error": "time limit",
+                  "netlist": os.path.basename(args.netlist)}
     except (OSError, ValueError, AssertionError) as error:
         output = {"verdict": {"accepted": False}, "error": str(error),
                   "netlist": os.path.basename(args.netlist)}
-    output["verdict"]["accepted"] = all(output["verdict"].values()) if output.get("verdict") else False
+    if not timed_out:
+        output["verdict"]["accepted"] = all(output["verdict"].values()) if output.get("verdict") else False
     text = json.dumps(output, indent=2, sort_keys=True)
     print(text)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:
             handle.write(text + "\n")
+    if timed_out:
+        print("NO VERDICT: time limit")
+        return 2
     return 0 if output["verdict"].get("accepted") else 1
 
 

@@ -31,10 +31,9 @@ For a concrete MAJ3 example with inputs `(1,1,0)`, `m=1` and `n=3`, so
 ### Set up (once)
 
 Use Python 3.12 and run the checker from this directory; the checker is exhaustive over all 65,536 input
-pairs and does not need network access. The full checker compiles `tree_kernel.cpp`, so a C++17 compiler
-(`g++` or equivalent) is also required. The reference timings below were measured on the rating host under
-its normal reference load: roughly 6–50 minutes for PASS references, while larger failing examples take
-hours. A loaded server can be much slower; one observed run did not finish in 3,000 seconds.
+pairs and does not need network access. The first run automatically compiles `tree_kernel.cpp`, so a C++17
+compiler (`g++` or equivalent) is also required; later runs reuse that binary while its source is unchanged.
+The reference timings below were measured on the rating host under its normal reference load: roughly 6–50 minutes for PASS references, while larger failing examples take hours. A loaded server can be much slower; one observed run did not finish in 3,000 seconds.
 
 Write a plain-text netlist in the format below and run `python3.12 checker.py DESIGN.net` from
 this directory. For a full result with a useful final line, run:
@@ -102,3 +101,8 @@ flag = error_wire clear_wire
 
 Statements are topologically ordered. Gate names are unique identifiers; combinational loops,
 undriven wires, unlisted gate sizes, NOT gates, and malformed bundles are refused.
+
+If the full run exceeds the checker time limit, it prints `NO VERDICT: time limit` and exits with status 2;
+this is not a pass or a rejection. Retry on a less-loaded machine, or use `--max-inputs N` while iterating and
+then rerun the full command before submitting. A timeout may leave no JSON verdict beyond the error record, so do
+not treat a partial output as a score.

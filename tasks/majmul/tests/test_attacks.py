@@ -1,6 +1,11 @@
+import contextlib
+import io
+import subprocess
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import tasks.majmul.checker as checker_module
 from tasks.majmul.checker import check, validate_netlist
 from tasks.majmul.netlist import Netlist
 from tasks.majmul.model import make_variant
@@ -10,6 +15,16 @@ PAR = Path(__file__).parents[1] / "reference" / "par.net"
 
 
 class SoundnessAttacks(unittest.TestCase):
+    def test_timeout_is_a_clear_no_verdict(self):
+        output = io.StringIO()
+        timeout = subprocess.TimeoutExpired(["tree_kernel"], 7200)
+        with patch.object(checker_module, "check", side_effect=timeout), contextlib.redirect_stdout(output):
+            code = checker_module.main([str(PAR)])
+        self.assertEqual(code, 2)
+        self.assertIn('"error": "time limit"', output.getvalue())
+        self.assertTrue(output.getvalue().rstrip().endswith("NO VERDICT: time limit"))
+        self.assertNotIn("Traceback", output.getvalue())
+
     def test_wrong_output_is_caught_exhaustively(self):
         result = check(str(ROOT / "sampled_wrong.net"), max_inputs=256)
         self.assertFalse(result["verdict"]["functional"])
