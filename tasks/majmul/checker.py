@@ -10,6 +10,7 @@ upper bound and never a Monte-Carlo result.  ``--light`` exposes the older
 single/pair plus Poisson-binomial diagnostic only; it is not a verdict path.
 """
 import argparse
+import concurrent.futures
 import json
 import math
 import os
@@ -33,6 +34,7 @@ else:
 WIDTH = 8
 SILENT_LIMIT = 3e-7
 FLAG_LIMIT = 1e-2
+TREE_TIMEOUT = 7200
 
 
 def all_inputs():
@@ -247,21 +249,69 @@ def all_input_tree(flat, netlist, variant, a, b, delta=3e-10):
         serialized = handle.name
         _serialize_tree_input(flat, variant, handle)
     try:
-        ranges = (0, 255, 0, 255)
         raw_range = os.environ.get("MAJMUL_TREE_RANGE")
         if raw_range:
-            parts = [int(x) for x in raw_range.split(",")]
-            if len(parts) != 4 or not all(0 <= x <= 255 for x in parts):
+            values = [int(x) for x in raw_range.split(",")]
+            if len(values) != 4 or not all(0 <= x <= 255 for x in values):
                 raise ValueError("MAJMUL_TREE_RANGE must be a0,a1,b0,b1")
-            ranges = tuple(parts)
-        proc = subprocess.run([kernel, serialized, str(delta), "3000000",
-                               *(str(x) for x in ranges)],
-                              check=True, capture_output=True, text=True, timeout=7200)
+            ranges = [tuple(values)]
+            workers = 1
+        else:
+            workers = _tree_workers()
+            ranges = _tree_ranges(workers)
+
+        def run_range(ranges):
+            proc = subprocess.run([kernel, serialized, str(delta), "3000000",
+                                   *(str(x) for x in ranges)],
+                                  check=True, capture_output=True, text=True, timeout=TREE_TIMEOUT)
+            return json.loads(proc.stdout)
+
+        if workers == 1:
+            parts = [run_range(ranges[0])]
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = [pool.submit(run_range, ranges) for ranges in ranges]
+                parts = [future.result() for future in futures]
     finally:
         os.unlink(serialized)
-    tree = json.loads(proc.stdout)
-    tree["delta"] = delta
-    return tree
+    return _combine_tree_parts(parts, delta, ranges)
+
+
+def _tree_workers():
+    raw = os.environ.get("MAJMUL_TREE_WORKERS")
+    if raw is None:
+        return min(8, os.cpu_count() or 1)
+    workers = int(raw)
+    if workers < 1:
+        raise ValueError("MAJMUL_TREE_WORKERS must be positive")
+    return workers
+
+
+def _tree_ranges(workers):
+    if workers <= 1:
+        return [(0, 255, 0, 255)]
+    a_ranges = ((0, 127), (128, 255))
+    b_ranges = ((0, 63), (64, 127), (128, 191), (192, 255))
+    return [(a0, a1, b0, b1) for a0, a1 in a_ranges for b0, b1 in b_ranges]
+
+
+def _combine_tree_parts(parts, delta, ranges):
+    silent = max(parts, key=lambda part: part["silent_ub"])
+    flag = max(parts, key=lambda part: part["flag_ub"])
+    return {
+        "silent_ub": silent["silent_ub"],
+        "flag_ub": flag["flag_ub"],
+        "a": silent["a"],
+        "b": silent["b"],
+        "flag_a": flag["flag_a"],
+        "flag_b": flag["flag_b"],
+        "resid": max(part.get("resid", 0.0) for part in parts),
+        "inputs": sum(part.get("inputs", 0) for part in parts),
+        "nodes": sum(part.get("nodes", 0) for part in parts),
+        "parts": len(parts),
+        "ranges": [list(ranges) for ranges in ranges],
+        "delta": delta,
+    }
 
 
 def _serialize_tree_input(flat, variant, handle):

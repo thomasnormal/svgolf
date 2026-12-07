@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -15,6 +16,27 @@ PAR = Path(__file__).parents[1] / "reference" / "par.net"
 
 
 class SoundnessAttacks(unittest.TestCase):
+    def test_tree_ranges_cover_the_input_space_once(self):
+        ranges = checker_module._tree_ranges(8)
+        self.assertEqual(len(ranges), 8)
+        self.assertEqual(sum((a1 - a0 + 1) * (b1 - b0 + 1) for a0, a1, b0, b1 in ranges), 65536)
+        points = {(a, b) for a0, a1, b0, b1 in ranges for a in range(a0, a1 + 1) for b in range(b0, b1 + 1)}
+        self.assertEqual(len(points), 65536)
+
+    def test_tree_worker_override_and_exact_reduction(self):
+        with patch.dict(os.environ, {"MAJMUL_TREE_WORKERS": "1"}):
+            self.assertEqual(checker_module._tree_workers(), 1)
+        parts = [
+            {"silent_ub": 0.2, "flag_ub": 0.1, "a": 1, "b": 2, "flag_a": 3, "flag_b": 4,
+             "resid": 0.01, "inputs": 10, "nodes": 100},
+            {"silent_ub": 0.3, "flag_ub": 0.05, "a": 5, "b": 6, "flag_a": 7, "flag_b": 8,
+             "resid": 0.02, "inputs": 20, "nodes": 200},
+        ]
+        result = checker_module._combine_tree_parts(parts, 3e-10, [(0, 0, 0, 0), (1, 1, 1, 1)])
+        self.assertEqual((result["silent_ub"], result["a"], result["b"]), (0.3, 5, 6))
+        self.assertEqual((result["flag_ub"], result["flag_a"], result["flag_b"]), (0.1, 3, 4))
+        self.assertEqual((result["inputs"], result["nodes"], result["parts"]), (30, 300, 2))
+
     def test_timeout_is_a_clear_no_verdict(self):
         output = io.StringIO()
         timeout = subprocess.TimeoutExpired(["tree_kernel"], 7200)
