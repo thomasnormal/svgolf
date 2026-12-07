@@ -30,34 +30,61 @@ For a concrete MAJ3 example with inputs `(1,1,0)`, `m=1` and `n=3`, so
 
 ### Set up (once)
 
-Use the pinned Python environment and run the checker from this directory; the checker is exhaustive over all
-65,536 input pairs and does not need network access.
+Use Python 3.12 and run the checker from this directory; the checker is exhaustive over all 65,536 input
+pairs and does not need network access. The full checker compiles `tree_kernel.cpp`, so a C++17 compiler
+(`g++` or equivalent) is also required. The reference timings below were measured on the rating host under
+its normal reference load: roughly 6–50 minutes for PASS references, while larger failing examples take
+hours. A loaded server can be much slower; one observed run did not finish in 3,000 seconds.
 
 Write a plain-text netlist in the format below and run `python3.12 checker.py DESIGN.net` from
-this directory. The checker evaluates all 65,536 input pairs and reports a sound interval for both
-probability requirements. `MAJ3`, `MAJ5`, `MAJ7`, `MAJ9`, and `MAJ15` are the only gates. Primary
+this directory. For a full result with a useful final line, run:
+
+```bash
+python3.12 checker.py reference/par.net --json par-result.json >/dev/null && python3.12 -c 'import json; r=json.load(open("par-result.json")); v=r["verdict"]; print("accepted={} score={} silent_ub={} flag_ub={}".format(v["accepted"], r["score"], r["worst_silent"]["upper"], r["worst_flag"]["upper"]))'
+```
+
+The expected final output line for the checked `par` reference is
+`accepted=True score=3915 silent_ub=4.1055862102841733e-13 flag_ub=4.1055862102841733e-13`.
+For quick iteration, use the checker’s `--max-inputs N` smoke-check option, then run the full 65,536-input
+check before treating a result as a verdict. `MAJ3`, `MAJ5`, `MAJ7`, `MAJ9`, and `MAJ15` are the only gates. Primary
 bits and their complements (`a0` and `~a0`) are free dual-rail inputs; constants `0` and `1` are
 free votes. A repeated input such as `x*3` contributes three votes.
 
-Each product line is an odd-sized bundle. The bundle's perfect majority is the output bit. The
+Each product line is an odd-sized bundle. The reader takes a noise-free majority over the listed
+wires to obtain that product bit; the output votes and this final read are not scored because the
+task grants the decoder/read operation for free, while every majority-gate vote is scored. The
 flag is a pair `flag = E Z`; the only clear codeword is `(E,Z) = (0,1)`. A missing flag line is
 treated as that constant clear pair, which is useful for the unprotected baseline but cannot hide
-an error. Flag wires are read noiselessly after the noisy gates.
+an error. Flag wires are read noiselessly after the noisy gates because the flag is the decoder's
+side-channel decision, not another gate: only gate failures are in the probability model, and the
+two final flag reads are free.
 
-The score is the sum of gate arities; depth breaks ties. The exact-PASS references in `reference/`
+The score is the sum of gate arities; depth breaks ties. The all-input-checker PASS references in `reference/`
 show the uniform-MAJ9 baseline, a simple flagged construction, a Dadda-style MAJ5 hybrid, and a
-balanced MAJ5 array. Failed exact-checker examples are kept under `tests/failing/` with the
+balanced MAJ5 array. Failed all-input-checker examples are kept under `tests/failing/` with the
 requirement each one misses.
+
+| reference | full-check time on the rating host |
+|---|---:|
+| `par` | 373.461 s (6.2 min) |
+| `simple_flagged` | 395.610 s (6.6 min) |
+| `dadda_maj5_hybrid` | 722.996 s (12.0 min) |
+| `balanced_maj5_array` | 3,152.585 s (52.5 min) |
+
+The six retained failing examples took about 20,961–27,995 s (5.8–7.8 hours) on that host.
 
 ## Scoring
 
 The score is the sum of the majority-gate arities, in votes; lower is better, and longest gate depth breaks ties. The
-exploration board shows votes and depth for the exact-PASS reference netlists.
+exploration board shows votes and depth for the PASS reference netlists.
 
 ## What the check does not show
 
-The checker computes the stated probability upper bounds exactly for every input pair; it does not
-use sampling or an average-case estimate. The checker program itself has no Lean proof yet. Entries
+For every one of the 65,536 input pairs, the checker computes a guaranteed upper bound on each
+probability, without sampling, and a design passes when both bounds are under the limits. The
+bound can have slack from omitted fault histories: expansion stops at `delta = 3e-10`, but total
+slack is design- and input-dependent, so a design can be rejected even when its true probability
+is under a limit. The checker program itself has no Lean proof yet. Entries
 on this developing exploration board remain unproved and may be re-scored when the task or checker changes.
 
 ## Netlist format

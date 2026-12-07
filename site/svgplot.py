@@ -357,7 +357,7 @@ def stacked_entries(dated, pos, gap, value_fmt=num):
 
 
 def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_fmt=num, until=None,
-                compact=False, desc_tail="The table under the chart lists the same numbers."):
+                compact=False, min_days=14, desc_tail="The table under the chart lists the same numbers."):
     """The combined score over time. `entries`: dicts with id, kind (record | reference), date
     (YYYY-MM-DD), value (the score), score (its exact integer, for the order of equal values),
     tip (lines), href, attrs, banned. `par`: {"value", "label"} or None, and its "note" under "PAR" in the margin
@@ -379,7 +379,7 @@ def score_chart(entries, *, par=None, levels=(), log=False, title, unit, value_f
     # the axis ends at `until` (the date the page is as of) or a day after the last entry, and covers
     # at least two weeks; the best-so-far line runs on to its end
     d1 = max(d1 + 1, _ordinal(until) if until else d1 + 1)
-    d0 = min(d0 - 1, d1 - 14)
+    d0 = min(d0 - 1, d1 - min_days)
     xs = Scale(d0, d1, fr.left + 10, fr.right - 10, log=False, integer=True)
     values = [e["value"] for e in dated] + [lv["value"] for lv in levels] + ([par["value"]] if par else [])
     ys = Scale(min(values), max(values), fr.bottom, fr.top, log=log)

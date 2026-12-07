@@ -85,7 +85,7 @@ class ExplorePages(unittest.TestCase):
             page = self.read(f"explore/{task}/index.html")
             for text in (page, home):
                 self.assertIn("under development", text)
-            expected = ("The rules and exact checker may still change; entries may be re-scored."
+            expected = ("The rules and all-input probability-bound checker may still change; entries may be re-scored."
                         if task == "majmul" else
                         "The rules and scored job may still change; entries may be re-scored.")
             self.assertIn(expected, page)
@@ -234,7 +234,7 @@ class ExplorePages(unittest.TestCase):
                 if t == "majmul":
                     self.assertIn("sum of gate arities", text)
                     self.assertIn("score (votes)", card)
-                    self.assertIn("exact probability bounds over all 65,536 input pairs", text)
+                    self.assertIn("guaranteed probability upper bounds for every one of 65,536 input pairs (no sampling)", text)
                     continue
                 self.assertIn("unproved · composed · area × time per job · mm²·ms · lower is better", text)
                 self.assertIn('data-scale-toggle hidden', card)                     # the ranked card's switch
@@ -497,6 +497,17 @@ class ExplorePages(unittest.TestCase):
                 with open(os.path.join(SVGOLF, "tasks", t, rel), "rb") as fh:
                     self.assertEqual(self.read(f"explore/{t}/{rel}", binary=True), fh.read())
 
+    def test_majmul_files_distinguish_nested_readme(self):
+        page = self.read("explore/majmul/index.html")
+        self.assertIn("tests/failing/README.md", text_of(page))
+
+    def test_majmul_score_chart_starts_at_the_first_entry(self):
+        page = self.read("explore/majmul/index.html")
+        score = re.search(r'<section[^>]*id="score"[^>]*>(.*?)</section>', page, re.S).group(1)
+        svg = re.search(r'<svg[^>]*>.*?</svg>', score, re.S).group(0)
+        self.assertNotIn("2026-11-", svg)
+        self.assertIn("2026-12-", svg)
+
     # -- the entries' pages: record pages (2026-12-01) ---------------------------------------------------------------
 
     def entry_html(self, t, e):
@@ -530,7 +541,7 @@ class ExplorePages(unittest.TestCase):
                 text = text_of(page)
                 with self.subTest(entry=e["name"]):
                     if t == "majmul":
-                        self.assertIn("exact checker", text)
+                        self.assertIn("bounds checked for every input", text)
                         self.assertNotIn("ASAP7", text)
                         continue
                     parts, at = skeleton(page)

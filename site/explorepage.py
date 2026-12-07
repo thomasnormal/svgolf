@@ -280,7 +280,7 @@ UNDER_DEVELOPMENT_NOTE = "The rules and scored job may still change; entries may
 
 
 def development_note(t):
-    return ("The rules and exact checker may still change; entries may be re-scored."
+    return ("The rules and all-input probability-bound checker may still change; entries may be re-scored."
             if custom_score(t) else UNDER_DEVELOPMENT_NOTE)
 
 
@@ -525,7 +525,7 @@ def score_point(lbx, t, e, here, rel_link, writeups):
     if custom_score(t):
         tip = [f"{e['title']} · {e['name']}", f"{kind} · {when}",
                f"Score: {score_text(lbx, e, t)} {score_unit(t)}", f"Depth: {fmt_int(s['depth'])}",
-               "unproved · exact checker"]
+               "unproved · bounds checked for every input"]
         value = lbx.score_value(e)
         return {"id": e["name"], "kind": "reference" if e.get("par") else "record", "date": when,
                 "value": value, "score": value, "tip": tip,
@@ -592,7 +592,8 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
         pts, par=line, unit=score_unit(t) if custom_score(t) else SCORE_UNIT,
         value_fmt=(lambda v: f"{int(v):,}" if custom_score(t) else f"{v:.2f}"),
         until=max([p["date"] for p in pts] + [charts.as_of() or ""]),
-        title=(f"{t.name}: the score of each entry by date, unproved and exact checker"
+        min_days=0 if custom_score(t) else 14,
+        title=(f"{t.name}: the score of each entry by date, unproved and bounds checked for every input"
                if custom_score(t) else f"{t.name}: the score of each entry by date, unproved and composed"),
         desc_tail="The same entries as numbers: the exploration board under the chart.",
         legend=charts.legend_html({p["kind"] for p in pts}, front="the best score so far", par=bool(line),
@@ -729,7 +730,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
         return site.render_md(body[:cut] if cut >= 0 else body, source=readme, here=here, first_line=2,
                               slugger=slugger).html
 
-    tags = [status_badge(t.task), page.badge("exact checker", "plain"),
+    tags = [status_badge(t.task), page.badge("bounds checked for every input", "plain"),
             page.badge(f"scored at {score_label(t)}", "plain"),
             page.badge(f"unit: {score_unit(t)}", "plain")] if custom_score(t) else [
                 status_badge(t.task), page.badge("clocked, stream", "plain"),
@@ -765,8 +766,12 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                       if custom_score(t) else '<span class="label">unproved · composed · by score</span>'),
         foot_html=(('<div class="legend-row"><span>score: sum of gate arities, votes; lower is better</span>'
                     '<span class="lg-par">par</span></div>'
-                    '<p class="small">Not a leaderboard: no entry here has a proof. The checker computes the stated '
-                    'probability bounds exactly for all 65,536 input pairs; only the checker program itself lacks a Lean proof.'
+                    '<p class="small">Not a leaderboard: no entry here has a proof. For every one of the 65,536 input '
+                    'pairs, the checker computes a guaranteed upper bound on each probability, without sampling; a design '
+                    'passes when both bounds are under the limits. The bound can have slack from omitted fault histories '
+                    '(the expansion threshold is <code>delta = 3e-10</code>, but total slack depends on the design and '
+                    'input), so a design can be rejected even when its true probability is under a limit. The checker '
+                    'program itself has no Lean proof.'
                     f' ({page.link("#what-the-check-does-not-show", "what it does not show")}).</p>')
                    if custom_score(t) else
                   ('<div class="legend-row"><span>score: area × time per job (cycles × period), mm²·ms</span>'
@@ -779,7 +784,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                    f'({page.link("#scoring", "how the score is composed")}).</p>')))
     facts = page.card(facts_html(t), id_="facts", label_html="At a glance")
     files = page.card('<div class="btn-row">'
-                      + "".join(page.button(rel_link(here, dest), esc(posixpath.basename(rel)), "quiet sm",
+                      + "".join(page.button(rel_link(here, dest), esc(rel if posixpath.basename(rel) == "README.md" and rel != "README.md" else posixpath.basename(rel)), "quiet sm",
                                             download=True) for rel, dest in offered) + "</div>",
                       id_="files", label_html="Files")
     # a ranked task page's layout (build.py `task_page`): the head, the Score card, then the task on the left and the

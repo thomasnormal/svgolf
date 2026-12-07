@@ -3359,6 +3359,18 @@ class SiteTest(unittest.TestCase):
         self.assertIn('href="latest.html"', strip)
         self.assertIn(f"See all {len(rows) + len(exp)} submissions", text_of(strip))
 
+    def test_latest_exploration_scores_use_their_task_declaration(self):
+        """Exploration rows use each task's declared score field and unit, not the ranked default."""
+        latest = self.html("latest.html")
+        home_strip = section(self.files["index.html"].decode("utf-8"), build.LATEST_ID)
+        for html_text in (latest, home_strip):
+            rows = re.findall(r'<li\b[^>]*>.*?</li>', html_text, re.S)
+            majmul = [row for row in rows if 'href="explore/majmul/index.html"' in row]
+            self.assertTrue(majmul)
+            for row in majmul:
+                self.assertRegex(row, r'<div class="board-score">\d(?:\u202f\d{3})+ votes</div>')
+                self.assertNotIn("mm²·ms", row)
+
     def test_a_card_with_no_record_under_par_says_open(self):
         """Decided 2026-11-17: a front page card of a task where no record is under par (the record is par itself)
         says OPEN in its Under par place, with its meaning on hover, in each course; any other card shows its share.

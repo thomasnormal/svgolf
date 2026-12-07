@@ -18,11 +18,13 @@ conditional probability recomputed after earlier faults. For every one of the 65
 probability at most `3e-7`, and a raised flag to have probability at most `1%`.
 
 The noise-free plain multiplier costs 1,305. The uniform-`MAJ9` `par` baseline costs 3,915,
-and the lowest-cost reference that passes the exact all-input checker costs 2,622.
+and the lowest-cost reference that passes the all-input probability-bound checker costs 2,622.
 
 The exploration board is under development while the task receives its first review. The interface,
 checker, rules, and reference set may still change; entries are re-scored when checker or task rules
 change. The local checker and complete rules are available from the buttons above, and the reference
 files are downloadable so a player can reproduce the baseline measurements without network access.
-The local checker computes these bounds exactly for all 65,536 input pairs; the checker program itself
-has no Lean proof yet.
+For every one of the 65,536 input pairs, the local checker computes a guaranteed upper bound on each
+probability without sampling. A design passes when both bounds are under the limits; omitted fault
+histories add a residual, so the bound has design- and input-dependent slack rather than a fixed
+`delta` amount. The checker program itself has no Lean proof yet.

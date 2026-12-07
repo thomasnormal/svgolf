@@ -3230,7 +3230,8 @@ def score_html(site, t, here):
     return slot
 
 
-def score_slot(pts, *, par, levels=(), named="", unit, value_fmt, until, title, desc_tail, legend, note):
+def score_slot(pts, *, par, levels=(), named="", unit, value_fmt, until, title, desc_tail, legend, note,
+               min_days=14):
     """The score card's drawing: the score of each entry by date (svgplot.score_chart; `pts`, `par`, `levels` as it
     takes them) on a linear and a log axis, a wide and a compact drawing of each (charts.js shows one: the scale
     switch, `scale_toggle`, and the page's width), the chart opening on the log axis; then `named` (the levels named
@@ -3239,7 +3240,7 @@ def score_slot(pts, *, par, levels=(), named="", unit, value_fmt, until, title, 
     score card through it. None when no entry has a date (nothing to draw)."""
     svgs = {(log, compact): svgplot.score_chart(
                 pts, par=par, levels=levels, log=log, unit=unit, value_fmt=value_fmt, until=until or None,
-                compact=compact, title=title + (", log scale" if log else ""), desc_tail=desc_tail)
+                compact=compact, min_days=min_days, title=title + (", log scale" if log else ""), desc_tail=desc_tail)
             for log in (False, True) for compact in (False, True)}
     if not svgs[(False, False)]:
         return None
@@ -7331,7 +7332,7 @@ def entry_reproduce_html(site, s, xt, e):
         readme = f"svgolf/tasks/{xt.name}/README.md"
         run = wrap_command(f"python3.12 tasks/{xt.name}/checker.py {e['sv']}", width=72)
         return page.card("<h3>Check the entry</h3>" + page.code_block(run, "bash", name="shell", term=True)
-                         + "<p>The checker evaluates the exact probability bounds over all 65,536 input pairs.</p>"
+                         + "<p>For every one of the 65,536 input pairs, the checker computes guaranteed probability upper bounds without sampling.</p>"
                          + page.code_block(f"score: {sc['votes']} votes; depth: {sc.get('depth', 0)}\n", None,
                                            name="checker output"),
                          tag="section", title_html="Reproduce and verify")
@@ -7413,7 +7414,7 @@ def entry_page(site, xt, e):
         status = (page.badge("on the Pareto frontier", "frontier") if pos["layer"] == 1 else
                   page.badge(f"layer {pos['layer']}", "layer"))
     chips = [explorepage.status_badge(xt.task), page.badge(f"entry {e['name']}", "plain"),
-             page.badge("exact checker", "plain") if "votes" in e.get("score", {}) else
+             page.badge("bounds checked for every input", "plain") if "votes" in e.get("score", {}) else
              page.badge("ASAP7 · composed score", "plain")]
     stale = explorepage.stale(lbx, xt, e)                          # checked under an earlier rule: its record stands
     if stale:
@@ -7962,7 +7963,7 @@ def latest_item(site, t, rec, here, *, dated=False):
         title_html = f'<span class="board-title">{esc(title)}</span>' if title != (e.get("player") or "the maintainers") else ""
         tags = '<div class="board-meta">' + " · ".join((page.badge("exploration", "draft"),
                                                          page.badge("unproved", "draft"))) + '</div>'
-        score = f'{lbx.mm2ms(e):.2f} mm²·ms'
+        score = f'{explorepage.score_text(lbx, e, t)} {explorepage.score_unit(t)}'
         return (f'<li>{task}<div class="board-who"><div class="board-name">'
                 f'{name}{title_html}</div>{tags}</div><div class="board-score">{esc(score)}</div></li>')
     h = rec["record_hash"]
@@ -7994,7 +7995,7 @@ def latest_item(site, t, rec, here, *, dated=False):
 def latest_foot(here):
     """The foot of the latest list (the page's and the front page's strip): what the score is, and where par and under
     par are defined (the rules page)."""
-    return (f'<div class="legend-row"><span>score: area × time, {esc(combined.UNIT)}, lower is better</span>'
+    return (f'<div class="legend-row"><span>score: each task\'s declared score, lower is better</span>'
             + page.link(rel_link(here, "rules.html#par-record-under-par"), "what par and under par mean") + "</div>")
 
 

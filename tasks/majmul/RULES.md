@@ -12,10 +12,16 @@ from 0 to 1 cannot change the majority from 1 to 0), and composition preserves m
 Repeating a wire or padding with a constant changes a threshold but never reverses it. A gate name
 starting with `~` is therefore rejected rather than interpreted as an inverter.
 
-The 16 product outputs are odd-sized wire bundles. Their perfect majority is the corresponding
-product bit. A submission may name a dual-rail flag with `flag = E Z`; the pair `(0,1)` means
+The 16 product outputs are odd-sized wire bundles. The reader takes a noise-free majority over
+each listed bundle to obtain the corresponding product bit. Those output votes and the final
+majority reads are free decoder operations, so they are not included in the score; only majority
+gates in the submitted netlist are scored. A submission may name a dual-rail flag with `flag = E Z`; the pair `(0,1)` means
 **clear**, and every other pair means **raised**. If the line is omitted, the checker uses the
 constant clear pair `(0,1)`, so a design without flag logic is still well-defined.
+
+The checker reads `E` and `Z` noiselessly after the gates because the flag is the decoder's
+side-channel decision. The probability model contains only independent gate failures; these two
+final reads are free and cannot add another failure event.
 
 ## Noise law
 

@@ -1,6 +1,6 @@
-# Exact passing references
+# Passing references from the all-input probability-bound checker
 
-These are comparison points whose checker-owned exact all-input runs pass both requirements.
+These are comparison points whose checker-owned all-input upper bounds pass both requirements.
 The checker reports a sound interval for every input.
 
 - **par** uses 435 uniform `MAJ9` gates and no flag logic. Its omitted flag is the fixed clear pair
@@ -12,7 +12,7 @@ The checker reports a sound interval for every input.
 - **balanced_maj5_array** is the lowest-cost passing reference, a balanced MAJ5 construction costing
   2,622. Its product bundles vote redundant partial products and its dual-rail collector flags disagreement.
 
-The exact checker table in `VERDICTS.md` records all ten reviewed designs. The six lower-cost
+The probability-bound table in `VERDICTS.md` records all ten reviewed designs. The six lower-cost
 examples that fail are named under `tests/failing/`, with the missed requirement recorded there.
 
 `gen.py` emits the exact checked files. The checker in this task does not import the trial scorer;
