@@ -509,12 +509,6 @@
    "declare": "../../design/gemm2/ochre_tern_overlap_g8_cw38_sw39_p1148/design.json",
    "player": "ochre-tern",
    "note": "Queue3 direct-offset overlap with G8 sum grouping and bounded CW38 correction trees; the remade score matches the declaration."
-  },
-  {
-   "sv": "../../design/gemm2/ochre_tern_overlap_sw39_p1148/solution.sv",
-   "declare": "../../design/gemm2/ochre_tern_overlap_sw39_p1148/design.json",
-   "player": "ochre-tern",
-   "note": "Queue3 direct-offset overlap with a one-bit narrower partial-sum width; the remade score matches the declaration."
   }
  ]
 }
