@@ -354,7 +354,7 @@ class Repository(unittest.TestCase):
                         self.assertIsInstance(e["score"]["votes"], int)
                         self.assertIsInstance(e["score"]["depth"], int)
                         self.assertEqual(e["checked"]["description"],
-                                         "exact probability bounds over all 65,536 input pairs")
+                                         "guaranteed probability upper bounds over all 65,536 input pairs")
                         continue
                     memory = task["scoring"].get("memory")
                     if memory and not xb.is_stale(e, memory, task["scoring"].get("version")):  # LAT follows the period
