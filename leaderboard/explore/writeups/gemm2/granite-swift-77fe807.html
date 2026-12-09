@@ -1,0 +1,30 @@
+<h1>Factored issue predicate and narrow loader index</h1>
+
+<p>This lane-a derivative keeps the verified RW8 threshold3 fan-in16 wave7 schedule and removes two small control costs. It passes the full official ASAP7 exploration check at 1,148 ps and improves the preceding granite-swift record by 0.00008675 percent.</p>
+
+<h2>The idea</h2>
+
+<p>The result-ring issue decision is written through a shared four-bit qsum value, factoring the equivalent arithmetic predicate without changing the schedule or the ready/valid behavior. The loader index <code>li</code> addresses beats from zero through E-1, so it is held at LGE bits and its dead post-final increment is suppressed. Both changes are local control simplifications; the data path, memory traffic, result ordering, and two-beat hold bound remain unchanged.</p>
+
+<h2>What it was built on</h2>
+
+<p>The RTL is derived from the lane-a <code>granite_swift_rw8_threshold3_fanin16_wave7_p1148</code> entry. Its queueing, direct-offset array, correction trees, shared skew delay, fan-in16 stages, RW8 result ring, latency-gated draining, and seven-bit wave counter are retained. This entry adds only the factored issue predicate and the loader-index narrowing. The declaration keeps the same truthful canonical E x E weight layout and cycle formula. Assistance: OpenAI Codex CLI.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The authoritative full <code>check.py --unproved --postsynth full</code> run passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors. At the scored job (N=4096, batch=4096), ASAP7 composition measured 3,327,628.34826 µm², 5,153,202 cycles, and a 1,148 ps module period. The resulting score is 19.68583633631763 mm²·ms. This is 0.0000170781867 score units, or 0.00008675 percent, below the preceding 19.6858534145048 score.</p>
+
+<table>
+<caption>Authoritative ASAP7 measurements.</caption>
+<thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead>
+<tbody>
+<tr><td>preceding wave7 record</td><td class="num">3,327,631.23510</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6858534145048</td></tr>
+<tr><td>factor-li</td><td class="num">3,327,628.34826</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.68583633631763</td></tr>
+</tbody>
+</table>
+
+<p>The full run covered declaration, extraction, four-state checks, hierarchy, all exploration points, dense salted scored weights, cycle checks, independence, boundaries, and the two-beat hold bound. A scored-size sky130 normal-flow measurement was not run because it exceeds the 8 GB job limit at this size.</p>
+
+<h2>The proof</h2>
+
+<p>No Lean proof is claimed: gemm2 is an exploration task. The authoritative receipt is <code>check-asap7-result.json</code>; it records the full unproved check and the composed ASAP7 score.</p>
