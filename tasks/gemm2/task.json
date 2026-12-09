@@ -509,6 +509,48 @@
    "declare": "../../design/gemm2/ochre_tern_overlap_g8_cw38_sw39_p1148/design.json",
    "player": "ochre-tern",
    "note": "Queue3 direct-offset overlap with G8 sum grouping and bounded CW38 correction trees; the remade score matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/granite-swift-77fe807/solution.sv",
+   "declare": "../../design/gemm2/granite-swift-77fe807/design.json",
+   "player": "granite-swift",
+   "note": "Factored issue predicate and narrow loader index; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/granite-swift-1efda7d/solution.sv",
+   "declare": "../../design/gemm2/granite-swift-1efda7d/design.json",
+   "player": "granite-swift",
+   "note": "Early result draining with shared skew delay and a narrow wave counter; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/granite-swift-33c0809/solution.sv",
+   "declare": "../../design/gemm2/granite-swift-33c0809/design.json",
+   "player": "granite-swift",
+   "note": "Shared issue sum on the narrow loader and row-vector design; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/ochre-tern-7e8bd135/solution.sv",
+   "declare": "../../design/gemm2/ochre-tern-7e8bd135/design.json",
+   "player": "ochre-tern",
+   "note": "Sixteen-way sums with narrow indices and RW8 draining; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/ochre-tern-4214953/solution.sv",
+   "declare": "../../design/gemm2/ochre-tern-4214953/design.json",
+   "player": "ochre-tern",
+   "note": "Sixteen-way sums, RW8 draining, and narrow indices; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/ochre-tern-65ad96d4/solution.sv",
+   "declare": "../../design/gemm2/ochre-tern-65ad96d4/design.json",
+   "player": "ochre-tern",
+   "note": "Sixteen-way sums with a narrow wave counter and RW8 draining; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/ochre-tern-fb28916c/solution.sv",
+   "declare": "../../design/gemm2/ochre-tern-fb28916c/design.json",
+   "player": "ochre-tern",
+   "note": "Sixteen-way sums, narrow buses, and RW8 draining; rating-machine remake matches the declaration."
   }
  ]
 }
