@@ -237,7 +237,7 @@
      "abc_proved": 9,
      "equivalent": 10,
      "modules": 10,
-     "seconds": 661.4,
+     "seconds": 691.7,
      "yosys_sat_proved": 4
     },
     "flow": {
@@ -465,7 +465,7 @@
     "version": "composed_asap7_v3"
    },
    "sv": "design/gemm2/granite-swift-1efda7d/solution.sv",
-   "sv_sha256": "a91fa05b74b755d7bd3c1dddb133d199fd3009da0109b5b128ffb36a46f87ed6",
+   "sv_sha256": "cad0a0d03d30fcb3ae89dd4e08a95d2dad1597074054c391ce0dc61a962b2b5d",
    "title": "RW8 early result draining and narrow wave counter"
   },
   {
@@ -477,7 +477,7 @@
      "abc_proved": 9,
      "equivalent": 10,
      "modules": 10,
-     "seconds": 721.0,
+     "seconds": 689.8,
      "yosys_sat_proved": 4
     },
     "flow": {
@@ -646,10 +646,10 @@
    },
    "cycles_formula": "batch//2//e*(max(lat+(2*e*(n//e)+r-1)//r*r-1,ceil_div(tlat+((2*e*(n//e)+r-1)//r*r-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+n//e*(n//e-1)*max(2*e+1,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+(n//e-1)*(max(4*e+e+e//2+1+13,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+2)+4*e+e+e//2+1+14+(n//e-(n//e*(2*e)//r-n//e*(2*e//r)))*1*(4-4*(lat//35)+max(lat+2*e//r*r-1,ceil_div(tlat+(2*e//r*r-1)*tbeat,period)))+(n//e*(2*e)//r-n//e*(2*e//r))*(4-4*(lat//35)+max(lat+(2*e//r+1)*r-1,ceil_div(tlat+((2*e//r+1)*r-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(batch%(2*e)*(n//e)+r-1)//r*r-1,ceil_div(tlat+((batch%(2*e)*(n//e)+r-1)//r*r-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+n//e*(n//e-1)*max(batch%(2*e)+1,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+(n//e-1)*(max(2*(batch%(2*e))+e+e//2+1+13,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+2)+2*(batch%(2*e))+e+e//2+1+14+(n//e-(n//e*(batch%(2*e))//r-n//e*(batch%(2*e)//r)))*min(batch%(2*e)//r,1)*(4+max(lat+batch%(2*e)//r*r-1,ceil_div(tlat+(batch%(2*e)//r*r-1)*tbeat,period)))+(n//e*(batch%(2*e))//r-n//e*(batch%(2*e)//r))*(4+max(lat+(batch%(2*e)//r+1)*r-1,ceil_div(tlat+((batch%(2*e)//r+1)*r-1)*tbeat,period))))+min(1,n//e*batch%r)*(6+max(lat+r-1,ceil_div(tlat+(r-1)*tbeat,period)))+2-batch//2//e* (n//2//e)*max(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period)),34*lat//35)-batch//2//e*lat//35*max(0,n//2//e*(2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))-5)-30)+20*(batch//2//e)*(e//128)*(1+3*n//e//32*min(1,lat//35))",
    "declare": "design/gemm2/granite-swift-33c0809/design.json",
-   "declare_sha256": "30c3ef9a70515253e99e9b5f80cfbfbbfa1b749290bbfdf6cd6ddc5df72d308d",
+   "declare_sha256": "d1dca6e569c9ad6bb86b302b3a80d37fcaee03f55c34d45fc695d7a954ec6e22",
    "layout": "declared",
    "name": "granite-swift-33c0809",
-   "note": "Lane-a derivative of lane-b li-rvout commit 4214953: shared qsum issue predicate added to the verified narrow rv/li RW8 fan-in16 design; canonical E x E weights remain declared. Assistance: OpenAI Codex CLI.",
+   "note": "Variant A derivative of variant B li-rvout commit 4214953: shared qsum issue predicate added to the verified narrow rv/li RW8 fan-in16 design; canonical E x E weights remain declared. Assistance: OpenAI Codex CLI.",
    "par": false,
    "player": "granite-swift",
    "proved": false,
@@ -705,7 +705,7 @@
     "version": "composed_asap7_v3"
    },
    "sv": "design/gemm2/granite-swift-33c0809/solution.sv",
-   "sv_sha256": "0b3cf0ee75fd7f8960b35e620b89957742778e41e2abee3062ea73b75ff8aa65",
+   "sv_sha256": "b0299e63543bcba351af4fa2b543f29fa57b4741996ff728beb0571bb55200fb",
    "title": "Shared issue sum on the narrow li/rv design"
   },
   {
@@ -717,7 +717,7 @@
      "abc_proved": 9,
      "equivalent": 10,
      "modules": 10,
-     "seconds": 607.7,
+     "seconds": 593.9,
      "yosys_sat_proved": 4
     },
     "flow": {
@@ -886,10 +886,10 @@
    },
    "cycles_formula": "batch//2//e*(max(lat+(2*e*(n//e)+r-1)//r*r-1,ceil_div(tlat+((2*e*(n//e)+r-1)//r*r-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+n//e*(n//e-1)*max(2*e+1,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+(n//e-1)*(max(4*e+e+e//2+1+13,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+2)+4*e+e+e//2+1+14+(n//e-(n//e*(2*e)//r-n//e*(2*e//r)))*1*(4-4*(lat//35)+max(lat+2*e//r*r-1,ceil_div(tlat+(2*e//r*r-1)*tbeat,period)))+(n//e*(2*e)//r-n//e*(2*e//r))*(4-4*(lat//35)+max(lat+(2*e//r+1)*r-1,ceil_div(tlat+((2*e//r+1)*r-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(batch%(2*e)*(n//e)+r-1)//r*r-1,ceil_div(tlat+((batch%(2*e)*(n//e)+r-1)//r*r-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+n//e*(n//e-1)*max(batch%(2*e)+1,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+(n//e-1)*(max(2*(batch%(2*e))+e+e//2+1+13,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+2)+2*(batch%(2*e))+e+e//2+1+14+(n//e-(n//e*(batch%(2*e))//r-n//e*(batch%(2*e)//r)))*min(batch%(2*e)//r,1)*(4+max(lat+batch%(2*e)//r*r-1,ceil_div(tlat+(batch%(2*e)//r*r-1)*tbeat,period)))+(n//e*(batch%(2*e))//r-n//e*(batch%(2*e)//r))*(4+max(lat+(batch%(2*e)//r+1)*r-1,ceil_div(tlat+((batch%(2*e)//r+1)*r-1)*tbeat,period))))+min(1,n//e*batch%r)*(6+max(lat+r-1,ceil_div(tlat+(r-1)*tbeat,period)))+2-batch//2//e* (n//2//e)*max(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period)),34*lat//35)-batch//2//e*lat//35*max(0,n//2//e*(2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))-5)-30)+20*(batch//2//e)*(e//128)*(1+3*n//e//32*min(1,lat//35))",
    "declare": "design/gemm2/granite-swift-77fe807/design.json",
-   "declare_sha256": "f66451358917dfef2c8cf3b3fff4316c8f87bf7c7aeb5d9e66930c7f230d2576",
+   "declare_sha256": "fb31f02f1a70e3e50569c5ccf661778eeed99ee6015ffab214aa36cddee7fc76",
    "layout": "declared",
    "name": "granite-swift-77fe807",
-   "note": "Lane-a factor-li derivative of the RW8 threshold3 fan-in16 wave7 design: shared qsum issue predicate and safely narrowed loader index; forward weights remain canonical E x E blocks for future transposed-read review. Assistance: OpenAI Codex CLI.",
+   "note": "Variant A factor-li derivative of the RW8 threshold3 fan-in16 wave7 design: shared qsum issue predicate and safely narrowed loader index; forward weights remain canonical E x E blocks for future transposed-read review. Assistance: OpenAI Codex CLI.",
    "par": false,
    "player": "granite-swift",
    "proved": false,
@@ -945,7 +945,7 @@
     "version": "composed_asap7_v3"
    },
    "sv": "design/gemm2/granite-swift-77fe807/solution.sv",
-   "sv_sha256": "026b3fbc219fb07106d8e0c2e894a5630751538c4030b313290100076d1372be",
+   "sv_sha256": "ea3bca658417ac2544432e0e232054e18f06e26b157f45be22085c6369913794",
    "title": "Factored issue predicate and narrow loader index"
   },
   {

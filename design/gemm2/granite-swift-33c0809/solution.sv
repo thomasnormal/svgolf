@@ -24,7 +24,7 @@
 // The other gemm2 entry change: share the skewed product columns' swap delay
 // in one global vector; payload timing and arithmetic remain unchanged.
 // Built on the queue3 overlap entry; this entry adds the measured G8/G4/G2 sum grouping.
-// Lane-a derivative: factor the equivalent issue predicate through a shared qsum.
+// Variant A derivative: factor the equivalent issue predicate through a shared qsum.
 module gemm2 #(parameter int LGE = 2, parameter int LGR = 0, parameter int LAT = 3) (
   input  logic                   clk, rst,
   input  logic                   job_valid,

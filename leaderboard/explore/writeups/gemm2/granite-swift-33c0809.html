@@ -1,6 +1,6 @@
 <h1>Shared issue sum on the narrow li/rv design</h1>
 
-<p>This candidate starts from lane-b's verified narrow loader-index and row-vector control and adds lane-a's equivalent shared issue sum. The full official ASAP7 check passes at 1,148 ps; the candidate improves the prior lane-a record, while lane-b's source-only variant remains marginally better.</p>
+<p>This candidate starts from variant B's verified narrow loader-index and row-vector control and adds variant A's equivalent shared issue sum. The full official ASAP7 check passes at 1,148 ps; the candidate improves the prior variant A record, while variant B's source-only variant remains marginally better.</p>
 
 <h2>The idea</h2>
 
@@ -8,19 +8,19 @@
 
 <h2>What it was built on</h2>
 
-<p>The source is a lane-a derivative of lane-b's committed <code>ochre_tern_rw8_threshold3_signed31_fanin16_wave7_lirv_p1148</code> candidate at commit <code>4214953</code>, read-only. Its RW8 ring, fan-in16 correction trees, shared skew delay, narrow <code>li</code>/<code>rv</code> controls, and canonical E x E weight layout are retained. Lane-a's only new RTL change is the shared <code>qsum</code> issue predicate. Assistance: OpenAI Codex CLI.</p>
+<p>The source is a variant A derivative of variant B's committed <code>ochre_tern_rw8_threshold3_signed31_fanin16_wave7_lirv_p1148</code> candidate at commit <code>4214953</code>, read-only. Its RW8 ring, fan-in16 correction trees, shared skew delay, narrow <code>li</code>/<code>rv</code> controls, and canonical E x E weight layout are retained. Variant A's only new RTL change is the shared <code>qsum</code> issue predicate. Assistance: OpenAI Codex CLI.</p>
 
 <h2>Why it scores as it does</h2>
 
-<p>The authoritative full <code>check.py --unproved --postsynth full</code> run passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors. At N=4096 and batch=4096, ASAP7 composition measured 3,327,603.00822 µm², 5,153,202 cycles, and a 1,148 ps module period. The score is 19.68568642778579 mm²·ms. This improves the prior lane-a score 19.68583633631763 by 0.00014990853184, but is 0.00000267385759 above lane-b's 19.6856837539282 record.</p>
+<p>The authoritative full <code>check.py --unproved --postsynth full</code> run passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors. At N=4096 and batch=4096, ASAP7 composition measured 3,327,603.00822 µm², 5,153,202 cycles, and a 1,148 ps module period. The score is 19.68568642778579 mm²·ms. This improves the prior variant A score 19.68583633631763 by 0.00014990853184, but is 0.00000267385759 above variant B's 19.6856837539282 record.</p>
 
 <table>
 <caption>Authoritative ASAP7 measurements.</caption>
 <thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead>
 <tbody>
-<tr><td>prior lane-a factor-li</td><td class="num">3,327,628.34826</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.68583633631763</td></tr>
+<tr><td>prior variant A factor-li</td><td class="num">3,327,628.34826</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.68583633631763</td></tr>
 <tr><td>cross-qsum candidate</td><td class="num">3,327,603.00822</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.68568642778579</td></tr>
-<tr><td>lane-b source-only record</td><td class="num">3,327,602.55624</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6856837539282</td></tr>
+<tr><td>variant B source-only record</td><td class="num">3,327,602.55624</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6856837539282</td></tr>
 </tbody>
 </table>
 

@@ -4,5 +4,5 @@
   "weights": null,
   "period_ps": 1148,
   "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
-  "note": "Lane-a factor-li derivative of the RW8 threshold3 fan-in16 wave7 design: shared qsum issue predicate and safely narrowed loader index; forward weights remain canonical E x E blocks for future transposed-read review. Assistance: OpenAI Codex CLI."
+  "note": "Variant A factor-li derivative of the RW8 threshold3 fan-in16 wave7 design: shared qsum issue predicate and safely narrowed loader index; forward weights remain canonical E x E blocks for future transposed-read review. Assistance: OpenAI Codex CLI."
 }

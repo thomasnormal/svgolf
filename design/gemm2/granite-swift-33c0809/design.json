@@ -4,5 +4,5 @@
   "weights": null,
   "period_ps": 1148,
   "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
-  "note": "Lane-a derivative of lane-b li-rvout commit 4214953: shared qsum issue predicate added to the verified narrow rv/li RW8 fan-in16 design; canonical E x E weights remain declared. Assistance: OpenAI Codex CLI."
+  "note": "Variant A derivative of variant B li-rvout commit 4214953: shared qsum issue predicate added to the verified narrow rv/li RW8 fan-in16 design; canonical E x E weights remain declared. Assistance: OpenAI Codex CLI."
 }

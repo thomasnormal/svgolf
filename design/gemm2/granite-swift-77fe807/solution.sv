@@ -20,8 +20,8 @@
                                                                                                                      
                                                                                                                     
                                                                                                                     
-// Borrowed base: lane-b threshold3 RW8 capacity-corrected record 585a56d84de9.
-// Lane-a (granite-swift) changes: share the skewed product columns' swap delay
+// Borrowed base: variant B threshold3 RW8 capacity-corrected record 585a56d84de9.
+// Variant A (granite-swift) changes: share the skewed product columns' swap delay
 // in one global vector and use exact fan-in16 first-stage correction sums.
 // Built on the queue3 overlap entry; payload timing and arithmetic remain exact.
 module gemm2 #(parameter int LGE = 2, parameter int LGR = 0, parameter int LAT = 3) (

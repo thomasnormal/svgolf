@@ -3363,11 +3363,10 @@ class SiteTest(unittest.TestCase):
         """Exploration rows use each task's declared score field and unit, not the ranked default."""
         latest = self.html("latest.html")
         home_strip = section(self.files["index.html"].decode("utf-8"), build.LATEST_ID)
-        latest_rows = re.findall(r'<li\b[^>]*>.*?</li>', latest, re.S)
-        self.assertTrue([row for row in latest_rows if 'href="explore/majmul/index.html"' in row])
         for html_text in (latest, home_strip):
             rows = re.findall(r'<li\b[^>]*>.*?</li>', html_text, re.S)
             majmul = [row for row in rows if 'href="explore/majmul/index.html"' in row]
+            self.assertTrue(majmul)
             for row in majmul:
                 self.assertRegex(row, r'<div class="board-score">\d(?:\u202f\d{3})+ votes</div>')
                 self.assertNotIn("mm²·ms", row)
