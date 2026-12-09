@@ -611,7 +611,8 @@ class ExplorePages(unittest.TestCase):
                     # made before the stores were withdrawn, so none is counted that the board does not rank)
                     self.assertTrue(xb.is_ranked(e))
                     place = 1 + sum(xb.score_value(x) < xb.score_value(e) for x in board["entries"])
-                    words = "best" if place == 1 else build.ordinal(place)
+                    tied = sum(xb.score_value(x) == xb.score_value(e) for x in board["entries"]) > 1
+                    words = "best" if place == 1 and not tied else build.ordinal(place)
                     self.assertIn(f"on this page {words} of {len(board['entries'])} entries", c["score"])
                     vp = build.standing.vs_par(build.entry_point(e), build.entry_point(par))
                     if not e.get("par"):
