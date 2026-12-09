@@ -7844,8 +7844,7 @@ def routed_how_note(tasks, here):
 
 LATEST_PAGE = "latest.html"             # page.NAV's "Latest"
 LATEST_ID = "latest"                    # the front page's strip
-LATEST_FRONT = 5                        # how many records the front page's strip shows; one newest exploration entry
-                                          # per listed exploration task is kept when the strip would otherwise omit one
+LATEST_FRONT = 5                        # how many records the front page's strip shows
 LATEST_TITLE = "Latest submissions"
 # what a record's date is (leaderboard/README.md: `submitted_at`, set by `add --date`, default today in UTC; a record
 # `remake` makes keeps the player's date, and its page says when it was re-made)
@@ -8008,24 +8007,12 @@ def latest_foot(here):
 
 
 def latest_strip_html(site, tasks, here):
-    """The front page's "Latest submissions": the newest records, with one newest entry from each exploration task
-    represented when the strip is full, each with its date and a link to latest.html; "" with no record."""
+    """The front page's "Latest submissions": the LATEST_FRONT newest records (`latest_records`), each with its date,
+    and a link to latest.html; "" with no record."""
     rows = latest_records(tasks, site.explore_tasks)
     if not rows:
         return ""
-    required = []
-    seen_exploration_tasks = set()
-    for index, (t, rec) in enumerate(rows):
-        if "exploration_entry" in rec and t.name not in seen_exploration_tasks:
-            required.append(index)
-            seen_exploration_tasks.add(t.name)
-    selected = set(required[:LATEST_FRONT])
-    for index in range(len(rows)):
-        if len(selected) >= LATEST_FRONT:
-            break
-        selected.add(index)
-    strip_rows = [rows[index] for index in sorted(selected)]
-    items = "".join(latest_item(site, t, rec, here, dated=True) for t, rec in strip_rows)
+    items = "".join(latest_item(site, t, rec, here, dated=True) for t, rec in rows[:LATEST_FRONT])
     see = page.button(rel_link(here, LATEST_PAGE), f"See all {len(rows)} submissions", "quiet sm", arrow=True)
     return page.card(f'<ol class="latest">{items}</ol>', tag="section", id_=LATEST_ID, cls="latest-strip", flush=True,
                      title_html=esc(LATEST_TITLE), actions_html=see, foot_html=latest_foot(here))

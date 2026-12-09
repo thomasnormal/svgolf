@@ -3145,6 +3145,34 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(rows[0][0].name, "gemm2")
         self.assertIn("exploration_entry", rows[0][1])
 
+    def test_latest_strip_uses_newest_rows(self):
+        def rec(h, date):
+            return {"record_hash": h, "submitted_at": date, "player": "p"}
+
+        tasks = [types.SimpleNamespace(name="add", listing="listed", number="01",
+                                       records=[rec("a" * 64, "2026-12-01T00:00:00Z"),
+                                                rec("b" * 64, "2026-12-04T00:00:00Z")])]
+        explore = [types.SimpleNamespace(name="gemm2", number=None,
+                                         entered={"ring": "2026-12-03T00:00:00Z"},
+                                         board={"entries": [{"name": "ring", "player": "p", "title": "ring",
+                                                              "score": {}}]})]
+        rows = build.latest_records(tasks, explore)
+        shown = []
+        def shown_row(task, row, *_args, **_kwargs):
+            name = row["record_hash"] if "record_hash" in row else row["exploration_entry"]["name"]
+            shown.append((task.name, name))
+            return ""
+        with mock.patch.object(build, "latest_item", side_effect=lambda site, task, row, here, dated:
+                                shown_row(task, row, site, here, dated)), \
+             mock.patch.object(build.page, "button", return_value=""), \
+             mock.patch.object(build.page, "card", return_value=""):
+            build.latest_strip_html(types.SimpleNamespace(explore_tasks=explore), tasks, "")
+        expected = []
+        for task, row in rows[:build.LATEST_FRONT]:
+            name = row["record_hash"] if "record_hash" in row else row["exploration_entry"]["name"]
+            expected.append((task.name, name))
+        self.assertEqual(shown, expected)
+
     def test_a_record_against_the_best_on_made_up_boards(self):
         """Decided 2026-11-25 (the owner: "show how good they are relative to the current best"): `vs_best` on made-up
         boards, ranked as leaderboard.py ranks them (equal scores share a rank). The first place: "best" and how far it
@@ -3363,13 +3391,19 @@ class SiteTest(unittest.TestCase):
         """Exploration rows use each task's declared score field and unit, not the ranked default."""
         latest = self.html("latest.html")
         home_strip = section(self.files["index.html"].decode("utf-8"), build.LATEST_ID)
-        for html_text in (latest, home_strip):
-            rows = re.findall(r'<li\b[^>]*>.*?</li>', html_text, re.S)
-            majmul = [row for row in rows if 'href="explore/majmul/index.html"' in row]
-            self.assertTrue(majmul)
-            for row in majmul:
-                self.assertRegex(row, r'<div class="board-score">\d(?:\u202f\d{3})+ votes</div>')
-                self.assertNotIn("mm²·ms", row)
+        latest_rows = re.findall(r'<li\b[^>]*>.*?</li>', latest, re.S)
+        majmul = [row for row in latest_rows if 'href="explore/majmul/index.html"' in row]
+        self.assertTrue(majmul)
+        for row in majmul:
+            self.assertRegex(row, r'<div class="board-score">\d(?:\u202f\d{3})+ votes</div>')
+            self.assertNotIn("mm²·ms", row)
+        units = {"gemm": "mm²·ms", "gemm2": "mm²·ms", "majmul": "votes"}
+        for row in re.findall(r'<li\b[^>]*>.*?</li>', home_strip, re.S):
+            task = re.search(r'href="explore/([^/]+)/index\.html"', row)
+            if task:
+                unit = units[task.group(1)]
+                self.assertIn(unit, row)
+                self.assertNotIn("mm²·ms" if unit == "votes" else "votes", row)
 
     def test_a_card_with_no_record_under_par_says_open(self):
         """Decided 2026-11-17: a front page card of a task where no record is under par (the record is par itself)
