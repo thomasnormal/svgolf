@@ -479,30 +479,30 @@
    "declare": "../../design/gemm2/ochre_tern_writeearly/design.json",
    "player": "ochre-tern",
    "note": "Offset cell with early result writes, keeping the checked schedule and memory traffic."
- },
- {
-  "sv": "../../design/gemm2/ochre_tern_abc2/solution.sv",
-  "declare": "../../design/gemm2/ochre_tern_abc2/design.json",
-  "player": "ochre-tern",
-  "note": "Direct result-write requests with ABC2 mapping; official full checker remake matches the declared score."
- },
- {
-  "sv": "../../design/gemm2/ochre_tern_queue3_qwidth/solution.sv",
-  "declare": "../../design/gemm2/ochre_tern_queue3_qwidth/design.json",
-  "player": "ochre-tern",
-  "note": "Queue3 occupancy-width reduction; official full checker remake matches the declared score."
- },
- {
-  "sv": "../../design/gemm2/ochre_tern_queue3_narrowctl/solution.sv",
-  "declare": "../../design/gemm2/ochre_tern_queue3_narrowctl/design.json",
-  "player": "ochre-tern",
-  "note": "Queue3 control-width reduction; official full checker remake matches the declared score."
- },
- {
-  "sv": "../../design/gemm2/ochre_tern_queue3_vcount/solution.sv",
-  "declare": "../../design/gemm2/ochre_tern_queue3_vcount/design.json",
-  "player": "ochre-tern",
-  "note": "Queue3 bounded counter narrowing; official full checker remake matches the declared score."
+  },
+  {
+   "sv": "../../design/gemm2/ochre_tern_abc2/solution.sv",
+   "declare": "../../design/gemm2/ochre_tern_abc2/design.json",
+   "player": "ochre-tern",
+   "note": "Direct result-write requests with ABC2 mapping; official full checker remake matches the declared score."
+  },
+  {
+   "sv": "../../design/gemm2/ochre_tern_queue3_qwidth/solution.sv",
+   "declare": "../../design/gemm2/ochre_tern_queue3_qwidth/design.json",
+   "player": "ochre-tern",
+   "note": "Queue3 occupancy-width reduction; official full checker remake matches the declared score."
+  },
+  {
+   "sv": "../../design/gemm2/ochre_tern_queue3_narrowctl/solution.sv",
+   "declare": "../../design/gemm2/ochre_tern_queue3_narrowctl/design.json",
+   "player": "ochre-tern",
+   "note": "Queue3 control-width reduction; official full checker remake matches the declared score."
+  },
+  {
+   "sv": "../../design/gemm2/ochre_tern_queue3_vcount/solution.sv",
+   "declare": "../../design/gemm2/ochre_tern_queue3_vcount/design.json",
+   "player": "ochre-tern",
+   "note": "Queue3 bounded counter narrowing; official full checker remake matches the declared score."
   },
   {
    "sv": "../../design/gemm2/ochre_tern_overlap_g8_cw38_sw39_p1148/solution.sv",
@@ -551,6 +551,18 @@
    "declare": "../../design/gemm2/ochre-tern-fb28916c/design.json",
    "player": "ochre-tern",
    "note": "Sixteen-way sums, narrow buses, and RW8 draining; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/granite-swift-2038c8b/solution.sv",
+   "declare": "../../design/gemm2/granite-swift-2038c8b/design.json",
+   "player": "granite-swift",
+   "note": "Final-row cell output specialization; rating-machine remake pending."
+  },
+  {
+   "sv": "../../design/gemm2/ochre-tern-04cd19ae/solution.sv",
+   "declare": "../../design/gemm2/ochre-tern-04cd19ae/design.json",
+   "player": "ochre-tern",
+   "note": "Final-row payload and correction output specialization; rating-machine remake pending."
   }
  ]
 }
