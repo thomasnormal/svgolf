@@ -1218,6 +1218,270 @@
    ],
    "checked": {
     "equivalence": {
+     "abc_proved": 12,
+     "equivalent": 13,
+     "modules": 13,
+     "seconds": 715.2,
+     "yosys_sat_proved": 5
+    },
+    "flow": {
+     "canon_script_sha256": "3db437348d472b451d94c0ed4bcae3b40219e6a54a84cafdcb1f4e1bb99bd1ee",
+     "rating_build": true,
+     "script_sha256": "3b0632d67e1996bfc9fb7062a33ba2c7c888e9bdbdcad22184fa7de182b5350d",
+     "yosys_version": "Yosys 0.53 (git sha1 53c22ab7c, ccache clang 18.1.3 -O3 -flto -flto)"
+    },
+    "hier_rule": "holds",
+    "hier_script_sha256": "07abd5fb41f7b10f89a0fc17d725149649068d59c3d8c614e2ac69c504a7a580",
+    "modules": [
+     {
+      "area_e5um2": 649079730,
+      "cells": 53109,
+      "flops": 11974,
+      "instances": 1,
+      "module": "gemm2",
+      "period_ps": 596
+     },
+     {
+      "area_e5um2": 285326226,
+      "cells": 34925,
+      "flops": 2056,
+      "instances": 1,
+      "module": "gemm2_abuf",
+      "period_ps": 511
+     },
+     {
+      "area_e5um2": 36450,
+      "cells": 5,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm2_rbuf",
+      "period_ps": 281
+     },
+     {
+      "area_e5um2": 0,
+      "cells": 0,
+      "flops": 0,
+      "instances": 1,
+      "module": "gemm_arrayf",
+      "period_ps": 0
+     },
+     {
+      "area_e5um2": 28209384,
+      "cells": 3065,
+      "flops": 137,
+      "instances": 63,
+      "module": "gemm_cell_last",
+      "period_ps": 1128
+     },
+     {
+      "area_e5um2": 28242918,
+      "cells": 3067,
+      "flops": 138,
+      "instances": 1,
+      "module": "gemm_cell_last_first",
+      "period_ps": 1128
+     },
+     {
+      "area_e5um2": 29304342,
+      "cells": 3128,
+      "flops": 170,
+      "instances": 8128,
+      "module": "gemm_cellf",
+      "period_ps": 1148
+     },
+     {
+      "area_e5um2": 14025960,
+      "cells": 1501,
+      "flops": 128,
+      "instances": 127,
+      "module": "gemm_rowf",
+      "period_ps": 748
+     },
+     {
+      "area_e5um2": 12718134,
+      "cells": 1423,
+      "flops": 89,
+      "instances": 1,
+      "module": "gemm_rowf_last_noboundary",
+      "period_ps": 748
+     },
+     {
+      "area_e5um2": 59724054,
+      "cells": 6730,
+      "flops": 197,
+      "instances": 128,
+      "module": "gemm_scale",
+      "period_ps": 960
+     },
+     {
+      "area_e5um2": 3259503342,
+      "cells": 244622,
+      "flops": 70990,
+      "instances": 1,
+      "module": "gemm_skewp",
+      "period_ps": 813
+     },
+     {
+      "area_e5um2": 119104020,
+      "cells": 13707,
+      "flops": 214,
+      "instances": 1,
+      "module": "gemm_sum",
+      "period_ps": 776
+     },
+     {
+      "area_e5um2": 122008356,
+      "cells": 14221,
+      "flops": 220,
+      "instances": 1,
+      "module": "gemm_sum",
+      "period_ps": 794
+     },
+     {
+      "area_e5um2": 1124233182,
+      "cells": 135961,
+      "flops": 1984,
+      "instances": 1,
+      "module": "gemm_wcorr",
+      "period_ps": 739
+     }
+    ],
+    "netlist_points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     }
+    ],
+    "points": [
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 3,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 0
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 1
+     },
+     {
+      "LAT": 1,
+      "LGE": 2,
+      "LGR": 2
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 0
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 1
+     },
+     {
+      "LAT": 2,
+      "LGE": 3,
+      "LGR": 3
+     },
+     {
+      "LAT": 5,
+      "LGE": 4,
+      "LGR": 4
+     },
+     {
+      "LAT": 35,
+      "LGE": 7,
+      "LGR": 5
+     }
+    ],
+    "ppa_version": "asap7_a0_v1"
+   },
+   "cycles_formula": "batch//2//e*(max(lat+(2*e*(n//e)+r-1)//r*r-1,ceil_div(tlat+((2*e*(n//e)+r-1)//r*r-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+n//e*(n//e-1)*max(2*e+1,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+(n//e-1)*(max(4*e+e+e//2+1+13,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+2)+4*e+e+e//2+1+14+(n//e-(n//e*(2*e)//r-n//e*(2*e//r)))*1*(4-4*(lat//35)+max(lat+2*e//r*r-1,ceil_div(tlat+(2*e//r*r-1)*tbeat,period)))+(n//e*(2*e)//r-n//e*(2*e//r))*(4-4*(lat//35)+max(lat+(2*e//r+1)*r-1,ceil_div(tlat+((2*e//r+1)*r-1)*tbeat,period))))+min(batch%(2*e),1)*(max(lat+(batch%(2*e)*(n//e)+r-1)//r*r-1,ceil_div(tlat+((batch%(2*e)*(n//e)+r-1)//r*r-1)*tbeat,period))+5+max(max(lat,2)+e-1,ceil_div(tlat+(e-1)*tbeat,period))+n//e*(n//e-1)*max(batch%(2*e)+1,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+(n//e-1)*(max(2*(batch%(2*e))+e+e//2+1+13,max(max(1,e//2-max(lat,2))+2+ceil_div(tlat+(e-1)*tbeat,period),max(1,e//2-max(lat,2))+1+lat+e,max(4,e//2+1)+e))+2)+2*(batch%(2*e))+e+e//2+1+14+(n//e-(n//e*(batch%(2*e))//r-n//e*(batch%(2*e)//r)))*min(batch%(2*e)//r,1)*(4+max(lat+batch%(2*e)//r*r-1,ceil_div(tlat+(batch%(2*e)//r*r-1)*tbeat,period)))+(n//e*(batch%(2*e))//r-n//e*(batch%(2*e)//r))*(4+max(lat+(batch%(2*e)//r+1)*r-1,ceil_div(tlat+((batch%(2*e)//r+1)*r-1)*tbeat,period))))+min(1,n//e*batch%r)*(6+max(lat+r-1,ceil_div(tlat+(r-1)*tbeat,period)))+2-batch//2//e* (n//2//e)*max(4-4*(lat//35)+2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period)),34*lat//35)-batch//2//e*lat//35*max(0,n//2//e*(2*max(lat+2*e-1,ceil_div(tlat+(2*e-1)*tbeat,period))-max(lat+4*e-1,ceil_div(tlat+(4*e-1)*tbeat,period))-5)-30)+20*(batch//2//e)*(e//128)*(1+3*n//e//32*min(1,lat//35))",
+   "declare": "design/gemm2/granite-swift-7c14498/design.json",
+   "declare_sha256": "27bde3ca790311683b1e66c58441367f125f89561ff5963667c97706a860a44a",
+   "layout": "declared",
+   "name": "granite-swift-7c14498",
+   "note": "Final-row cell boundary removal; rating-machine remake matches the declaration.",
+   "par": false,
+   "player": "granite-swift",
+   "proved": false,
+   "score": {
+    "abc_script": "strash; balance; rewrite -z; balance; refactor; balance; strash; &get -n; &st; &if -g; &st; &dch -f",
+    "abc_script_sha256": "c1a6a63fa3c77a6caa4f1a2abfe5485f924e678e83da665b4e852e7f913e93c3",
+    "area_e5um2": 332675456886,
+    "area_um2": 3326754.56886,
+    "cells": 27170586,
+    "cycles": 5153202,
+    "cycles_measured": 5153202,
+    "declared_period_ps": 1148,
+    "flops": 1519528,
+    "job": {
+     "batch": 4096,
+     "lgn": 12
+    },
+    "label": "composed",
+    "memory": {
+     "tbeat_ps": 1875,
+     "tlat_ps": 40000
+    },
+    "module_period_ps": 1148,
+    "params": {
+     "LAT": 35,
+     "LGE": 7,
+     "LGR": 5
+    },
+    "period_ps": 1148,
+    "period_source": "declared",
+    "slowest_module": "gemm_cellf",
+    "small_job": {
+     "cycles": 283163,
+     "cycles_measured": 283163,
+     "job": {
+      "batch": 16,
+      "lgn": 12
+     },
+     "time_ps": 325071124
+    },
+    "sram_area_um2": 776863.45728,
+    "sram_bits": 20447232,
+    "time_ps": 5915875896,
+    "traffic": {
+     "bits": 4831838208,
+     "rows_read": {
+      "activations": 4096,
+      "results": 0,
+      "weights": 65536
+     },
+     "rows_written": 4096
+    },
+    "version": "composed_asap7_v3"
+   },
+   "sv": "design/gemm2/granite-swift-7c14498/solution.sv",
+   "sv_sha256": "8e073bbfaa24804f5418a5ea5c30980f368b4243249b9182711dfd59240a60d3",
+   "title": "Final-row cell boundary removal"
+  },
+  {
+   "assisted_by": [
+    "OpenAI Codex CLI"
+   ],
+   "checked": {
+    "equivalence": {
      "abc_proved": 9,
      "equivalent": 10,
      "modules": 10,

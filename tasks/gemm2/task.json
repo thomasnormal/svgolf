@@ -563,6 +563,12 @@
    "declare": "../../design/gemm2/ochre-tern-04cd19ae/design.json",
    "player": "ochre-tern",
    "note": "Final-row payload and correction output specialization; rating-machine remake pending."
+  },
+  {
+   "sv": "../../design/gemm2/granite-swift-7c14498/solution.sv",
+   "declare": "../../design/gemm2/granite-swift-7c14498/design.json",
+   "player": "granite-swift",
+   "note": "Final-row cell boundary removal; rating-machine remake matches the declaration."
   }
  ]
 }
