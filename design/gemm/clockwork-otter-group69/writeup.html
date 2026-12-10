@@ -1,0 +1,114 @@
+<h1>n3 mixed6 group69 OR-final carry</h1>
+
+<p>Player <code>clockwork-otter</code>. This entry is derived from the checked mixed6 Group83 design, which in turn builds on the published n3 travelling-sums array. Group69 changes the final Wallace carry to an OR-factored majority and restores the shared-XOR carry spelling in the scale multiplier; the registered cell interface, row chain, stores schedule, SRAM map, and cycle formula remain unchanged.</p>
+
+<h2>The idea</h2>
+
+<p>The final cell compressor uses the exact identity <code>majority(a,b,c) = (a &amp; b) | ((a | b) &amp; c)</code>, while the scale multiplier uses its existing shared-XOR partial-product tree. Both are Boolean rewrites of the same carry-save arithmetic, so no latency or interface changes are needed. The intent is to give rating-Yosys a shorter critical cell path at the scored point.</p>
+
+<h2>What it was built on</h2>
+
+<p>The inherited travelling-sums array, registered boundaries, accumulator schedule, direct stores, and output pipeline come from <code>design/gemm/n3_treeg10_mixed6_majp4_group83.sv</code>. The literal source diff is below.</p>
+
+<pre><code class="language-text">--- design/gemm/n3_treeg10_mixed6_majp4_group83.sv
++++ design/gemm/n3_treeg10_mixed6_majp4_group69.sv
+@@ -2,7 +2,7 @@
+ // play/gemm/n3 (f5a541e stores &amp; packed-struct interface):
+ // - 3-stage Pogue-Nicolici travelling-sums 3-thirds shared-XOR vector Wallace carry-save cell (297 flops/cell)
+ // - 4-bank 5-limb redundant-carry row accumulator (CHUNK = 8*E = 1024 vectors -&gt; halves weight memory traffic)
+-// Group83: Group64 plus XOR-factored carry majorities in gemm_sc_mul.
++// Group69: OR-factor only the final Wallace carry merge after Group64 factoring.
+ // - 15-stage vector Wallace output stage + 3-stage 4x4 CS edge corrections + 2-stage CSel edge differencer
+ // - Direct activation-store reads and write-only result-store writes (zero xbuf SRAM, zero output FIFO)
+ // - Factored LAT-paced zero-wait per-tile weight loader (gemm_wload, hold &lt;= 1) and boundary-registered broadcasts
+@@ -1390,7 +1390,7 @@
+     q = v0 ^ x0; u0 = q ^ x1; u1 = ((v0 &amp; x0) | ((v0 ^ x0) &amp; x1)) &lt;&lt; 1;
+     q = v1 ^ w0; v0 = q ^ w1; v1 = ((v1 &amp; w0) | ((v1 ^ w0) &amp; w1)) &lt;&lt; 1;
+     q = u0 ^ u1; w0 = q ^ v0; w1 = (((u1 | v0) &amp; u0) | (u1 &amp; v0)) &lt;&lt; 1;
+-    q = w0 ^ w1; u0 = q ^ v1; u1 = ((w0 &amp; w1) | ((w0 ^ w1) &amp; v1)) &lt;&lt; 1;
++    q = w0 ^ w1; u0 = q ^ v1; u1 = ((w0 &amp; w1) | ((w0 | w1) &amp; v1)) &lt;&lt; 1;
+     ns0 = u0[SW-1:0];
+     ns1 = u1[SW-1:0];
+   end
+@@ -1483,53 +1483,53 @@
+   wire [59:0] pp16 = {({16{a_q[43]}} &amp; ~mul_q2), 44&#x27;d0};
+   wire [59:0] q0_0_p0 = pp0 ^ pp1;
+   wire [59:0] q0_0_s0 = q0_0_p0 ^ pp2;
+-  wire [59:0] q0_0_c0 = ((pp0 &amp; pp1) | ((pp0 ^ pp1) &amp; pp2)) &lt;&lt; 1;
++  wire [59:0] q0_0_c0 = ((pp0 &amp; pp1) | (q0_0_p0 &amp; pp2)) &lt;&lt; 1;
+   wire [59:0] q0_1_p0 = q0_0_s0 ^ q0_0_c0;
+   wire [59:0] q0_1_s0 = q0_1_p0 ^ pp3;
+-  wire [59:0] q0_1_c0 = ((q0_0_s0 &amp; q0_0_c0) | ((q0_0_s0 ^ q0_0_c0) &amp; pp3)) &lt;&lt; 1;
++  wire [59:0] q0_1_c0 = ((q0_0_s0 &amp; q0_0_c0) | (q0_1_p0 &amp; pp3)) &lt;&lt; 1;
+   wire [59:0] q1_0_p0 = pp4 ^ pp5;
+   wire [59:0] q1_0_s0 = q1_0_p0 ^ pp6;
+-  wire [59:0] q1_0_c0 = ((pp4 &amp; pp5) | ((pp4 ^ pp5) &amp; pp6)) &lt;&lt; 1;
++  wire [59:0] q1_0_c0 = ((pp4 &amp; pp5) | (q1_0_p0 &amp; pp6)) &lt;&lt; 1;
+   wire [59:0] q1_1_p0 = q1_0_s0 ^ q1_0_c0;
+   wire [59:0] q1_1_s0 = q1_1_p0 ^ pp7;
+-  wire [59:0] q1_1_c0 = ((q1_0_s0 &amp; q1_0_c0) | ((q1_0_s0 ^ q1_0_c0) &amp; pp7)) &lt;&lt; 1;
++  wire [59:0] q1_1_c0 = ((q1_0_s0 &amp; q1_0_c0) | (q1_1_p0 &amp; pp7)) &lt;&lt; 1;
+   wire [59:0] q2_0_p0 = pp8 ^ pp9;
+   wire [59:0] q2_0_s0 = q2_0_p0 ^ pp10;
+-  wire [59:0] q2_0_c0 = ((pp8 &amp; pp9) | ((pp8 ^ pp9) &amp; pp10)) &lt;&lt; 1;
++  wire [59:0] q2_0_c0 = ((pp8 &amp; pp9) | (q2_0_p0 &amp; pp10)) &lt;&lt; 1;
+   wire [59:0] q2_1_p0 = q2_0_s0 ^ q2_0_c0;
+   wire [59:0] q2_1_s0 = q2_1_p0 ^ pp11;
+-  wire [59:0] q2_1_c0 = ((q2_0_s0 &amp; q2_0_c0) | ((q2_0_s0 ^ q2_0_c0) &amp; pp11)) &lt;&lt; 1;
++  wire [59:0] q2_1_c0 = ((q2_0_s0 &amp; q2_0_c0) | (q2_1_p0 &amp; pp11)) &lt;&lt; 1;
+   wire [59:0] q3_0_p0 = pp12 ^ pp13;
+   wire [59:0] q3_0_s0 = q3_0_p0 ^ pp14;
+-  wire [59:0] q3_0_c0 = ((pp12 &amp; pp13) | ((pp12 ^ pp13) &amp; pp14)) &lt;&lt; 1;
++  wire [59:0] q3_0_c0 = ((pp12 &amp; pp13) | (q3_0_p0 &amp; pp14)) &lt;&lt; 1;
+   wire [59:0] q3_1_p0 = q3_0_s0 ^ q3_0_c0;
+   wire [59:0] q3_1_s0 = q3_1_p0 ^ pp15;
+-  wire [59:0] q3_1_c0 = ((q3_0_s0 &amp; q3_0_c0) | ((q3_0_s0 ^ q3_0_c0) &amp; pp15)) &lt;&lt; 1;
++  wire [59:0] q3_1_c0 = ((q3_0_s0 &amp; q3_0_c0) | (q3_1_p0 &amp; pp15)) &lt;&lt; 1;
+   logic [59:0] qa0, qa1, qa2, qa3, qa4, qa5, qa6, qa7;
+   logic [15:0] pp16_q;
+   wire  [59:0] pp16_e = {pp16_q, 44&#x27;d0};
+   wire [59:0] mb_0_p0 = qa0 ^ qa1;
+   wire [59:0] mb_0_s0 = mb_0_p0 ^ qa2;
+-  wire [59:0] mb_0_c0 = ((qa0 &amp; qa1) | ((qa0 ^ qa1) &amp; qa2)) &lt;&lt; 1;
++  wire [59:0] mb_0_c0 = ((qa0 &amp; qa1) | (mb_0_p0 &amp; qa2)) &lt;&lt; 1;
+   wire [59:0] mb_0_p1 = qa3 ^ qa4;
+   wire [59:0] mb_0_s1 = mb_0_p1 ^ qa5;
+-  wire [59:0] mb_0_c1 = ((qa3 &amp; qa4) | ((qa3 ^ qa4) &amp; qa5)) &lt;&lt; 1;
++  wire [59:0] mb_0_c1 = ((qa3 &amp; qa4) | (mb_0_p1 &amp; qa5)) &lt;&lt; 1;
+   wire [59:0] mb_0_p2 = qa6 ^ qa7;
+   wire [59:0] mb_0_s2 = mb_0_p2 ^ pp16_e;
+-  wire [59:0] mb_0_c2 = ((qa6 &amp; qa7) | ((qa6 ^ qa7) &amp; pp16_e)) &lt;&lt; 1;
++  wire [59:0] mb_0_c2 = ((qa6 &amp; qa7) | (mb_0_p2 &amp; pp16_e)) &lt;&lt; 1;
+   wire [59:0] mb_1_p0 = mb_0_s0 ^ mb_0_c0;
+   wire [59:0] mb_1_s0 = mb_1_p0 ^ mb_0_s1;
+-  wire [59:0] mb_1_c0 = ((mb_0_s0 &amp; mb_0_c0) | ((mb_0_s0 ^ mb_0_c0) &amp; mb_0_s1)) &lt;&lt; 1;
++  wire [59:0] mb_1_c0 = ((mb_0_s0 &amp; mb_0_c0) | (mb_1_p0 &amp; mb_0_s1)) &lt;&lt; 1;
+   wire [59:0] mb_1_p1 = mb_0_c1 ^ mb_0_s2;
+   wire [59:0] mb_1_s1 = mb_1_p1 ^ mb_0_c2;
+-  wire [59:0] mb_1_c1 = ((mb_0_c1 &amp; mb_0_s2) | ((mb_0_c1 ^ mb_0_s2) &amp; mb_0_c2)) &lt;&lt; 1;
++  wire [59:0] mb_1_c1 = ((mb_0_c1 &amp; mb_0_s2) | (mb_1_p1 &amp; mb_0_c2)) &lt;&lt; 1;
+   logic [59:0] mr0_q, mr1_q, mr2_q, mr3_q;
+   wire [59:0] mc_0_p0 = mr0_q ^ mr1_q;
+   wire [59:0] mc_0_s0 = mc_0_p0 ^ mr2_q;
+-  wire [59:0] mc_0_c0 = ((mr0_q &amp; mr1_q) | ((mr0_q ^ mr1_q) &amp; mr2_q)) &lt;&lt; 1;
++  wire [59:0] mc_0_c0 = ((mr0_q &amp; mr1_q) | (mc_0_p0 &amp; mr2_q)) &lt;&lt; 1;
+   wire [59:0] mc_1_p0 = mc_0_s0 ^ mc_0_c0;
+   wire [59:0] mc_1_s0 = mc_1_p0 ^ mr3_q;
+-  wire [59:0] mc_1_c0 = ((mc_0_s0 &amp; mc_0_c0) | ((mc_0_s0 ^ mc_0_c0) &amp; mr3_q)) &lt;&lt; 1;
++  wire [59:0] mc_1_c0 = ((mc_0_s0 &amp; mc_0_c0) | (mc_1_p0 &amp; mr3_q)) &lt;&lt; 1;
+   always_ff @(posedge clk) begin
+     mul_q0 &lt;= mul; mul_q1 &lt;= mul; mul_q2 &lt;= mul;
+     qa0 &lt;= q0_1_s0; qa1 &lt;= q0_1_c0; qa2 &lt;= q1_1_s0; qa3 &lt;= q1_1_c0;
+</code></pre>
+
+<h2>Authoritative rating result</h2>
+
+<p>The full rating check passed every required stage with <code>errors=[]</code> and <code>unproved_ok=true</code>. It measured area <code>3,116,485.45386 um2</code>, <code>26,935,626</code> cells, <code>3,059,856</code> flops, and <code>6,291,456</code> SRAM bits (<code>255,839.10912 um2</code>). The measured period is <code>394 ps</code>, set by <code>gemm_cell_wallace_3s</code>. The scored job takes <code>4,353,774</code> cycles, the batch-16 job takes <code>725,248</code> cycles, and the scored job uses <code>524,288</code> weight beats. Scored time is <code>1,715,386,956 ps</code>, giving <code>5.345978496115184 mm2*ms</code>.</p>
+
+<h2>Checks and dead ends</h2>
+
+<p>The rating cheap check and the authoritative <code>--postsynth full</code> run both passed extraction, declaration, four-state, banlist, clocked rules, hierarchy, exploration, and score. The sparse column compressor saved leaf area but measured <code>435 ps</code>, and the corner-product packing saved flops but measured <code>506 ps</code>; neither was promoted.</p>
+
+<h2>Routed-design note</h2>
+
+<p>The registered/chained topology adds no whole-array broadcast. The largest non-clock/reset net fan-out crossing cell boundaries is <code>9</code> when the row-stack forwarding register is counted (the direct MAC receiver fan-out is <code>8</code>); <code>0</code> non-clock/reset nets span the whole array.</p>

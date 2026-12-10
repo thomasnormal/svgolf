@@ -441,6 +441,12 @@
       "declare": "reference/n3_treeg10_mixed6_majp4_cstree_f5.json",
       "player": "clockwork-otter",
       "note": "n3_treeg10_mixed6_majp4_cstree_f5: a player's full-checked stores entry with XOR-form carry majorities in the mixed6 p4 cstree."
+    },
+    {
+      "sv": "../../design/gemm/clockwork-otter-group69/solution.sv",
+      "declare": "../../design/gemm/clockwork-otter-group69/design.json",
+      "player": "clockwork-otter",
+      "note": "n3 mixed6 Group69 OR-final carry; rating-machine remake matches the declaration."
     }
   ]
 }

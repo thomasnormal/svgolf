@@ -1,6 +1,10 @@
 {
  "_comment": "When each exploration entry entered its board (UTC): `from` \"add\", the moment exploreboard.py `add` added it; `from` \"history\", the commit date of the commit that first added its name to the board file, read from the git history by `exploreboard.py dates`. The site's score chart plots the entries at these dates.",
  "gemm": {
+  "clockwork-otter-group69": {
+   "entered": "2026-12-10T13:37:34Z",
+   "from": "add"
+  },
   "fip": {
    "entered": "2026-11-26T04:12:21Z",
    "from": "history"
@@ -41,6 +45,10 @@
   },
   "granite-swift-33c0809": {
    "entered": "2026-12-09T04:53:13Z",
+   "from": "add"
+  },
+  "granite-swift-6a7fc2a": {
+   "entered": "2026-12-10T13:37:34Z",
    "from": "add"
   },
   "granite-swift-77fe807": {

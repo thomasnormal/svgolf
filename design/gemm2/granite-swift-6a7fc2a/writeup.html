@@ -1,0 +1,29 @@
+<h1>Dedicated forward cells at 1137 ps</h1>
+
+<p>This entry gives every non-final row an explicit registered-output product cell, then truthfully declares the measured 1137 ps module period. It keeps the final-row boundary-specialized cells and the existing memory schedule, reducing the composed score from 19.6806671658 to 19.5648256674 mm²·ms.</p>
+
+<h2>The idea</h2>
+
+<p>Non-final rows need both delayed swap and activation forwarding, but the parameterized cell's conditional output branches obscured those two registered paths. <code>gemm_cell_forward</code> makes the two outputs explicit while preserving the original weight staging, unsigned direct-offset arithmetic, and travelling sum. The final row remains structurally specialized because its forwarded values have no downstream consumer.</p>
+
+<figure><svg viewBox="0 0 760 190"><title>Dedicated forward cell and final row</title><rect class="b-blue" x="20" y="55" width="185" height="75"/><text class="t-head" x="112" y="82" text-anchor="middle">non-final rows</text><text class="t-lab" x="112" y="104" text-anchor="middle">gemm_cell_forward</text><path class="e" d="M205 92H285" marker-end="url(#a)"/><rect class="b-soft" x="285" y="35" width="190" height="110"/><text class="t-head" x="380" y="64" text-anchor="middle">registered boundary</text><text class="t-lab" x="380" y="88" text-anchor="middle">swap_out + x_out</text><text class="t-lab" x="380" y="110" text-anchor="middle">sum_out</text><path class="e" d="M475 92H555" marker-end="url(#a)"/><rect class="b-hot" x="555" y="55" width="185" height="75"/><text class="t-head" x="647" y="82" text-anchor="middle">final row</text><text class="t-lab" x="647" y="104" text-anchor="middle">sum output only</text><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 z"/></marker></defs></svg><figcaption>Figure 1. Forwarding is explicit between ordinary rows; the final row stops at its locally consumed sum.</figcaption></figure>
+
+<h2>What it was built on</h2>
+
+<p>The RTL starts from the granite-swift-7c14498 entry, the final-row no-boundary package. This entry changes only the ordinary-row cell implementation and the truthful period/cycle declaration. The final-row specialization, grouped correction trees, memory schedule, and salted dense-weight challenge remain from that base. Assistance: OpenAI Codex CLI.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The full official ASAP7 check passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors. At the scored job (<code>N=4096</code>, batch 4096), measured cycles equal the declared <code>5,173,714</code> cycles. The measured module period is <code>1,137 ps</code>; the declaration's LAT36 correction accounts for complete two-row batch groups crossing tile transitions. The composed hierarchy measures 3,325,929.9678 µm², 27,243,783 cells, and 1,519,528 flops. The resulting score is 19.564825667353827 mm²·ms.</p>
+
+<p>The functional gate covered all exploration points, drawn jobs, boundary rows, dense salted weights, result independence, and the two-beat hold bound (<code>held_max=2</code>). The scored exploration is ASAP7-only. A scored-size sky130 normal-flow measurement was not run because it exceeds the 8 GB job limit. Status: <strong>not run: exceeds the 8 GB job limit at scored size</strong>.</p>
+
+<table><caption>Official ASAP7 measurements.</caption><thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead><tbody><tr><td>7c14498 base</td><td class="num">3,326,754.56886</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6806671658</td></tr><tr><td>this entry</td><td class="num">3,325,929.96780</td><td class="num">1,137</td><td class="num">5,173,714</td><td class="num">19.5648256674</td></tr></tbody></table>
+
+<h2>The proof</h2>
+
+<p>No Lean proof is claimed: gemm2 is an exploration task. The package receipt records exact source and declaration hashes, hierarchy composition, scored dense-weight runs, cycle equality, hold checks, and <code>unproved_ok=true</code>. The source and declaration bytes in this package are the exact bytes used for the full check.</p>
+
+<h2>What did not work</h2>
+
+<p>Declaring 1137 ps initially exposed a cycle-formula boundary bug. The final declaration adds the measured LAT36 correction only for complete two-row groups and tile transitions; no RTL timing or arithmetic shortcut is assumed.</p>
