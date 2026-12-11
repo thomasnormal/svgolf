@@ -58,7 +58,7 @@ FORMULAS = {
     # paragraph on the first player's entries made before the stores, withdrawn from the board (the gemm entries'
     # writeups that held formulas went with them)
     "svgolf/tasks/gemm/README.md": 20,
-    "svgolf/tasks/gemm/RULES.md": 38,
+    "svgolf/tasks/gemm/RULES.md": 36,
     "svgolf/site/content/tasks/add.md": 6,
     "svgolf/site/content/tasks/fdivp.md": 4,
     "svgolf/site/content/tasks/matmul.md": 9,

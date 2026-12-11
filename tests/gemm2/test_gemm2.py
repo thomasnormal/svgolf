@@ -622,31 +622,17 @@ class Oracle(unittest.TestCase):
                         want = O.gemm.image(Wm, lgn, lge, lay)
                     except ValueError:
                         continue                          # no segments at this scale in that layout
-                    wl = O.WeightLayout(None if lay is None else {"segments": lay})
+                    wl = O.WeightLayout(None if lay is None else {"where": lay})
                     for lgr in (0, lge):
                         self.assertEqual(wl.image(Wm, lgn, lge, lgr), want, (name, lge, q, lgr))
                 self.assertEqual(O.WeightLayout({"where": W["W1"]}).image(Wm, lgn, lge, 0), O.gemm.image(Wm, lgn, lge))
-                # a 16-bit segment placed by the canonical formula in h is the tile rule's own image
-                seg = {"level": 0, "terms": [[0, 0, 1]], "bits": 16,
-                       "where": "((i//e)*(h//e) + j//e)*e*e + (i%e)*e + j%e"}
-                self.assertEqual(O.WeightLayout({"segments": {"default": [seg]}}).image(Wm, lgn, lge, 0),
-                                 O.gemm.image(Wm, lgn, lge))
+                self.assertEqual(len(wl.image(Wm, lgn, lge, lgr)), n * n // (1 << lge))
 
-    def test_a_where_segments_two_planes_by_hand(self):
-        """E = 2, N = 4, one segment W[0:2,0:2] - W[2:4,2:4] at 17 bits placed by j*h + i (h = 2): the low words at
-        positions 0..3 = (0,0) (1,0) (0,1) (1,1), then the upper bits as one plane, one bit an entry, padded to a beat."""
-        Wm = [[30000, -30000, 5, 5], [1, 2, 5, 5], [5, 5, -30000, 30000], [5, 5, 3, -4]]
-        seg = {"level": 1, "terms": [[0, 0, 1], [1, 1, -1]], "bits": 17, "where": "j*h + i"}
-        img = O.WeightLayout({"segments": {"default": [seg]}}).image(Wm, 2, 1, 0)
-        # S = [[60000, -60000], [-2, 6]]: low words 60000, 65534 (-2), 5536 (-60000), 6; upper bits 0, 1, 1, 0
-        self.assertEqual(img, [60000 | 65534 << 16, 5536 | 6 << 16, 0b0110])
-        # after a segment placed by the tile rule: offset = that segment's size (four beats at E = 2, N = 4)
-        first = {"level": 0, "terms": [[0, 0, 1]], "bits": 16}
-        img2 = O.WeightLayout({"segments": {"default": [first, seg]}}).image(Wm, 2, 1, 0)
-        self.assertEqual(img2, O.gemm.image(Wm, 2, 1) + img)
-        with self.assertRaises(ValueError):
-            O.WeightLayout({"segments": {"default": [dict(seg, tile=0)]}})               # where and tile: ambiguous
-        self.assertIn("segment 0", O.WeightLayout({"segments": {"default": [dict(seg, where="i")]}}).check(2, 1, 0))
+    def test_image_weights_are_exactly_in_budget_and_old_segments_refuse(self):
+        Wm = [[30000, -30000], [5, -4]]
+        image = {"image": "W[p//n][p%n] + W[p%n][p//n]"}
+        self.assertEqual(len(O.WeightLayout(image).image(Wm, 1, 0, 0)), 4)
+        self.assertIn("weights are null", O.load_declare({"weights": {"segments": {}}})[1])
 
     # ---- the judge on synthetic traces
     def scene(self, batch=2):
@@ -736,17 +722,17 @@ class Oracle(unittest.TestCase):
                          ({"cycles": "n + i"}, "`i`"), ({"data": "i + j"}, "the declared data formula"),
                          ({"weights": {"where": "i + b"}}, "the declared weights"),
                          ({"weights": {"where": "i*n+j", "segments": {}}}, "the declared weights"),
-                         ({"weights": {"segments": {"default": [{"level": 0, "terms": [[0, 0, 2]]}]}}}, "coefficient"),
+                         ({"weights": {"segments": {"default": [{"level": 0, "terms": [[0, 0, 2]]}]}}}, "weights are null"),
                          ({"weights": {"segments": {"default": [{"level": 0, "terms": [[0, 0, 1]], "where": "i if j"}]}}},
-                          "segments['default'][0]")]:
+                          "weights are null")]:
             with self.subTest(d=d):
                 self.assertIn(words, O.load_declare(d)[1])
         bad, _ = O.load_declare({"data": "i*batch + b - b%2"})
         self.assertIn("not a bijection", bad.check_layouts({"LGE": 2, "LGR": 0, "LAT": 3}, 2, 4))
-        # every gemm declaration's layout pastes in unchanged as gemm2 segments
+        # every GEMM declaration's position formula remains valid as a GEMM2 where formula
         for name, d in published_gemm_declarations().items():
             if d.get("layout"):
-                self.assertIsNone(O.load_declare({"weights": {"segments": d["layout"]}})[1], name)
+                self.assertIsNone(O.load_declare({"weights": {"where": d["layout"]}})[1], name)
 
     def test_the_stimulus(self):
         pt = {"LGE": 2, "LGR": 0, "LAT": 3}

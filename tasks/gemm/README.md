@@ -127,7 +127,9 @@ A failure exits with status 1, its stage in `"stage"` and the reason in `"errors
 
 `cycles` is the number of cycles from one job's `job_done` to the next job's, identical jobs back to back, as a
 formula in `n`, `batch`, `e`, `period`, `tlat`, `tbeat` and `lat`, true at every legal job and memory timing (the
-check draws jobs at random); `"layout": null` keeps the memory's [default layout](RULES.md#the-memory-layout). par's
+check draws jobs at random); `"layout": null` keeps the memory's [default layout](RULES.md#the-memory-layout).
+`layout` may instead be `{"where": F}` for a bijective placement or `{"image": G}` for an exactly `N*N`-word
+preprocessed image; the full restrictions are in [the memory layout](RULES.md#the-memory-layout). par's
 [`par.json`](reference/par.json) is one; [the declaration](RULES.md#the-declaration) in full adds an optional slower
 clock and ABC script.
 

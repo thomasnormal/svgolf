@@ -138,31 +138,28 @@ class Oracle(unittest.TestCase):
                     beat = img[(R * 4 + C) * 2 + i]
                     self.assertEqual([beat & 0xFFFF, beat >> 16], W[R * 2 + i][C * 2:C * 2 + 2])
 
-    def test_a_layout_of_block_sums_stores_exact_values_at_their_width(self):
-        import random
-        rng = random.Random(3)
-        n, lge = 8, 1
-        W = [[rng.randrange(-32768, 32768) for _ in range(n)] for _ in range(n)]
-        lay = {"default": [{"level": 1, "terms": [[0, 0, 1], [1, 1, 1]], "bits": 17, "tile": 1}]}
-        self.assertIsNone(ORACLE.check_layout(lay))
-        img = ORACLE.image(W, 3, lge, lay)
-        t, e = 4, 2
-        self.assertEqual(len(img), t * t // e + (t * t + 16 * e - 1) // (16 * e))      # low plane, then one upper bit each
-        up = img[t * t // e]
-        for i in range(t):
-            for j in range(t):
-                v = W[i][j] + W[4 + i][4 + j]
-                low = (img[i * 2 + j // 2] >> (16 * (j % 2))) & 0xFFFF
-                bit = (up >> (i * t + j)) & 1
-                self.assertEqual(((low | bit << 16) ^ 0x10000) - 0x10000, v)
+    def test_an_image_formula_is_exactly_n_squared_words(self):
+        W = [[r * 100 + c for c in range(4)] for r in range(4)]
+        image = {"image": "W[p//n][p%n]"}
+        self.assertIsNone(ORACLE.check_layout(image, 2, 1))
+        beats = ORACLE.image(W, 2, 1, image)
+        self.assertEqual(len(beats), 8)
+        self.assertEqual([v for beat in beats for v in (beat & 0xffff, beat >> 16)],
+                         [v & 0xffff for row in W for v in row])
 
     def test_a_nonidentity_weight_map_changes_the_memory_image_but_not_the_reference(self):
         W = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]
-        swapped = {"default": [{"level": 1, "terms": [[0, 1, 1]], "bits": 16, "tile": 0}]}
-        self.assertIsNone(ORACLE.check_layout(swapped))
+        swapped = {"image": "W[p%n][p//n]"}
+        self.assertIsNone(ORACLE.check_layout(swapped, 2, 1))
         self.assertNotEqual(ORACLE.image(W, 2, 1), ORACLE.image(W, 2, 1, swapped))
         job = {"W": W, "X": [[5, 6, 7, 8]], "mul": 1, "shift": 0, "zp": 0, "lo": 0, "hi": 65535}
         self.assertEqual(ORACLE.reference(job), [[70, 174, 278, 382]])
+
+    def test_a_noninjective_image_is_in_budget_and_is_not_silently_rejected(self):
+        W = [[1, 2], [3, 4]]
+        image = {"image": "W[0][0] + W[p//n][p%n]"}
+        self.assertIsNone(ORACLE.check_layout(image, 1, 0))
+        self.assertEqual(len(ORACLE.image(W, 1, 0, image)), 4)
 
     def test_the_sweep_shows_every_shift_and_the_second_data_set_is_of_another_kind(self):
         pt = {"LGE": 2, "LAT": 3}
@@ -188,20 +185,20 @@ class Oracle(unittest.TestCase):
             self.assertIn(line, tb)
 
     def test_a_malformed_layout_is_refused(self):
-        for bad in ({}, {"x": []}, {"0": [{"level": 1, "terms": [[0, 0, 1]]}]},
-                    {"default": [{"level": 0, "terms": [[0, 0, 0]]}]}, {"default": [{"level": 0, "terms": [[1, 0, 1]]}]},
-                    {"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 32}]},
-                    {"default": [{"level": 1, "terms": [[0, 1, 1], [0, 1, 1]], "bits": 32}]},
-                    {"default": [{"level": 0, "terms": [[0, 0, 1]], "bits": 15}]},
-                    {"default": [{"level": 0, "terms": [[0, 0, 1]], "extra": 1}]}):
+        for bad in ({}, {"x": []}, {"where": "i + b"}, {"image": "W[p]"},
+                    {"image": "X[p][0]"}, {"image": "W[p//n][p%n] << 1"},
+                    {"image": "W[p//n][p%n] + 1.5"}):
             with self.subTest(bad=bad):
                 self.assertIsNotNone(ORACLE.check_layout(bad))
-        too_many = {"default": [{"level": 0, "terms": [[0, 0, 1]]} for _ in range(ORACLE.MAX_LAYOUT_SEGMENTS + 1)]}
-        self.assertIn("segments", ORACLE.check_layout(too_many))
-        # a block permutation: one block per segment, in any order (here the four quadrants of a level-1 split, in
-        # reverse), is a layout; the published Strassen entries' sums and differences stay one too
-        perm = {"default": [{"level": 1, "terms": [[i, j, 1]]} for i, j in ((1, 1), (1, 0), (0, 1), (0, 0))]}
-        self.assertIsNone(ORACLE.check_layout(perm))
+        self.assertIn("old segment", ORACLE.check_layout({"segments": {}}))
+        self.assertIn("outside", ORACLE.check_layout({"image": "W[p//n][p+1]"}, 2, 1))
+
+    def test_an_image_formula_may_multiply_weight_terms_and_constants(self):
+        W = [[2, 3], [5, 7]]
+        image = {"image": "2*W[p//n][p%n] - W[0][0]*3"}
+        self.assertIsNone(ORACLE.check_layout(image, 1, 0))
+        words = ORACLE.image(W, 1, 0, image)
+        self.assertEqual([word & 0xffff for word in words], [0xfffe, 0, 4, 8])
 
 
 class Memory(unittest.TestCase):
@@ -288,9 +285,7 @@ class Declaration(unittest.TestCase):
                              ({"cycles": "n", "layout": None, "period_ps": None, "abc_script": None}, None))
             self.assertIn("cycle formula", decl({"cycles": "n**2"})[1])
             self.assertIn("layout", decl({"cycles": "n", "layout": {"9": []}})[1])
-            # coefficients outside the declared {-1,+1} set are refused before image generation
-            self.assertIn("coefficient in {-1, +1}",
-                          decl({"cycles": "n", "layout": {"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 16}]}})[1])
+            self.assertIn("old segment", decl({"cycles": "n", "layout": {"segments": {}}})[1])
             self.assertIn("keys", decl({"cycles": "n", "speed": 1})[1])
             self.assertEqual(decl({"cycles": "n", "layout": None, "period_ps": 2500})[0]["period_ps"], 2500)
             self.assertIsNone(decl({"cycles": "n", "layout": None})[0]["period_ps"])           # optional
@@ -459,15 +454,7 @@ class Simulation(unittest.TestCase):
 
     def test_a_wrong_declared_weight_map_is_refused_by_the_results(self):
         wrong = copy.deepcopy(self.declare)
-        wrong["layout"] = {
-            "default": [{"level": 0, "terms": [[0, 0, 1]], "bits": 16, "tile": 0}],
-            "1": [
-                {"level": 1, "terms": [[0, 1, 1]], "bits": 16, "tile": 0},
-                {"level": 1, "terms": [[1, 0, 1]], "bits": 16, "tile": 0},
-                {"level": 1, "terms": [[0, 0, 1]], "bits": 16, "tile": 0},
-                {"level": 1, "terms": [[1, 1, 1]], "bits": 16, "tile": 0},
-            ],
-        }
+        wrong["layout"] = {"image": "W[p%n][p//n]"}
         msg = self.refused("wrong-layout", self.par, wrong,)
         self.assertIn("the reference is", msg)
 

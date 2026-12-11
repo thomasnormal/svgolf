@@ -2,7 +2,7 @@
 
 gemm2 is gemm's layer beside a memory that holds the weights, the activations and the results, in rows, through one
 port timed in picoseconds. The arithmetic is gemm's (tasks/gemm/oracle.py: `scale`, `sums`, `reference`, the job and
-data generators, the declared weight segments `check_layout`, `segment_matrix`, `image`), imported, never copied; the
+data generators, the declared weight image `check_layout`, `image`), imported, never copied; the
 formulas are check/formula.py's. Python integers only. It states:
 
 - the arithmetic: gemm's `reference` (Y[b][i]), `scale`, `sums`, and `oracle(params, inputs)`, the shape every task's
@@ -12,8 +12,7 @@ formulas are check/formula.py's. Python integers only. It states:
 - the declaration (`load_declare`): period_ps, cycles (a formula in n, batch, e, r, period, tlat, tbeat, lat: the
   cycles from one job's job_done to the next's, as gemm's since 2026-12-02), data (a formula in i, b, n, batch, e, r:
   where entry (i, b) of the activations and of the results sits; null: `b*n + i`), weights (null: gemm's canonical
-  E x E blocks; {"where": a formula in i, j, n, e, r}; {"segments": gemm's layout object, a segment may add "where", a
-  formula in i, j, h, n, e, r}), abc_script (a script of the allowed set, which the check validates with
+  E x E blocks; {"where": a formula in i, j, n, e, r}; or {"image": a bounded formula in p, n, e, r and W[A][B]}), abc_script (a script of the allowed set, which the check validates with
   score/abc_script.py before this file sees it; null: the pinned flow) and a note; `Declaration.check_layouts`
   verifies every layout to be a bijection at a job size, exactly;
 - the regions (`Regions`): each a flat array of 16-bit words; word w is entry w mod E of beat w div E, beat t is beat
@@ -224,54 +223,21 @@ class DataLayout:
 
 
 class WeightLayout:
-    """What the weights region holds and where: None (gemm's canonical E x E blocks, 16 bits), {"where": F} (W[i][j] at
-    F(i, j, n, e, r), 16 bits, F a bijection onto 0 .. n*n - 1), or {"segments": L} (gemm's layout object L, verbatim:
-    what is stored, a sum or difference of distinct aligned blocks a segment; a segment without "where" is placed by
-    gemm's tile rule, one with "where" (a formula in i, j, h, n, e, r, a bijection onto 0 .. h*h - 1 for its h x h
-    matrix) stores its low 16-bit words at the segment's offset + F and its upper bits (bits - 16 an entry) after them
-    as one plane, the entry at position p in bits (bits-16)p .. (bits-16)(p+1) - 1, padded to a whole beat). A
-    segment's offset is the total size of the segments before it. Raises ValueError on a malformed declaration."""
+    """Where the weight words are stored: canonical, a bijective `where`, or an in-budget `image`."""
 
     def __init__(self, w=None):
         self.decl = w
         if w is None:
             self.kind = "canonical"
             return
-        if not isinstance(w, dict) or len(w) != 1 or next(iter(w)) not in ("where", "segments"):
-            raise ValueError('the weights are null, {"where": "<formula>"} or {"segments": <gemm\'s layout object>}')
+        if not isinstance(w, dict) or len(w) != 1 or next(iter(w)) not in ("where", "image"):
+            raise ValueError('the weights are null, {"where": "<formula>"} or {"image": "<formula>"}')
         if "where" in w:
             self.kind = "where"
             self.f = formula.compile_formula(w["where"], "weights")
             return
-        self.kind = "segments"
-        layout = w["segments"]
-        if not isinstance(layout, dict) or not layout:
-            raise ValueError("the segments are gemm's layout object {scale or \"default\": [segments]}")
-        self.plain, self.where = {}, {}
-        for key, segs in layout.items():
-            if not isinstance(segs, list):
-                raise ValueError(f"segments[{key!r}] is not a list of segments")
-            out = []
-            for k, seg in enumerate(segs):
-                if isinstance(seg, dict) and "where" in seg:
-                    if "tile" in seg:
-                        raise ValueError(f"segments[{key!r}][{k}]: a segment placed by `where` takes no `tile`")
-                    try:
-                        self.where[(key, k)] = formula.compile_formula(seg["where"], "segment")
-                    except formula.FormulaError as x:
-                        raise ValueError(f"segments[{key!r}][{k}]: {x}") from None
-                    seg = {f: v for f, v in seg.items() if f != "where"}
-                out.append(seg)
-            self.plain[key] = out
-        why = gemm.check_layout(self.plain)
-        if why:
-            raise ValueError(f"the segments: {why}")
-
-    def _segments(self, q):
-        """[(segment, its formula or None)] at scale q."""
-        key = str(q) if str(q) in self.plain else "default"
-        segs = gemm.segments(self.plain, q)
-        return [(seg, self.where.get((key, k))) for k, seg in enumerate(segs)]
+        self.kind = "image"
+        self.g = gemm.ImageFormula(w["image"])
 
     def check(self, lgn, lge, lgr):
         """None, or why a formula of the layout is not a bijection at N = 2^lgn (the first offending (i, j) named)."""
@@ -279,17 +245,8 @@ class WeightLayout:
         try:
             if self.kind == "where":
                 return formula.bijection(self.f, ("i", n), ("j", n), {"n": n, "e": e, "r": r})
-            if self.kind == "segments":
-                try:
-                    pairs = self._segments(lgn - lge)
-                except ValueError as x:
-                    return str(x)
-                for k, (seg, f) in enumerate(pairs):
-                    if f is not None:
-                        h = n >> seg["level"]
-                        why = formula.bijection(f, ("i", h), ("j", h), {"h": h, "n": n, "e": e, "r": r})
-                        if why:
-                            return f"segment {k} at N = {n}: {why}"
+            if self.kind == "image":
+                return self.g.check(n, e, r)
         except formula.FormulaError as x:
             return str(x)
         return None
@@ -300,63 +257,17 @@ class WeightLayout:
         if self.kind == "canonical":
             return gemm.image(W, lgn, lge, None)
         if self.kind == "where":
-            return beats_of(_placed(self.f, W, n, {"n": n, "e": e, "r": r}), e)
-        out = []
-        q = lgn - lge
-        for seg, f in self._segments(q):
-            if f is None:
-                out += gemm.image(W, lgn, lge, {str(q): [seg]})          # gemm's tile rule, this segment alone
-                continue
-            S, bits = gemm.segment_matrix(W, seg), seg.get("bits", 16)
-            h = len(S)
-            lo, hi = -(1 << (bits - 1)), (1 << (bits - 1)) - 1
-            for row in S:
-                for v in row:
-                    if not lo <= v <= hi:
-                        raise ValueError(f"layout: the value {v} does not fit {bits} signed bits")
-            env = {"h": h, "n": n, "e": e, "r": r}
-            out += beats_of(_placed(f, S, h, env), e)
-            if bits > 16:
-                out += _upper_plane(f, S, h, env, bits - 16, 16 * e)
-        return out
-
-
-def _placed(f, M, size, env):
-    """The low 16-bit words of the size x size matrix M placed by the formula f(i, j, ...)."""
-    words = array.array("H", bytes(2 * size * size))
-    box = {k: (v, v) for k, v in env.items()}
-    box["i"], box["j"] = (0, size - 1), (0, size - 1)
-    col = f.column_fn("j", box)
-    e2 = dict(env)
-    for i in range(size):
-        e2["i"] = i
-        for p, v in zip(col(size, e2), M[i]):
-            words[p] = v & 0xFFFF
-    return words
-
-
-def _upper_plane(f, M, size, env, ub, memw):
-    """The upper `ub` bits of every entry, entry at position p in bits ub*p .. ub*(p+1) - 1, padded to whole beats."""
-    vals = [0] * (size * size)
-    box = {k: (v, v) for k, v in env.items()}
-    box["i"], box["j"] = (0, size - 1), (0, size - 1)
-    col = f.column_fn("j", box)
-    e2, mask = dict(env), (1 << ub) - 1
-    for i in range(size):
-        e2["i"] = i
-        for p, v in zip(col(size, e2), M[i]):
-            vals[p] = (v >> 16) & mask
-    out, cur, nb, wmask = [], 0, 0, (1 << memw) - 1
-    for v in vals:
-        cur |= v << nb
-        nb += ub
-        while nb >= memw:
-            out.append(cur & wmask)
-            cur >>= memw
-            nb -= memw
-    if nb:
-        out.append(cur)
-    return out
+            words = array.array("H", bytes(2 * n * n))
+            box = {"n": (n, n), "e": (e, e), "r": (r, r), "i": (0, n - 1), "j": (0, n - 1)}
+            col = self.f.column_fn("j", box)
+            env = {"n": n, "e": e, "r": r}
+            for i in range(n):
+                env["i"] = i
+                for p, v in zip(col(n, env), W[i]):
+                    words[p] = v & 0xFFFF
+            return beats_of(words, e)
+        words = [self.g.eval(p, n, e, r, W) for p in range(n * n)]
+        return beats_of(words, e)
 
 
 # ----------------------------------------------------------------------------------------------- the declaration
@@ -1101,17 +1012,13 @@ def _selftest():
         assert dl.check(4, 3, 4, 2) is None
         assert dl.decode(dl.image(X, 4, 4, 2), 4, 3, 4, 2) == X
     assert DataLayout("i + b").check(4, 3, 4, 1)
-    # the weights: the canonical formula is gemm's image; a where-segment's planes
+    # the weights: the canonical formula is gemm's image; image preprocessing stays in budget
     W = [[(7 * i + 3 * j) % 65536 - 32768 for j in range(8)] for i in range(8)]
     assert WeightLayout({"where": CANONICAL_WEIGHTS}).image(W, 3, 2, 0) == gemm.image(W, 3, 2, None)
-    lay = {"segments": {"default": [{"level": 1, "terms": [[0, 0, 1], [1, 1, 1]], "bits": 17, "where": "j*h + i"}]}}
+    lay = {"image": "W[p//n][p%n] + W[p%n][p//n]"}
     wl = WeightLayout(lay)
     img = wl.image(W, 3, 2, 0)
-    S = gemm.segment_matrix(W, {"level": 1, "terms": [[0, 0, 1], [1, 1, 1]]})
-    words = words_of(img[:4], 4)
-    assert all(words[j * 4 + i] == S[i][j] & 0xFFFF for i in range(4) for j in range(4))
-    upper = img[4]
-    assert all((upper >> (j * 4 + i)) & 1 == (S[i][j] >> 16) & 1 for i in range(4) for j in range(4)) and len(img) == 5
+    assert len(img) == 16 and words_of(img, 4)[0] == ((W[0][0] + W[0][0]) & 0xffff)
     # the declaration
     dcl, why = load_declare({"cycles": "n*batch + r", "data": "i*batch + b", "weights": None})
     assert why is None and dcl.cycles_at(pt, 3, 5, None) == 42

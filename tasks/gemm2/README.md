@@ -66,8 +66,9 @@ header and the protocol signal by signal are in [the rules](RULES.md#the-interfa
 
 The entry places the data itself, by formulas in one small language ([in full](RULES.md#the-layouts)): `data`, a
 formula in `i`, `b`, `n`, `batch`, `e`, `r`, gives the word where entry $(i, b)$ of the activations AND of the results
-sits; `weights` places `W[i][j]` (or gemm's declared `±1` block combinations). Each must be a bijection, which the
-check verifies at every job size it runs; a layout only moves words, so it cannot compute or hide anything. The
+sits; `weights` is null, a bijective `{"where": F}` placement, or an exactly `N*N`-word `{"image": G}` as defined
+in the rules. Position formulas must be bijections, which the check verifies at every job size it runs; a layout
+only moves or preprocesses the bounded image, so it cannot hide anything. The
 default is vector by vector, `b*n + i`.
 
 | layout | `data` |

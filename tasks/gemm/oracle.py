@@ -35,13 +35,121 @@ A job is a dict: "lgn" (N = 2^lgn, LGE <= lgn <= LGE+5), "batch" (>= 1), "mul" (
 
 `python3 oracle.py` runs the self-test.
 """
+import ast
+import os
 import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SVGOLF = os.path.dirname(os.path.dirname(HERE))
+_CHECK = os.path.join(SVGOLF, "check")
+if _CHECK not in sys.path:
+    sys.path.insert(0, _CHECK)
+import formula  # noqa: E402
 
 MAX_SCALE = 5            # N <= 32 E
-MAX_LAYOUT_SEGMENTS = 64  # a declared image may use at most this many segments at each scale
 STORE_SEGS = 1 << 17     # a store's size in segments (decided 2026-12-02): the scored job's, 4096 vectors of 32
 JOB_FIELDS = ("lgn", "batch", "mul", "shift", "zp", "lo", "hi")
 CHANNELS = ("job", "rq", "rd")      # the stall word's bits, in order: the job channel and the weights' memory
+
+
+class ImageFormula:
+    """A bounded `image` expression: integer +/- constants and signed 16-bit W[A][B] references."""
+
+    def __init__(self, text):
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("an image formula is a non-empty string")
+        if len(text) > 2000:
+            raise ValueError("an image formula is at most 2,000 characters")
+        try:
+            tree = ast.parse(text, mode="eval")
+        except (SyntaxError, ValueError) as e:
+            raise ValueError(f"an image formula is not valid: {e.msg if hasattr(e, 'msg') else e}") from None
+        self.text = text
+        self.tree = tree.body
+        if self._depth(self.tree) > 256:
+            raise ValueError("an image formula nests more than 256 levels")
+        self._validate(self.tree)
+        self.refs = [node for node in ast.walk(self.tree)
+                     if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Subscript)
+                     and isinstance(node.value.value, ast.Name) and node.value.value.id == "W"]
+
+    @staticmethod
+    def _depth(node):
+        if isinstance(node, (ast.Constant, ast.Name)):
+            return 1
+        if isinstance(node, ast.UnaryOp):
+            return 1 + ImageFormula._depth(node.operand)
+        if isinstance(node, ast.BinOp):
+            return 1 + max(ImageFormula._depth(node.left), ImageFormula._depth(node.right))
+        if isinstance(node, ast.Subscript):
+            return 1 + ImageFormula._depth(node.value) + ImageFormula._depth(node.slice)
+        raise ValueError("an image formula contains an unsupported expression")
+
+    @staticmethod
+    def _index(node):
+        try:
+            return formula.compile_formula(ast.unparse(node), "image-index")
+        except formula.FormulaError as e:
+            raise ValueError(f"a weight index is invalid: {e}") from None
+
+    @classmethod
+    def _validate(cls, node):
+        if isinstance(node, ast.Constant):
+            if not isinstance(node.value, int) or isinstance(node.value, bool):
+                raise ValueError("an image formula uses only integer constants")
+            return
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            cls._validate(node.operand)
+            return
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult)):
+            cls._validate(node.left)
+            cls._validate(node.right)
+            return
+        if isinstance(node, ast.Subscript):
+            if not (isinstance(node.value, ast.Subscript) and isinstance(node.value.value, ast.Name)
+                    and node.value.value.id == "W"):
+                raise ValueError("a weight reference must be W[A][B]")
+            node._a_formula = cls._index(node.value.slice)
+            node._b_formula = cls._index(node.slice)
+            return
+        raise ValueError("an image formula uses only W[A][B], integer constants, +, -, *, and parentheses")
+
+    def _eval(self, node, env, W):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.UnaryOp):
+            return -self._eval(node.operand, env, W)
+        if isinstance(node, ast.BinOp):
+            a, b = self._eval(node.left, env, W), self._eval(node.right, env, W)
+            if isinstance(node.op, ast.Add):
+                return a + b
+            if isinstance(node.op, ast.Sub):
+                return a - b
+            return a * b
+        if isinstance(node, ast.Subscript):
+            a = node._a_formula.eval(**env)
+            b = node._b_formula.eval(**env)
+            n = len(W)
+            if not (0 <= a < n and 0 <= b < n):
+                raise ValueError(f"a weight index is outside 0..{n - 1}: W[{a}][{b}]")
+            return W[a][b]
+        raise ValueError("an image formula uses an unsupported expression")
+
+    def eval(self, p, n, e, r, W):
+        return self._eval(self.tree, {"p": p, "n": n, "e": e, "r": r}, W) & 0xFFFF
+
+    def check(self, n, e, r):
+        """Return a refusal if any referenced weight index is outside the matrix at this size."""
+        env = {"p": 0, "n": n, "e": e, "r": r}
+        for p in range(n * n):
+            env["p"] = p
+            for ref in self.refs:
+                a = ref._a_formula.eval(**env)
+                b = ref._b_formula.eval(**env)
+                if not (0 <= a < n and 0 <= b < n):
+                    return f"at p = {p}: W[{a}][{b}] is outside 0..{n - 1}"
+        return None
 
 
 def entries(point):
@@ -93,123 +201,70 @@ def oracle(params, inputs):
 
 
 # ----------------------------------------------------------------------------------------------- the memory image
+
+def check_layout(layout, lgn=None, lge=None):
+    """None, or why a weight declaration is malformed at the optional matrix size."""
+    if layout is None:
+        return None
+    if not isinstance(layout, dict) or len(layout) != 1:
+        return 'a layout is null, {"where": "<formula>"} or {"image": "<formula>"}'
+    key, text = next(iter(layout.items()))
+    if key == "where":
+        try:
+            formula.compile_formula(text, "weights")
+        except formula.FormulaError as e:
+            return f"the weight-position formula: {e}"
+        return None
+    if key == "image":
+        try:
+            image_formula = ImageFormula(text)
+        except ValueError as e:
+            return f"the image formula: {e}"
+        if lgn is not None:
+            n, e = 1 << lgn, 1 << lge
+            try:
+                why = image_formula.check(n, e, 1)
+            except formula.FormulaError as e:
+                return f"the image formula: {e}"
+            if why:
+                return f"the image formula: {why}"
+        return None
+    return "the old segment layout is removed; use {\"where\": F} or {\"image\": G}"
+
+
 def canonical_layout():
-    """The layout of an entry that declares none: the matrix itself (one segment, level 0, coefficient 1),
-    in E x E tiles, 16 bits per entry."""
-    return {"default": [{"level": 0, "terms": [[0, 0, 1]], "bits": 16, "tile": 0}]}
-
-
-def check_layout(layout):
-    """None, or why `layout` (an entry's declaration) is not one. A layout maps a scale q = lgn - LGE ("0".."5",
-    or "default") to a list of at most MAX_LAYOUT_SEGMENTS segments {"level", "terms": [[block row, block column,
-    coefficient], ...], "bits" (16..32), "tile" (log2 of the tile side over E; default 0)}: each coefficient +1 or
-    -1 and each block named at most once in a segment (2026-11-30), so a segment is a sum and difference of distinct
-    aligned blocks; one term alone stores one block, and the order of the segments is free."""
-    if not isinstance(layout, dict) or not layout:
-        return "a layout is an object {scale or \"default\": [segments]}"
-    for key, segs in layout.items():
-        if key != "default" and key not in {str(q) for q in range(MAX_SCALE + 1)}:
-            return f"layout key {key!r} is not a scale 0..{MAX_SCALE} or \"default\""
-        if not isinstance(segs, list) or not segs:
-            return f"layout[{key!r}] is not a non-empty list of segments"
-        if len(segs) > MAX_LAYOUT_SEGMENTS:
-            return f"layout[{key!r}] has {len(segs)} segments; the limit is {MAX_LAYOUT_SEGMENTS}"
-        for seg in segs:
-            if not isinstance(seg, dict) or set(seg) - {"level", "terms", "bits", "tile"}:
-                return f"layout[{key!r}]: a segment has the keys level, terms, bits, tile"
-            lvl, bits, tile = seg.get("level"), seg.get("bits", 16), seg.get("tile", 0)
-            if not (isinstance(lvl, int) and 0 <= lvl <= MAX_SCALE and isinstance(bits, int) and 16 <= bits <= 32
-                    and isinstance(tile, int) and 0 <= tile <= MAX_SCALE):
-                return f"layout[{key!r}]: level 0..{MAX_SCALE}, bits 16..32, tile 0..{MAX_SCALE}"
-            if key != "default" and lvl + tile > int(key):
-                return f"layout[{key!r}]: a block of level {lvl} is smaller than a tile of side E*2^{tile}"
-            terms = seg.get("terms")
-            if not isinstance(terms, list) or not terms:
-                return f"layout[{key!r}]: a segment needs terms"
-            for t in terms:
-                if not (isinstance(t, list) and len(t) == 3 and all(isinstance(v, int) for v in t)
-                        and 0 <= t[0] < 1 << lvl and 0 <= t[1] < 1 << lvl and t[2] in (-1, 1)):
-                    return (f"layout[{key!r}]: a term is [block row, block column, coefficient] with the coefficient "
-                            "in {-1, +1}")
-            if len({(t[0], t[1]) for t in terms}) != len(terms):
-                return f"layout[{key!r}]: a segment names a block twice (its coefficients would add up beyond +-1)"
-            lo, hi = combination_range(terms)
-            if lo < -(1 << (bits - 1)) or hi > (1 << (bits - 1)) - 1:
-                return (f"layout[{key!r}]: a combination with these coefficients reaches {lo} .. {hi} on 16-bit "
-                        f"weights, which does not fit its {bits} signed bits")
-    return None
-
-
-def combination_range(terms):
-    """The least and the largest value of sum_k c_k * w_k over signed 16-bit weights (a block named twice adds its
-    coefficients)."""
-    coef = {}
-    for bi, bj, c in terms:
-        coef[(bi, bj)] = coef.get((bi, bj), 0) + c
-    pos = sum(c for c in coef.values() if c > 0)
-    neg = sum(-c for c in coef.values() if c < 0)
-    return -32768 * pos - 32767 * neg, 32767 * pos + 32768 * neg
-
-
-def segments(layout, q):
-    """The segments of `layout` at scale q (None: the canonical layout)."""
-    layout = layout or canonical_layout()
-    segs = layout.get(str(q), layout.get("default"))
-    if segs is None:
-        raise ValueError(f"the layout has no segments for scale {q} and no default")
-    for seg in segs:
-        if seg["level"] + seg.get("tile", 0) > q:
-            raise ValueError(f"at scale {q} a level-{seg['level']} block is smaller than its tile")
-    return segs
-
-
-def segment_matrix(W, seg):
-    """The matrix a segment stores: sum of coefficient * block."""
-    n = len(W)
-    h = n >> seg["level"]
-    out = [[0] * h for _ in range(h)]
-    for bi, bj, c in seg["terms"]:
-        for i in range(h):
-            row, src = out[i], W[bi * h + i]
-            for j in range(h):
-                row[j] += c * src[bj * h + j]
-    return out
-
+    """The canonical `where` declaration, retained for generators and compatibility helpers."""
+    return {"where": "((i//e)*(n//e) + j//e)*e*e + (i%e)*e + j%e"}
 
 def image(W, lgn, lge, layout=None):
-    """The beats (ints of 16*E bits) of the external memory for weights W under `layout`.
-
-    Per segment, tile by tile (tile-major, tiles of side E*2^tile): the low 16 bits of every entry, row-major,
-    E entries per beat; then, when bits > 16, the upper bits - 16 bits of every entry, row-major, packed from
-    bit 0 of a beat and padded with zeros to a whole beat. A stored value that does not fit `bits` signed bits
-    is an error of the layout."""
-    e, q = 1 << lge, lgn - lge
-    memw, beats = 16 * e, []
-    for seg in segments(layout, q):
-        S, bits = segment_matrix(W, seg), seg.get("bits", 16)
-        t = e << seg.get("tile", 0)
-        lo, hi = -(1 << (bits - 1)), (1 << (bits - 1)) - 1
-        for tr in range(0, len(S), t):
-            for tc in range(0, len(S), t):
-                upper, nup = 0, 0
-                for i in range(t):
-                    row = S[tr + i][tc:tc + t]
-                    for v in row:
-                        if not lo <= v <= hi:
-                            raise ValueError(f"layout: the value {v} does not fit {bits} signed bits")
-                    for k in range(0, t, e):
-                        beat = 0
-                        for m, v in enumerate(row[k:k + e]):
-                            beat |= (v & 0xFFFF) << (16 * m)
-                        beats.append(beat)
-                    if bits > 16:
-                        for v in row:
-                            upper |= ((v >> 16) & ((1 << (bits - 16)) - 1)) << nup
-                            nup += bits - 16
-                if bits > 16:
-                    for k in range(0, nup, memw):
-                        beats.append((upper >> k) & ((1 << memw) - 1))
-    return beats
+    """The exact `n*n`-word image packed into `e` words per beat."""
+    n, e = 1 << lgn, 1 << lge
+    if layout is None:
+        layout = {"where": "((i//e)*(n//e) + j//e)*e*e + (i%e)*e + j%e"}
+    if not isinstance(layout, dict) or len(layout) != 1:
+        raise ValueError('a layout is null, {"where": "<formula>"} or {"image": "<formula>"}')
+    why = check_layout(layout, lgn, lge)
+    if why:
+        raise ValueError(why)
+    key, text = next(iter(layout.items()))
+    if key == "where":
+        try:
+            f = formula.compile_formula(text, "weights")
+            why = formula.bijection(f, ("i", n), ("j", n), {"n": n, "e": e, "r": 1})
+        except formula.FormulaError as x:
+            raise ValueError(f"the weight-position formula: {x}") from None
+        if why:
+            raise ValueError(f"the weight-position formula at N = {n}: {why}")
+        words = [0] * (n * n)
+        for i in range(n):
+            for j in range(n):
+                words[f.eval(i=i, j=j, n=n, e=e, r=1)] = W[i][j] & 0xFFFF
+    elif key == "image":
+        g = ImageFormula(text)
+        words = [g.eval(p, n, e, 1, W) for p in range(n * n)]
+    else:
+        raise ValueError("the old segment layout is removed; use {\"where\": F} or {\"image\": G}")
+    return [sum(words[p + k] << (16 * k) for k in range(e)) for p in range(0, n * n, e)]
 
 
 def x_image(job, lge):
@@ -627,22 +682,10 @@ def _selftest():
     assert sums(W, [[5, 6], [1, 0]]) == [[-7, 39], [1, 3]]
     pt = {"LGE": 1, "LAT": 2}
     assert image([[1, -2], [3, 4]], 1, 1) == [1 | (0xFFFE << 16), 3 | (4 << 16)]
-    # a declared layout: the four quadrants' sum at 18 bits, then the matrix itself
     W4 = [[30000, 30000, -30000, 1], [2, 3, 4, 5], [30000, 30000, -30000, -1], [6, 7, 8, 9]]
-    lay = {"1": [{"level": 1, "terms": [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 1]], "bits": 18},
-                 {"level": 0, "terms": [[0, 0, 1]], "bits": 16}], "0": canonical_layout()["default"]}
-    assert check_layout(lay) is None and check_layout({"7": []}) and check_layout({"0": [{"level": 1, "terms": [[0, 0, 1]]}]})
-    img = image(W4, 2, 1, lay)
-    s00 = 30000 - 30000 + 30000 - 30000
-    s01, s10, s11 = 30000 + 1 + 30000 - 1, 2 + 4 + 6 + 8, 3 + 5 + 7 + 9
-    assert img[0] == (s00 & 0xFFFF) | ((s01 & 0xFFFF) << 16) and img[1] == s10 | (s11 << 16)
-    assert img[2] == ((s00 >> 16) & 3) | (((s01 >> 16) & 3) << 2) and len(img) == 3 + 8
-    assert img[3] == 30000 | (30000 << 16)          # the level-0 segment: tile (0, 0), row 0
-    try:
-        image(W4, 2, 1, {"default": [{"level": 1, "terms": [[0, 0, 4]], "bits": 16}]})
-        raise AssertionError("an overflowing layout was accepted")
-    except ValueError:
-        pass
+    assert check_layout({"image": "W[p//n][p%n] + W[p%n][p//n]"}) is None
+    assert len(image(W4, 2, 1, {"image": "W[p//n][p%n]"})) == 8
+    assert check_layout({"default": []}) and "old segment" in check_layout({"segments": {}})
     seen = [0, 0]                           # results strictly inside the clamp, of the jobs with a wide clamp
     for seed in range(8):
         for j in jobs({"LGE": 2, "LAT": 3}, seed):
@@ -656,12 +699,9 @@ def _selftest():
                 seen[0] += sum(1 for v in ys if j["lo"] < v < j["hi"])
                 seen[1] += len(ys)
     assert 4 * seen[0] >= 3 * seen[1] > 0, seen      # the stimulus exercises the unclamped range
-    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 16}]})          # coefficient set: refused
-    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 2]], "bits": 32}]})          # coefficient set: refused
-    assert check_layout({"default": [{"level": 0, "terms": [[0, 0, 1], [0, 0, 1]], "bits": 32}]})   # a block twice
-    assert check_layout({"default": [{"level": 1, "terms": [[0, 0, 1], [1, 1, 1]], "bits": 16}]})
-    assert check_layout({"default": [{"level": 1, "terms": [[0, 0, 1], [1, 1, -1]], "bits": 17}]}) is None
-    assert combination_range([[0, 0, 1], [1, 1, -1]]) == (-65535, 65535)
+    assert check_layout({"segments": {}})
+    assert check_layout({"where": "i*n+j"}) is None
+    assert check_layout({"image": "W[p//n][p%n]"}) is None
     assert sums([[0, 3], [0, 0]], [[7, 5]]) == [[15, 0]]
     # the sweep: one job per shift; for every shift up to 54 some result is strictly inside the clamp and not the
     # bare zero point (the shift's own bits show), with data of both parities

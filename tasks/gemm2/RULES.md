@@ -164,17 +164,21 @@ No holes: a ragged last block is packed (the `min()` idiom below). Without a dec
 - `{"where": F}`: the weights at 16 bits, `W[i][j]` at `F`, a formula in `i`, `j`, `n`, `e`, `r` and a bijection onto
   `0 .. n*n - 1` (`i*n + j`: the plain row-major matrix; each `E × E` tile column by column:
   `((i//e)*(n//e) + j//e)*e*e + (j%e)*e + i%e`);
-- `{"segments": L}`: gemm's declared layout object `L` verbatim ([gemm's rule](../gemm/RULES.md#the-memory-layout):
-  stored sums or differences of distinct aligned square blocks, coefficients `±1`, at most 64 segments a scale), placed
-  by gemm's tile rule; a segment may add `"where": F`, a formula in `i`, `j`, `h`, `n`, `e`, `r` (`h` the segment's
-  side), a bijection onto `0 .. h*h - 1`: its low 16-bit words then sit at the segment's offset + `F` and its upper
-  bits (`bits - 16` an entry) follow as one plane, padded to a whole beat. Every gemm weight layout is a gemm2 weight
-  layout as it stands.
+ - `{"image": G}`: exactly `n*n` stored 16-bit words, packed into beats, where word `p` is `G(p, n, e, r, W)`.
+  `G` uses integer constants, unary minus, addition, subtraction and multiplication, and `W[A][B]`; indices use the checked
+  `p`, `n`, `e`, `r` index language and must stay in range at every checked size. The image need not be injective,
+  and its value is reduced modulo `2^16`; exact results remain the design's obligation.
 
-**What a layout cannot do.** A bijection on positions only moves words: every value in the memory is an input's or a
-result's own 16 bits (or, for weights, a declared `±1` combination), so every product and sum is still the design's
-work. Its only names are indices and sizes, so the same jobs get the same placement whatever the data. It cannot hide
-a wrong result: the check decodes every one of the `n*batch` results.
+  Shifts, masks, packing operators and summation are not in the language: two short fields cannot be packed into one
+  word, and a whole-row or whole-column sum cannot be named by one expression.
+
+The old `segments` form, stored sums or differences, upper-bit planes, and images larger than `n*n` words are
+rejected. Offline preprocessing is allowed only within this exact raw-weight storage budget; other computation is
+on chip. The checker verifies syntax, index bounds and the exact image size before simulation.
+
+**What a layout cannot do.** A position formula depends only on indices and sizes, so the same jobs get the same
+placement whatever the data. An image may preprocess only the weights and only within its exact `n*n`-word budget;
+the checker still computes the reference from the original weights and decodes every one of the `n*batch` results.
 
 ## The declaration
 
@@ -309,8 +313,7 @@ constants.
 ## What a proof will have to show
 
 The statement is not written yet. It will say that there exist a data layout `L` (a bijection from indices to word
-positions, a function of the job's sizes only) and a weight storage `S` (the weights, or `±1` combinations of aligned
-blocks of the allowed class, placed by a bijection) such that, for every `LGE`, `LGR` and `LAT` in range, from every
+positions, a function of the job's sizes only) and a bounded weight image `S` such that, for every `LGE`, `LGR` and `LAT` in range, from every
 power-up state, for every sequence of legal jobs, every weight matrix, every batch of activations, every legal timing
 of the environment and every initial content of the result rows, with the memory holding `S(W)` and `L(X)` when each
 job is accepted:

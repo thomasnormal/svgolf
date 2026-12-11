@@ -115,6 +115,7 @@ PROFILES = {p.use: p for p in (
     Profile("cycles", "the cycle formula", ("n", "batch", "e", "r", "period", "tlat", "tbeat", "lat")),
     Profile("data", "the data formula", ("i", "b", "n", "batch", "e", "r")),
     Profile("weights", "the weight formula", ("i", "j", "n", "e", "r")),
+    Profile("image-index", "a weight-image index formula", ("p", "n", "e", "r")),
     Profile("segment", "a segment's formula", ("i", "j", "h", "n", "e", "r")),
     Profile("gemm-cycles", "the cycle formula", ("n", "batch", "e", "lat", "period", "tlat", "tbeat"), max_len=4000,
             max_depth=996, magnitude=None, conditional=False, probe=8),

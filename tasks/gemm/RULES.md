@@ -5,7 +5,7 @@ memories, the score in brief) and how to start; this page holds everything else.
 
 ## Contents
 
-- [The interface](#the-interface): segments, the package and the module, the job, the weights' memory, the memory
+- [The interface](#the-interface): beats, the package and the module, the job, the weights' memory, the memory
   buffers nothing, the two stores, done, timing, data-independence, why the stores are free
 - [What a design may use](#what-a-design-may-use), and [the memory layout](#the-memory-layout) an entry may declare
 - [Setting up](#setting-up): what the set-up commands need and do
@@ -207,18 +207,20 @@ module with interface ports alone without an error, making `a.data` an implicit 
 Without a declaration the memory holds the matrix in `E x E` blocks, block after block (row-major over the
 blocks), each block row-major, one block row per beat: block $(R, C)$ starts at beat $(R \cdot N/E + C) \cdot E.$
 
-An entry may declare another layout, computed offline from the weights (decided 2026-11-30): for each scale a list
-of at most 64 segments (parts of the memory image, not the stores' segments), each a sum and difference of distinct
-aligned square blocks of the matrix
-($\sum_k c_k \cdot W[\text{block } k]$ with every $c_k$ in $\{-1, +1\}$ and no block named twice in a segment), stored
-tile by tile at the width it needs. A segment of one term stores one block and the segments come in any order, so a
-permutation of the blocks, or a selection of them, is a layout too; so is a Strassen design's weight-block sums at 17
-or 18 bits. The format is `oracle.py`'s (`check_layout`, `image`). It fixes the order inside a segment (square
-blocks, tile after tile, the low 16 bits of a tile first), and a combination must fit its declared width for every
-weight matrix. An order inside a block (a transposed block, rows or entries permuted), another coefficient or any
-other function of the weights cannot be declared. The results are checked against the reference computed from the
-weights themselves: a layout changes only what the memory holds, so a design that reads the memory in another
-layout than the one it declares fails the check.
+The declaration is `null`, `{"where": F}`, or `{"image": G}`. `null` uses the canonical image above. In
+`{"where": F}`, `F(i, j, n, e, r)` is a bijection onto `0 .. N*N - 1`; it changes only where each raw 16-bit
+weight is stored. In `{"image": G}`, the image has exactly `N*N` 16-bit words, packed `E` words per beat, and
+word `p` is `G(p, n, e, r, W)`. `G` may use integer constants, unary minus, addition, subtraction and multiplication,
+and weight references `W[A][B]`; `A` and `B` use the checked index language over `p`, `n`, `e` and `r`. Indices must stay in
+range at every checked size. The image need not be injective: exact result correctness remains the design's
+obligation, and the checker decodes every result. The image value is reduced modulo $2^{16}$.
+
+The language deliberately has no shifts, masks, packing operators or summation: two independent short fields cannot
+be packed into one word, and a whole-row or whole-column sum cannot be named by a single expression.
+
+The old segment form, including stored sums or differences, upper-bit planes, and any image larger than `N*N`
+words, is removed. Preprocessing may be arbitrary only within this exact raw-weight storage budget; anything else
+must be computed on chip. The checker verifies declaration syntax, index bounds and image size before simulation.
 
 ## Setting up
 
