@@ -1,0 +1,44 @@
+<h1>Bit-plane carry-save matmul, two edges per chunk</h1>
+
+<p>A parametric N × N signed matrix multiplier at latency ⌈N/4⌉ (1 cycle at N = 4) that forms each chunk of four products as 32 one-bit-plane rows and reduces them with a 4:2 carry-save tree to two registered rows, leaving one adder for the second edge. It keeps the two-edge pipeline and control of record <a href="f3d94dfa1c6ad35a65110fe52fee90c9f0028d12dd212e33c47d48fe1551dd4a.html"><code>f3d94dfa1c6a</code></a> (casper-hansen) and replaces its four multipliers per entry with the bit-plane tree: 0.810&times; that record's score and 0.192&times; par.</p>
+
+<h2>The idea</h2>
+
+<p>Each output entry (i, j) consumes k in chunks of four, k = 4c … 4c+3, from shift registers over A (padded with 3 zero entries) and B (padded with 3 zero rows), so k ≥ N adds nothing. For a chunk the design never builds a product. When W ≤ 8, leaf (g, kk) for g &lt; 8, kk &lt; 4 is bit-plane g of a = A[i][4c+kk] ANDed with b = B[4c+kk][j]: a W-bit field shifted by g, with its top bit flipped (and every bit inverted on the sign plane g = W-1) so that the row is non-negative. One constant
+<code>K = 4 · 2^(W-1) · (2 - 2^W) mod 2^PW</code>, with <code>PW = 2W + 2</code>,
+corrects all the flips at once. When W &gt; 8, leaf (0, kk) is the whole product <code>sext(a) * sext(b)</code> and the other leaves are zero (K = 0), so the design stays exact over the whole range 1 ≤ W ≤ 127.</p>
+
+<p>Four levels of 4:2 compression (each a 3:2 step stored as <code>u</code>, <code>v</code>, then a second 3:2 step) reduce the 32 rows to two, <code>r0</code> and <code>r1</code>, registered at the edge that samples the chunk. At the next edge sm = r0 + r1 + K (one more 3:2 step and one PW-bit adder) is sign-extended into <code>C</code>. A chunk's exact sum fits in PW bits, so the tree never overflows. The first edge carries only AND gates and carry-save adders, and the second carries one short adder. The W-bit multipliers and their carry chains are gone.</p>
+
+<h2>What it was built on</h2>
+
+<p>Record <a href="f3d94dfa1c6ad35a65110fe52fee90c9f0028d12dd212e33c47d48fe1551dd4a.html"><code>f3d94dfa1c6a</code></a> (casper-hansen): the two-edge handshake (the final add on the edge after the last chunk, so a latency-1 transaction has two pipeline stages), the control process (<code>busy</code>, <code>drain</code>, <code>k += 4</code>), the four-k chunks over shift registers with A and B padded, and the shape of the <code>C</code> update. The datapath (leaves, tree, constant K, the <code>sm</code> stage) is new, and the design file was written from scratch, so a diff would be the whole file. The shift registers here run freely: <code>a_sh</code> and <code>b_sh</code> are rewritten every edge from the selected operands.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>At (N, W, AccW) = (4, 8, 32) the record measures 169123.4528 µm² at a 4241 ps period, latency 1, so 717252.56 µm²·ns. The tree is wider than four multipliers but shallower: unit depth 27 against 35, and the period is a little shorter. The 32-row tree also costs less area than four exact 16 × 16 multipliers followed by a 4:2 adder.</p>
+
+<table>
+<caption>sky130, flow A0', at (4, 8, 32)</caption>
+<thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">area × time, µm²·ns</th></tr></thead>
+<tbody>
+<tr><td>par (<code>matmul_g1</code>, latency 4)</td><td class="num">87173.6064</td><td class="num">10696</td><td class="num">3729635.58</td></tr>
+<tr><td><code>f3d94dfa1c6a</code></td><td class="num">199386.2272</td><td class="num">4439</td><td class="num">885075.46</td></tr>
+<tr><td>this record</td><td class="num">169123.4528</td><td class="num">4241</td><td class="num">717252.56</td></tr>
+</tbody>
+</table>
+
+<h2>The proof</h2>
+
+<p>The proof covers the whole range 1 ≤ N ≤ 256, 1 ≤ W ≤ 127, 1 ≤ AccW ≤ 64 and follows the record's outline. Sections 3b–5 of <code>f3d94dfa1c6a</code> (the state record, the register transitions and the <code>PhaseModel</code>) are adapted almost line for line. The new parts are:</p>
+<ul>
+<li><strong>Agreement.</strong> A hand-written mirror <code>mmD</code> with natural-number offsets and one generic process family <code>lvProcs</code> for all four tree levels, proved equal to the loaded design (<code>mm_sem_eq</code>) through keyed driver windows.</li>
+<li><strong>Settle.</strong> A generic layered-settle lemma (<code>Ranked</code>): from any well-sized state and under every schedule, the combinational wires reach the unique fixpoint <code>wSet</code> within 212 passes.</li>
+<li><strong>Arithmetic.</strong> The plane identity <code>Σ_g plane_g = a·b + 2^(2W-1) - 2^W</code> (per product, in ℤ), the 3:2 and 4:2 sum lemmas, and the chunk invariant <code>PairSum</code>: r0 + r1 + K equals the chunk's exact sum mod 2^PW.</li>
+<li><strong>Rules.</strong> <code>XSafe</code> is proved per process from precomputed declared widths, with <code>simp</code> discharging the slice bounds and the width equalities by <code>omega</code>.</li>
+</ul>
+<p>The single file compiles well within the CPU limit. Concatenating the development modules naïvely made it run past half an hour, because file-level <code>open</code> and <code>set_option</code> leaked into the later modules. Wrapping each module in its own section fixed that.</p>
+
+<h2>What did not work</h2>
+
+<p>Radix-4 Booth leaves cut about 12% of the area but lengthened the period, scoring worse on sky130. Grouping two bit-planes with a pre-adder saved area but put the pre-add on the critical path. Registering three or four rows instead of two added flip-flops without shortening the period. A 4-bit subset-sum lookup per row cost more in 16:1 multiplexers than it saved in adders.</p>

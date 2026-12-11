@@ -3624,6 +3624,35 @@
   },
   {
    "a0_asap7": {
+    "area_e5um2": 254346642,
+    "delay_ps": 625,
+    "time_ps": 625
+   },
+   "cycles": 1,
+   "layout": null,
+   "netlist_sha256": "c4e0efe8172bdf244c40de82c08efa937ef9e968d5bcc86bd34b57a802b95483",
+   "of": [
+    "record:8d1de3c7f585540f09a4ce0ada2723acb8d77af692db2683b738f2c04bfe1885"
+   ],
+   "queued": "2026-12-11",
+   "record": "8d1de3c7f585540f09a4ce0ada2723acb8d77af692db2683b738f2c04bfe1885",
+   "request": {
+    "seed": 808455852,
+    "settings": {},
+    "settings_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "source": "record"
+   },
+   "runs": [],
+   "scored_netlist_sha256": "05461fab412ea7fe223670bc47bc7cb2af9cf08b85ac8006f9d470a87eaeb088",
+   "scores": {
+    "v_median": null,
+    "v_owner": null
+   },
+   "status": "pending",
+   "sv_sha256": "b66f256bc06c881ef8891d49806cdd2e77f5f20304aa38c8b5c256db2cacafa2"
+  },
+  {
+   "a0_asap7": {
     "area_e5um2": 208343826,
     "delay_ps": 1563,
     "time_ps": 3126

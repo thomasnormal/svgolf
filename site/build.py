@@ -460,7 +460,7 @@ PROVENANCE_ANCHOR = "who-made-the-records"          # about.md's "## Who made th
 # the handles of the players outside the maintainers (their records came in by pull request, and the maintainers made
 # each again on the rating machine under the player's handle: CONTRIBUTING.md section 11); the maintainers add a handle
 # with that player's first record. The provenance sentences count their records (first: casper-hansen, 2026-11-24).
-OUTSIDE_PLAYERS = ("casper-hansen",)
+OUTSIDE_PLAYERS = ("casper-hansen", "normal-jb")
 PROVENANCE_PLACEHOLDER = "{{provenance}}"           # in about.md: that section's text
 
 
