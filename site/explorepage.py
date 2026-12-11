@@ -417,7 +417,7 @@ def entry_page_path(t, e):
     return f"explore/{t.name}/entries/{e['name']}.html"
 
 
-def board_html(lbx, t, here, rel_link, writeups=()):
+def board_html(lbx, t, here, rel_link, writeups=(), site=None, build_error=None):
     """The exploration board as a ranked board is drawn (build.py `leaderboard_html`, page.board): one row per entry
     by composed score, its player (else its name) and its title, the date it entered, the score with its factors and
     the bar; par's row (no number) in its place by score, the first row marked when it beats par; under it, folded as
@@ -454,7 +454,18 @@ def board_html(lbx, t, here, rel_link, writeups=()):
         out.append(page.BoardRow(rank, name + title, when, score_text(lbx, e, t), esc(factors(e, t)), v / worst, lead))
     said = SHOWN_NOTE_TRAFFIC if any(isinstance(e["score"].get("traffic"), dict) for e in rows) else SHOWN_NOTE
     note = f'<p class="fine" id="shown-note">{esc(said)}</p>' if any(any(shown(e)) for e in rows) else ""
-    return page.board(out) + note + par_script_note(lbx, t) + board_table_html(lbx, t, here, rel_link, writeups)
+    figures = exploration_figures_data(t, site)
+    traffic_note = ""
+    if figures is not None:
+        traffic_note = ('<p class="fine" id="traffic-note">Compulsory traffic is one read of every weight row, '
+                        'one read of every activation row, and one write of every result row for the scored job; '
+                        'the traffic ratio is total recorded rows divided by that compulsory count. These are '
+                        'exploration figures and do not change the score or ranking. Low-batch numbers were evaluated '
+                        "from the entry's declared cycle formula at batch 8 and 16; the checker confirms the formula "
+                        'at the scored job and at the drawn jobs.</p>')
+    return (page.board(out) + note + par_script_note(lbx, t) + traffic_note
+            + low_batch_plot(site, t, build_error)
+            + board_table_html(lbx, t, here, rel_link, writeups, site=site))
 
 
 def par_script_note(lbx, t):
@@ -475,10 +486,62 @@ def par_script_note(lbx, t):
             f'two designs.</p>')
 
 
-def board_table_html(lbx, t, here, rel_link, writeups=()):
+def exploration_figures_data(t, site):
+    """The derived, unranked exploration figures for a task, keyed by entry name."""
+    if t.name != "gemm2" or site is None:
+        return None
+    data = site.content("figures/gemm2.json")
+    if not data:
+        return None
+    return {e["name"]: e for e in data.get("entries", [])}
+
+
+def low_batch_plot(site, t, build_error):
+    """A small deterministic scatter plot of scored score against the batch-8 score."""
+    data = site.content("figures/gemm2.json") if t.name == "gemm2" else None
+    if not data:
+        return ""
+    entries = {e["name"]: e for e in data.get("entries", [])}
+    names = {e["name"] for e in t.board["entries"]}
+    if set(entries) != names:
+        raise (build_error or ValueError)("site/content/figures/gemm2.json does not cover the gemm2 exploration board")
+    width, height = 560, 330
+    left, top, right, bottom = 62, 18, 18, 48
+    plot_w, plot_h = width - left - right, height - top - bottom
+    vals = [(entries[e["name"]]["score_mm2_ms"], entries[e["name"]]["batch8"]["area_time_mm2_ms"], e["name"])
+            for e in t.board["entries"]]
+    lo = min(min(x, y) for x, y, _ in vals)
+    hi = max(max(x, y) for x, y, _ in vals)
+    pad = (hi - lo) * 0.08 or 1.0
+    lo, hi = max(0.0, lo - pad), hi + pad
+    def px(v): return left + (v - lo) / (hi - lo) * plot_w
+    def py(v): return top + plot_h - (v - lo) / (hi - lo) * plot_h
+    ticks = [lo + (hi - lo) * i / 4 for i in range(5)]
+    lines = [f'<svg class="exploration-plot" viewBox="0 0 {width} {height}" role="img" '
+             f'aria-labelledby="low-batch-title low-batch-desc">',
+             '<title id="low-batch-title">Scored score against batch-8 score</title>',
+             '<desc id="low-batch-desc">One point per gemm2 entry; lower and farther left is better.</desc>',
+             f'<rect x="{left}" y="{top}" width="{plot_w}" height="{plot_h}" class="plot-bg"/>',
+             f'<line x1="{px(lo):.2f}" y1="{py(lo):.2f}" x2="{px(hi):.2f}" y2="{py(hi):.2f}" class="plot-diagonal"/>']
+    for v in ticks:
+        lines.append(f'<line x1="{left}" y1="{py(v):.2f}" x2="{left + plot_w}" y2="{py(v):.2f}" class="plot-grid"/>')
+        lines.append(f'<line x1="{px(v):.2f}" y1="{top}" x2="{px(v):.2f}" y2="{top + plot_h}" class="plot-grid"/>')
+        lines.append(f'<text x="{px(v):.2f}" y="{top + plot_h + 18}" class="plot-tick" text-anchor="middle">{v:.1f}</text>')
+        lines.append(f'<text x="{left - 8}" y="{py(v) + 4:.2f}" class="plot-tick" text-anchor="end">{v:.1f}</text>')
+    for x, y, name in vals:
+        lines.append(f'<circle cx="{px(x):.2f}" cy="{py(y):.2f}" r="4" class="plot-point"><title>{esc(name)}: scored {x:.3f}; batch 8 {y:.3f}</title></circle>')
+    lines += [f'<text x="{left + plot_w / 2:.1f}" y="{height - 10}" class="plot-label" text-anchor="middle">scored-job score, mm²·ms</text>',
+              f'<text x="16" y="{top + plot_h / 2:.1f}" class="plot-label" text-anchor="middle" transform="rotate(-90 16 {top + plot_h / 2:.1f})">batch-8 score, mm²·ms</text>', '</svg>']
+    return ('<figure class="exploration-figure" id="low-batch-figure">' + "".join(lines) +
+            '<figcaption>Scored-job score against the batch-8 score, one point per entry; the diagonal is equality. '
+            'Both are exploration figures, not rankings.</figcaption></figure>')
+
+
+def board_table_html(lbx, t, here, rel_link, writeups=(), site=None):
     """Every entry with all its numbers, by score, folded under the board (a ranked board's "every column")."""
     rows = lbx.ordered(t.board)
     par = lbx.par_entry(t.board)
+    figures = exploration_figures_data(t, site)
     body = []
     for e in rows:
         s = e["score"]
@@ -491,6 +554,17 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
         if custom_score(t):
             body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
                          f"<strong>{score_text(lbx, e, t)}</strong>", rel, fmt_int(s["depth"])])
+        elif figures is not None:
+            f = figures[e["name"]]
+            tr = f["traffic"]
+            body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
+                         f"<strong>{score_text(lbx, e, t)}</strong>", rel, fmt_area(s["area_um2"]),
+                         fmt_int(s["cycles"]), fmt_int(s["period_ps"]),
+                         fmt_int(f["batch8"]["cycles"]), f'{f["batch8"]["time_ps"] / 1e6:.3f}',
+                         f'{f["batch8"]["area_time_mm2_ms"]:.3f}', fmt_int(f["batch16"]["cycles"]),
+                         f'{f["batch16"]["time_ps"] / 1e6:.3f}', f'{f["batch16"]["area_time_mm2_ms"]:.3f}',
+                         f'{f["geomean_mm2_ms"]:.3f}', fmt_int(sum(tr["rows_read"].values())),
+                         fmt_int(tr["rows_written"]), f'{tr["ratio"]:.3f}'])
         else:
             body.append([f'{name}<br><span class="small muted">{title}{by}</span>',
                          f"<strong>{score_text(lbx, e, t)}</strong>", rel, fmt_area(s["area_um2"]), fmt_int(s["cycles"]),
@@ -499,6 +573,12 @@ def board_table_html(lbx, t, here, rel_link, writeups=()):
         return page.details("every column: score, × par, depth", page.table(
             ["entry", f"{score_label(t)}, {score_unit(t)}", "× par", "depth"], body,
             numeric=(1, 2, 3), stack=True))
+    if figures is not None:
+        return page.details("every column: score and exploration figures", page.table(
+            ["entry", "score, mm²·ms per job", "× par", "area, mm²", "cycles per job", "period, ps",
+             "batch 8 cycles", "batch 8 time, ms", "batch 8 score", "batch 16 cycles", "batch 16 time, ms",
+             "batch 16 score", "geometric mean, exploration", "rows read", "rows written", "traffic / compulsory"],
+            body, numeric=tuple(range(1, 16)), stack=True) + par_script_note(lbx, t).replace(' id="par-script"', ""))
     return page.details("every column: score, × par, area, cycles per job, period", page.table(
         ["entry", "score, mm²·ms per job", "× par", "area, mm²", "cycles per job", "period, ps"], body,
         numeric=(1, 2, 3, 4, 5), stack=True) + par_script_note(lbx, t).replace(' id="par-script"', ""))
@@ -760,7 +840,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                           + lead() + figures + open_secs + folded,
                           tag="article", id_="task", label_html="This task")
     board = page.card(
-        board_html(lbx, t, here, rel_link, writeups), tag="section", id_="board",
+        board_html(lbx, t, here, rel_link, writeups, site=site, build_error=build_error), tag="section", id_="board",
         title_html="Exploration board", flush=True,
         actions_html=(f'<span class="label">unproved · {esc(score_label(t))} · by score</span>'
                       if custom_score(t) else '<span class="label">unproved · composed · by score</span>'),

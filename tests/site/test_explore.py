@@ -162,6 +162,36 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn('id="board"', page)
                 self.assertIn('id="scoring"', page)
 
+    def test_gemm2_has_unranked_low_batch_plot_and_traffic_figures(self):
+        page = self.read("explore/gemm2/index.html")
+        board = re.search(r'<section class="card[^\"]*" id="board">(.*?)</section>', page, re.S).group(1)
+        self.assertIn('id="low-batch-figure"', board)
+        plot = re.search(r'<figure class="exploration-figure" id="low-batch-figure">(.*?)</figure>', board, re.S).group(1)
+        self.assertIn("Scored score against batch-8 score", plot)
+        self.assertIn("scored-job score, mm²·ms", plot)
+        self.assertIn("batch-8 score, mm²·ms", plot)
+        self.assertEqual(plot.count('<circle '), 19)
+        self.assertIn("Compulsory traffic is one read of every weight row", board)
+        self.assertIn("total recorded rows divided by that compulsory count", board)
+        self.assertIn("evaluated from the entry's declared cycle formula at batch 8 and 16", board)
+        self.assertIn("the checker confirms the formula at the scored job and at the drawn jobs", board)
+        for header in ("batch 8 cycles", "batch 8 time, ms", "batch 8 score", "batch 16 cycles",
+                       "batch 16 time, ms", "batch 16 score", "geometric mean, exploration", "rows read",
+                       "rows written", "traffic / compulsory"):
+            self.assertIn(f">{header}<", board)
+        with open(os.path.join(SITE, "content", "figures", "gemm2.json"), encoding="utf-8") as fh:
+            figures = json.load(fh)
+        table = re.search(r'<table class="stack(?: wide)?">.*?</table>', board, re.S).group(0)
+        self.assertEqual(table.count("<tr>"), 20)
+        for entry in figures["entries"]:
+            if entry["name"] == "par":
+                compact_table = table.replace("\u202f", "")
+                self.assertIn(f'>{entry["batch8"]["cycles"]}<', compact_table)
+                self.assertIn(f'>{entry["traffic"]["ratio"]:.3f}<', table)
+                break
+        else:
+            self.fail("gemm2 figure data has no par row")
+
     def test_the_board_lists_the_boards_entries_by_score_with_par_marked(self):
         for t in self.tasks:
             board = xb.load(t)
@@ -332,7 +362,9 @@ class ExplorePages(unittest.TestCase):
                 first, par = entries[0], xb.par_entry(xb.load(t))                   # the best ranked entry: par, or
                 self.assertEqual(rows[0], "par" if first.get("par") else            # one that beats par ("lead")
                                  "lead" if xb.score_value(first) < xb.score_value(par) else "")
-                self.assertIn("every column: score, × par, area, cycles per job, period", text_of(board))
+                expected_columns = ("every column: score and exploration figures" if t == "gemm2" else
+                                    "every column: score, × par, area, cycles per job, period")
+                self.assertIn(expected_columns, text_of(board))
                 # an entry checked under the earlier memory rule says so in its row and as the best entry (2026-12-01)
                 items = re.findall(r'<li(?: class="(?:lead|par)")?><span class="board-rank">(.*?)</li>', board, re.S)
                 scoring = xb.task_scoring(t)
