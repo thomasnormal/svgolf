@@ -266,6 +266,14 @@ its JSON by hand. A newer version of your own record is a new record: before the
 record's files in the same pull request instead of the old ones; after it is published, submit the new one in a pull
 request of its own, naming the older record as what it was built on.
 
+If `submit --dry-run` refuses the record, fix the first listed reason before trying again. A design or proof copied
+from another record needs that record's hash (at least 12 characters) or design filename in the writeup's parent
+part, `--assisted-by`, or the file header; a number not held by the tree must be replaced with a stored measurement
+or a ratio; and a par record cannot be submitted as a player's entry. Older records can fail these current rules,
+so make a fresh record and writeup with `add` rather than editing a stored JSON file. Before `add`, check that
+`python3.12 --version` reports Python 3.12, `score/yosys_wasm.py --self-check` says `ok`, the pinned liberty files
+are present, and Linux has `bwrap` when the default sandbox is required.
+
 ### The rules for a record
 
 Decided 2026-11-25. Each rule closes a gap the first outside records showed; `add` refuses a record that breaks
