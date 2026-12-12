@@ -4496,8 +4496,9 @@ class CommittedAsap7PnrTest(unittest.TestCase):
         # 2026-11-30: ember-stoat's add eb29d6416518 and mul 9dbe4c4918e1, routed in the round that made them
         # (CONTRIBUTING.md, section 11); later that day its add eb45cd8183a4, the same way; casper-hansen's matmul
         # f3d94dfa1c6a (pull request 8, re-made 2026-11-30), routed 2026-12-01 when the course host was free
-        # 2026-12-11: normal-jb's matmul record 8d1de3c7f585 was added and queued for the next course run
-        self.assertEqual(totals, {"bound": 80, "pending": 1})
+        # 2026-12-11: normal-jb's matmul record 8d1de3c7f585 was added and queued for the next course run;
+        # 2026-12-12: its stored request was routed and imported
+        self.assertEqual(totals, {"bound": 81})
 
 
 def git(cwd, *args):
