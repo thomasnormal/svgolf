@@ -1,5 +1,5 @@
 {
- "board_sha256": "d4ede0f6024f46d0fd2f1fa8afa34ce46764358bea2faeb6881ac79bc6822004",
+ "board_sha256": "e4802ae89b6801e6fc512fc771039a68c9b876de03e57344e9aa3fb3d82791fa",
  "entries": [
   {
    "name": "fip",
@@ -683,6 +683,42 @@
     "compulsory_rows": 12288,
     "ratio": 3.3333333333333335,
     "bits": 2684354560
+   }
+  },
+  {
+   "name": "thomasnormal-wino-2d-v12",
+   "area_um2": 691696.90962,
+   "period_ps": 277,
+   "score_mm2_ms": 7.004365725628849,
+   "formula_scored_cycles": 36557224,
+   "formula_checked_batches": [
+    8,
+    16
+   ],
+   "batch8": {
+    "cycles": 1181867,
+    "period_ps": 277,
+    "time_ps": 327377159,
+    "area_time_mm2_ms": 0.22644576916047537
+   },
+   "batch16": {
+    "cycles": 1185907,
+    "period_ps": 277,
+    "time_ps": 328496239,
+    "area_time_mm2_ms": 0.2272198333380929
+   },
+   "geomean_mm2_ms": 1.259408188087284,
+   "traffic": {
+    "rows_read": {
+     "activations": 65536,
+     "results": 0,
+     "weights": 65536
+    },
+    "rows_written": 4096,
+    "total_rows": 135168,
+    "compulsory_rows": 12288,
+    "ratio": 11.0,
+    "bits": 8858370048
    }
   }
  ]

@@ -170,7 +170,9 @@ class ExplorePages(unittest.TestCase):
         self.assertIn("Scored score against batch-8 score", plot)
         self.assertIn("scored-job score, mm²·ms", plot)
         self.assertIn("batch-8 score, mm²·ms", plot)
-        self.assertEqual(plot.count('<circle '), 19)
+        with open(os.path.join(SITE, "content", "figures", "gemm2.json"), encoding="utf-8") as fh:
+            figures = json.load(fh)
+        self.assertEqual(plot.count('<circle '), len(figures["entries"]))
         self.assertIn("Compulsory traffic is one read of every weight row", board)
         self.assertIn("total recorded rows divided by that compulsory count", board)
         self.assertIn("evaluated from the entry's declared cycle formula at batch 8 and 16", board)
@@ -179,10 +181,8 @@ class ExplorePages(unittest.TestCase):
                        "batch 16 time, ms", "batch 16 score", "geometric mean, exploration", "rows read",
                        "rows written", "traffic / compulsory"):
             self.assertIn(f">{header}<", board)
-        with open(os.path.join(SITE, "content", "figures", "gemm2.json"), encoding="utf-8") as fh:
-            figures = json.load(fh)
         table = re.search(r'<table class="stack(?: wide)?">.*?</table>', board, re.S).group(0)
-        self.assertEqual(table.count("<tr>"), 20)
+        self.assertEqual(table.count("<tr>"), len(figures["entries"]) + 1)
         for entry in figures["entries"]:
             if entry["name"] == "par":
                 compact_table = table.replace("\u202f", "")

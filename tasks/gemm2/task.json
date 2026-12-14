@@ -575,6 +575,12 @@
    "declare": "../../design/gemm2/granite-swift-6a7fc2a/design.json",
    "player": "granite-swift",
    "note": "Dedicated forward cells with explicit registered outputs and final-row specialization; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/thomasnormal-wino-2d-v12/solution.sv",
+   "declare": "../../design/gemm2/thomasnormal-wino-2d-v12/solution.json",
+   "player": "thomasnormal",
+   "note": "2D output-stationary staggered Winograd accelerator (32x64 @ 277 ps, 6 Mbit SRAM, 7.004 mm^2*ms)."
   }
  ]
 }
