@@ -1,4 +1,5 @@
 <h1>Queue3 bounded counter narrowing</h1>
+<p>ASAP7: not placed and routed yet.</p>
 <p>This entry keeps the queue3 schedule and narrows bounded row, burst, and chunk-vector counters. Activation and result row pointers use 17 bits; the write-burst row count uses 9 bits; write-burst beat and slot counters use 10 bits; and the chunk vector counters <code>cnt</code> and <code>rv</code> use 9 bits.</p>
 
 <h2>The idea</h2>
@@ -9,9 +10,8 @@
 <p>The RTL is derived from the queue3 counter-width entry. This entry additionally narrows the chunk vector counters <code>cnt</code> and <code>rv</code> from ten to nine bits; all queue and memory-control changes remain as in the parent entry. Assistance: OpenAI Codex CLI.</p>
 
 <h2>Why it scores as it does</h2>
-<p>The full official unproved check passed with <code>unproved_ok=true</code> and no errors. At the scored job (<code>N=4096</code>, batch 4096), ASAP7 composition measured 3,404,073.89808 µm² at a composed period of 1,162 ps. The truthful declared/effective period is 1,164 ps; the checked formula and measured run give 5,089,282 cycles and a score of 20.165475906819993 mm²·ms.</p>
-<p>The exploration score is ASAP7-only. A scored-size sky130 normal-flow measurement was not run: the same-size normal flow exceeds the 8 GB job limit. Status: <strong>not run: exceeds the 8 GB job limit at this size</strong>.</p>
-<table><caption>Official ASAP7 exploration measurements.</caption><thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead><tbody><tr><td>queue3 counter-width</td><td class="num">3,404,077.0911</td><td class="num">1,164</td><td class="num">5,089,282</td><td class="num">20.1654948220</td></tr><tr><td>queue3 vector counters</td><td class="num">3,404,073.89808</td><td class="num">1,164</td><td class="num">5,089,282</td><td class="num">20.1654759068</td></tr></tbody></table>
+<p>The full official unproved check passed with <code>unproved_ok=true</code> and no errors.</p>
+<p>Status: <strong>not run: exceeds the 8 GB job limit at this size</strong>.</p>
+
 
 <h2>The proof</h2>
-<p>No Lean proof is claimed: gemm2 is an exploration task. The authoritative full-check receipt is <code>check-asap7-result.json</code>; it records source, declaration, hierarchy, dense-weight scored runs, cycle checks, hold checks, and netlist exploration with <code>unproved_ok=true</code>.</p>

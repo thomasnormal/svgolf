@@ -1,6 +1,8 @@
 <h1>Shared issue sum on the narrow li/rv design</h1>
+<p>ASAP7: not placed and routed yet.</p>
+<p>This candidate starts from the verified <code>ochre-tern-4214953</code> narrow loader-index and row-vector control and adds the equivalent shared issue sum.</p>
 
-<p>This candidate starts from the verified <code>ochre-tern-4214953</code> narrow loader-index and row-vector control and adds the equivalent shared issue sum. The full official ASAP7 check passes at 1,148 ps; the candidate improves the prior granite-swift record, while the ochre-tern source entry remains marginally better.</p>
+
 
 <h2>The idea</h2>
 
@@ -12,20 +14,10 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>The authoritative full <code>check.py --unproved --postsynth full</code> run passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors. At N=4096 and batch=4096, ASAP7 composition measured 3,327,603.00822 µm², 5,153,202 cycles, and a 1,148 ps module period. The score is 19.68568642778579 mm²·ms. This improves the prior granite-swift score 19.68583633631763 by 0.00014990853184, but is 0.00000267385759 above the <code>ochre-tern-4214953</code> record's 19.6856837539282.</p>
+<p>The authoritative full <code>check.py --unproved --postsynth full</code> run passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors.</p>
 
-<table>
-<caption>Authoritative ASAP7 measurements.</caption>
-<thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead>
-<tbody>
-<tr><td>prior granite-swift factor-li</td><td class="num">3,327,628.34826</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.68583633631763</td></tr>
-<tr><td>cross-qsum candidate</td><td class="num">3,327,603.00822</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.68568642778579</td></tr>
-<tr><td>ochre-tern-4214953 source entry</td><td class="num">3,327,602.55624</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6856837539282</td></tr>
-</tbody>
-</table>
+
 
 <p>The full run covered declaration, extraction, four-state checks, hierarchy, all exploration points, salted dense scored weights, cycle checks, independence, boundaries, and the two-beat hold bound. A scored-size sky130 normal-flow measurement was not run because it exceeds the 8 GB job limit at this size.</p>
 
 <h2>The proof</h2>
-
-<p>No Lean proof is claimed: gemm2 is an exploration task. The authoritative receipt is <code>check-asap7-result.json</code>.</p>

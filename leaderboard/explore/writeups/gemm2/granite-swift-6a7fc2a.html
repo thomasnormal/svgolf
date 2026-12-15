@@ -1,6 +1,8 @@
 <h1>Dedicated forward cells at 1137 ps</h1>
+<p>ASAP7: not placed and routed yet.</p>
+<p>This entry gives every non-final row an explicit registered-output product cell, then truthfully declares the measured 1137 ps module period. It keeps the final-row boundary-specialized cells and the existing memory schedule.</p>
 
-<p>This entry gives every non-final row an explicit registered-output product cell, then truthfully declares the measured 1137 ps module period. It keeps the final-row boundary-specialized cells and the existing memory schedule, reducing the composed score from 19.6806671658 to 19.5648256674 mm²·ms.</p>
+
 
 <h2>The idea</h2>
 
@@ -14,15 +16,15 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>The full official ASAP7 check passed with <code>rc=0</code>, <code>unproved_ok=true</code>, and no errors. At the scored job (<code>N=4096</code>, batch 4096), measured cycles equal the declared <code>5,173,714</code> cycles. The measured module period is <code>1,137 ps</code>; the declaration's LAT36 correction accounts for complete two-row batch groups crossing tile transitions. The composed hierarchy measures 3,325,929.9678 µm², 27,243,783 cells, and 1,519,528 flops. The resulting score is 19.564825667353827 mm²·ms.</p>
 
-<p>The functional gate covered all exploration points, drawn jobs, boundary rows, dense salted weights, result independence, and the two-beat hold bound (<code>held_max=2</code>). The scored exploration is ASAP7-only. A scored-size sky130 normal-flow measurement was not run because it exceeds the 8 GB job limit. Status: <strong>not run: exceeds the 8 GB job limit at scored size</strong>.</p>
 
-<table><caption>Official ASAP7 measurements.</caption><thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead><tbody><tr><td>7c14498 base</td><td class="num">3,326,754.56886</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6806671658</td></tr><tr><td>this entry</td><td class="num">3,325,929.96780</td><td class="num">1,137</td><td class="num">5,173,714</td><td class="num">19.5648256674</td></tr></tbody></table>
+
+
+
 
 <h2>The proof</h2>
 
-<p>No Lean proof is claimed: gemm2 is an exploration task. The package receipt records exact source and declaration hashes, hierarchy composition, scored dense-weight runs, cycle equality, hold checks, and <code>unproved_ok=true</code>. The source and declaration bytes in this package are the exact bytes used for the full check.</p>
+<p>No Lean proof is claimed: gemm2 is an exploration task. The package receipt records exact source and declaration hashes, hierarchy measurement, scored dense-weight runs, cycle equality, hold checks, and <code>unproved_ok=true</code>. The source and declaration bytes in this package are the exact bytes used for the full check.</p>
 
 <h2>What did not work</h2>
 

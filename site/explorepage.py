@@ -866,8 +866,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
                    '<p class="small">Not a leaderboard: no entry here has a proof. Each passed the simulation check, '
                    f'which a wrong design can pass too ({page.link("#what-the-check-does-not-show", "what it does not show")}). '
                    "The cycles per job were measured by running the scored job with salted random weights, the memory timed "
-                   "at each entry's period; the area and the period are composed from the modules: no wires, no clock "
-                   "tree "
+                   "at each entry's period; area and period await placement and routing "
                    f'({page.link("#scoring", "how the score is composed")}).</p>')))
     facts = page.card(facts_html(t), id_="facts", label_html="At a glance")
     files = page.card('<div class="btn-row">'

@@ -170,7 +170,7 @@ def task_figure():
     d.line(LX, y - 6, W - 4, y - 6, "w-faint")
     d.text(LX, y + 12, "score = area × cycles × P, in mm²·ms per job; lower is better", "t-head")
     for k, line in enumerate([
-            "area: the module's ASAP7 cells and SRAM blocks, composed module by module",
+            "area: ASAP7: not placed and routed yet",
             f"cycles: the scored job, N = {n:,} with a batch of {batch:,}, from one job_done to the next",
             f"P: the slowest module's period, or a slower declared clock; LAT = ⌈{TLAT_PS:,} ps / P⌉",
             "free: the weight memory and its port, the two stores (dashed, not in the area)"]):

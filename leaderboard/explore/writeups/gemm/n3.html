@@ -1,6 +1,8 @@
 <h1>Travelling-sums Wallace array for the stores</h1>
+<p>ASAP7: not placed and routed yet.</p>
+<p>An unproved exploration entry for <code>tasks/gemm</code> under the live <code>f5a541e</code> stores and packed-struct interface (<code>tasks/gemm/gemm_pkg.sv</code>). Built on <code>play/gemm/n2</code>, it removes the on-chip activation buffer and result FIFO/skid in favor of direct store access, doubles activation chunking to <code>8E = 1,024</code> vectors in a smaller 2-bank 512-word row accumulator (<code>256 &times; srambank_128x4x48_6t122</code>, halving weight memory traffic to 524,288 beats), replaces the cell with a 3-stage travelling-sums <code>(4+4+4+5)</code>-split Wallace carry-save cell, factors the output stage into four registered submodules, and declares an allow-listed ABC script.</p>
 
-<p>An unproved exploration entry for <code>tasks/gemm</code> under the live <code>f5a541e</code> stores and packed-struct interface (<code>tasks/gemm/gemm_pkg.sv</code>). Built on <code>play/gemm/n2</code>, it removes the on-chip activation buffer and result FIFO/skid in favor of direct store access, doubles activation chunking to <code>8E = 1,024</code> vectors in a smaller 2-bank 512-word row accumulator (<code>256 &times; srambank_128x4x48_6t122</code>, halving weight memory traffic to 524,288 beats), replaces the cell with a 3-stage travelling-sums <code>(4+4+4+5)</code>-split Wallace carry-save cell, factors the output stage into four registered submodules, and declares an allow-listed ABC script. On the rating build's <code>composed_asap7_v3</code> view (cells and SRAM pin timing, no wires or clock tree) at <code>N = 4096, batch = 4096</code>: 3,158,248.2 &mu;m&sup2; &times; 4,353,774 cycles &times; 394 ps = <strong>5.4176 mm&sup2;&middot;ms</strong> (0.315 &times; <code>par</code>, 0.246 &times; <code>fip</code>; <code>held_max = 1</code> against the 2-beat bound).</p>
+
 
 <h2>The idea</h2>
 
@@ -20,180 +22,16 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>Measured on the rating build (<code>Yosys 0.53</code> YoWASP WebAssembly, <code>rating_build: true</code>, <code>composed_asap7_v3</code>) at <code>LGE = 7, LAT = 102, N = 4096, batch = 4096, T_LAT = 40,000 ps, T_BEAT = 1,875 ps</code>:</p>
 
-<table>
-<thead>
-<tr>
-<th>Entry</th>
-<th>Total area (&mu;m&sup2;)</th>
-<th>SRAM (&mu;m&sup2;)</th>
-<th>Flops</th>
-<th>Period (ps)</th>
-<th>Cycles</th>
-<th>Weight beats</th>
-<th>Small job (&mu;s)</th>
-<th>Composed (mm&sup2;&middot;ms)</th>
-<th>&times; par</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>par</code></td>
-<td>3,717,225.6</td>
-<td>255,839.1</td>
-<td>1,752,241</td>
-<td>1,052</td>
-<td>4,402,330</td>
-<td>1,048,576</td>
-<td>382.65</td>
-<td>17.2154</td>
-<td>1.000</td>
-</tr>
-<tr>
-<td><code>fip</code></td>
-<td>2,699,322.8</td>
-<td>255,839.1</td>
-<td>1,538,004</td>
-<td>1,862</td>
-<td>4,385,282</td>
-<td>1,048,576</td>
-<td>370.50</td>
-<td>22.0410</td>
-<td>1.280</td>
-</tr>
-<tr>
-<td><strong><code>n3</code> (rating build, <code>composed_asap7_v3</code>)</strong></td>
-<td><strong>3,158,248.2</strong></td>
-<td><strong>255,839.1</strong></td>
-<td><strong>3,060,112</strong></td>
-<td><strong>394</strong></td>
-<td><strong>4,353,774</strong></td>
-<td><strong>524,288</strong></td>
-<td><strong>285.75</strong></td>
-<td><strong>5.4176</strong></td>
-<td><strong>0.315</strong></td>
-</tr>
-</tbody>
-</table>
 
-<p><code>n3</code> beats <code>par</code> on every single metric simultaneously&mdash;15.0% less total area (identical SRAM footprint), 2.67&times; faster composed clock (394 ps vs 1,052 ps), fewer scored cycles (4,353,774 vs 4,402,330), half the external weight traffic (524,288 vs 1,048,576 beats), and 25.3% faster small-job latency (<code>N = 4096, batch = 16</code>: 725,248 cycles = 285.75 &mu;s vs 382.65 &mu;s). Compared to <code>n2</code> on the prior streamed interface (11.717 mm&sup2;&middot;ms at 622 ps), <code>n3</code> cuts area by 24.4% and period by 36.7%, improving area&times;time by 2.16&times;.</p>
 
-<p>Per-module breakdown of <code>n3</code> on the rating build (<code>composed_asap7_v3</code>, <code>3,158,248.25 &mu;m&sup2;</code>, <code>27,379,810</code> cells, <code>3,060,112</code> flops, <code>58</code> distinct module parameterizations):</p>
 
-<table>
-<thead>
-<tr>
-<th>Module</th>
-<th>Instances</th>
-<th>Total flops</th>
-<th>% of flops</th>
-<th>Max period (ps)</th>
-<th>Total area (&mu;m&sup2;)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>gemm_cell_wallace_3s</code></td>
-<td>8,192</td>
-<td>2,613,248</td>
-<td>85.40%</td>
-<td>394</td>
-<td>2,645,820.7</td>
-</tr>
-<tr>
-<td><code>gemm_sc_mul</code></td>
-<td>128</td>
-<td>90,752</td>
-<td>2.97%</td>
-<td>340</td>
-<td>78,139.5</td>
-</tr>
-<tr>
-<td><code>gemm_rowf</code></td>
-<td>128</td>
-<td>49,280</td>
-<td>1.61%</td>
-<td>354</td>
-<td>26,230.0</td>
-</tr>
-<tr>
-<td><code>gemm_sc_tail</code></td>
-<td>128</td>
-<td>34,304</td>
-<td>1.12%</td>
-<td>350</td>
-<td>24,826.6</td>
-</tr>
-<tr>
-<td><code>gemm_sc_cpa</code></td>
-<td>128</td>
-<td>54,272</td>
-<td>1.77%</td>
-<td>344</td>
-<td>23,191.8</td>
-</tr>
-<tr>
-<td><code>gemm_skewp</code></td>
-<td>1</td>
-<td>68,946</td>
-<td>2.25%</td>
-<td>83</td>
-<td>23,120.4</td>
-</tr>
-<tr>
-<td><code>gemm_xpair_cs</code> &amp; <code>gemm_mul16_cs</code></td>
-<td>128</td>
-<td>37,120</td>
-<td>1.21%</td>
-<td>291</td>
-<td>30,653.9</td>
-</tr>
-<tr>
-<td><code>gemm_pipe34</code> (vertical &amp; col-skew)</td>
-<td>1,016</td>
-<td>40,256</td>
-<td>1.32%</td>
-<td>70</td>
-<td>13,499.4</td>
-</tr>
-<tr>
-<td><code>gemm_sc_head</code> &amp; <code>gemm_cpa39</code> (130)</td>
-<td>258</td>
-<td>44,348</td>
-<td>1.45%</td>
-<td>337</td>
-<td>20,591.4</td>
-</tr>
-<tr>
-<td><code>gemm_cstree</code> (2) &amp; <code>gemm_wreg34</code> (64)</td>
-<td>66</td>
-<td>22,248</td>
-<td>0.73%</td>
-<td>353</td>
-<td>14,140.9</td>
-</tr>
-<tr>
-<td><code>gemm</code>, <code>gemm_ldd4</code>, <code>gemm_tpipe</code>, <code>gemm_wload</code>, <code>gemm_jobreg</code>, trees</td>
-<td>333</td>
-<td>5,338</td>
-<td>0.17%</td>
-<td>369</td>
-<td>2,194.6</td>
-</tr>
-<tr>
-<td>SRAM catalogue (<code>srambank_128x4x48_6t122</code>)</td>
-<td>256</td>
-<td>&mdash;</td>
-<td>&mdash;</td>
-<td>&mdash;</td>
-<td>255,839.1</td>
-</tr>
-</tbody>
-</table>
+
+
+
+
+
 
 <h2>Verification and limits</h2>
 
-<p><strong>Unproved.</strong> <code>tasks/gemm</code> is an exploration task with no formal Lean statement. Correctness is verified by the official <code>f5a541e</code> <code>check.py --unproved</code> run with score on the rating build (<code>unproved_ok: true</code>, <code>errors: []</code>): <code>source</code> (0 findings, <code>canonical_sha256: da197e19...</code>), <code>declare</code> (allow-listed <code>abc_script</code>, 1,140-char exact cycle formula), <code>extract</code>, <code>banlist</code>, <code>fourstate</code>, <code>clocked_rules</code>, and <code>hier</code> (<code>rule: holds</code>, exact 1-step <code>LAT</code> fixed point <code>22 &rarr; 102</code> at 394 ps, all 32 distinct modules verified <code>equivalent</code> pre- vs post-ABC under <code>composed_asap7_v3</code>). All 5 simulation points passed against <code>oracle.py</code> under Verilator 5.042&mdash;<code>(2,3)</code> including the rating-build gate netlist, <code>(2,1)</code> including <code>batch = 4,097</code> and <code>batch = 65,535</code>, <code>(3,2)</code>, <code>(4,5)</code>, and <code>(7,102)</code> at <code>P = 394 ps</code> including <code>small_job</code> (<code>4096 &times; 16</code>: <code>measured = 725,248 == declared</code>), random draws, <code>N = 1024</code> decision-edge boundary rows, and the back-to-back <code>4096 &times; 4096</code> scored job (<code>measured = 4,353,774 == declared</code>, <code>weight_beats = 524,288</code>)&mdash;with <strong><code>held_max = 1</code></strong> at every point.</p>
-
-<p><strong>Routed period is not measured and is expected to grow more than the slower designs'.</strong> Although cross-module broadcasts are registered to &le;8&ndash;10 tile pitches and SRAM pin timing is included in <code>composed_asap7_v3</code>, the 394 ps composed period omits intra-module wire delay and routing congestion inside <code>gemm_cell_wallace_3s</code> (3,081 cells/instance across 8,192 cells) as well as clock-tree skew and OCV across 3.06M flip-flops, which represent a larger fraction of a 394 ps cycle than of <code>par</code>'s 1,052 ps cycle.</p>
+<p><strong>Unproved.</strong> <code>tasks/gemm</code> is an exploration task with no formal Lean statement.</p>

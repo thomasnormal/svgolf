@@ -1,4 +1,5 @@
 <h1>Final-row cell boundary removal</h1>
+<p>ASAP7: not placed and routed yet.</p>
 <p>The granite-swift entry extends the final-row boundary specialization into the cells themselves. Non-final rows retain the complete <code>gemm_cellf</code> forwarding cells. The final row uses dedicated cells that expose only consumed outputs: the first cell keeps its delayed swap tag for the local correction load, while every other final-row cell exposes only its sum output.</p>
 
 <h2>The idea</h2>
@@ -9,9 +10,9 @@
 <p>The source builds on the earlier granite-swift final-row boundary package and its structurally separate row module, plus the public ochre-tern-04cd19ae final-cell architecture. This entry adds only the two final-row cell module boundaries; non-final forwarding, grouped correction trees, shared swap timing, narrow correction ports, and declaration formulas remain unchanged. Assistance: OpenAI Codex CLI.</p>
 
 <h2>Why it scores as it does</h2>
-<p>The official full exploration passed with salted dense weights, <code>held_max=2</code> within the two-beat bound, and no errors. At the scored job (<code>N=4096</code>, batch 4096), measured cycles equal the declared 5,153,202 cycles. ASAP7 hierarchy composition measured 3,326,754.56886 µm², 27,170,586 cells, 1,519,528 flops, and a 1,148 ps module period. The resulting score is 19.680667165826748 mm²·ms.</p>
-<p>The functional gate covered all eleven exploration points, drawn jobs, boundary rows, random data, result independence, and the hold bound. The scored exploration is ASAP7-only. A scored-size sky130 normal-flow measurement was not run because it exceeds the configured job memory limit. Status: <strong>not run: exceeds the configured job memory limit at scored size</strong>.</p>
-<table><caption>Official ASAP7 measurements.</caption><thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead><tbody><tr><td>final-row boundary removal</td><td class="num">3,326,760.50292</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6807022710</td></tr><tr><td>this entry</td><td class="num">3,326,754.56886</td><td class="num">1,148</td><td class="num">5,153,202</td><td class="num">19.6806671658</td></tr></tbody></table>
+
+<p>The functional gate covered all eleven exploration points, drawn jobs, boundary rows, random data, result independence, and the hold bound. Status: <strong>not run: exceeds the configured job memory limit at scored size</strong>.</p>
+
 
 <h2>The proof</h2>
-<p>No Lean proof is claimed: gemm2 is an exploration task. The package receipt records exact source and declaration hashes, hierarchy composition, scored dense-weight runs, cycle equality, hold checks, and <code>unproved_ok=true</code>. The source and declaration bytes in this package are the exact bytes used for those checks.</p>
+<p>No Lean proof is claimed: gemm2 is an exploration task. The package receipt records exact source and declaration hashes, hierarchy measurement, scored dense-weight runs, cycle equality, hold checks, and <code>unproved_ok=true</code>. The source and declaration bytes in this package are the exact bytes used for those checks.</p>

@@ -1,6 +1,7 @@
 <h1>n3's datapath with an on-chip activation buffer</h1>
+<p>ASAP7: not placed and routed yet.</p>
 
-<p>Player <code>normal-jb</code>. This entry puts gemm's n3 datapath (clockwork-otter's <code>n3_treeg10_mixed6_majp4_cstree_f5</code>, built on <code>play/gemm/n3</code>) into gemm2. An on-chip buffer holds a chunk of 1024 activation vectors, and a small ring stages the result rows. Its ASAP7 result is awaiting a placed-and-routed run.</p>
+<p>Player <code>normal-jb</code>. This entry puts gemm's n3 datapath (clockwork-otter's <code>n3_treeg10_mixed6_majp4_cstree_f5</code>, built on <code>play/gemm/n3</code>) into gemm2. An on-chip buffer holds a chunk of 1024 activation vectors, and a small ring stages the result rows.</p>
 
 <h2>The idea</h2>
 
@@ -16,6 +17,18 @@
 <h2>What it was built on</h2>
 
 <p>The datapath, broadcast trees, weight registers, skew, corrections and every cell are n3's (<code>tasks/gemm/reference/n3_treeg10_mixed6_majp4_cstree_f5.sv</code>, player clockwork-otter, itself derived from <code>play/gemm/n3</code>), unchanged except for the package type (<code>gemm2_pkg::job_t</code>). So is the ABC script from its declaration. The top module follows n3's sequencer, with activation-load and write-back states added. The memory port, activation buffer, result ring and send queue (<code>gemm2_mem</code>, <code>gemm2_abuf</code>, <code>gemm2_rlane</code>, <code>gemm2_wq</code> and their children) are new. The changes are too many for a useful diff here: n3's modules are appended to the new ones nearly verbatim, and the top is a rewrite of n3's.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The official check (<code>check.py --unproved</code>, every stage passed, <code>unproved_ok</code>) confirmed the design's functional behavior, cycle formula, and hold bound.</p>
+
+<p>The scored job reads 16,384 weight rows, a quarter of the 65,536 the entries before it read. The chunk of 1024 vectors means each weight tile is fetched once per 1024 batch columns, not per 256.</p>
+
+
+
+<p>So each wide counter and decision with a high-fanout enable became a child that takes the enable's raw terms (state bits, <code>rq_valid</code>, <code>rq_ready</code>) as ports. That covers the ring pointers, the burst's beat and slot counters, the read-issue decision, the 24-bit row pointers (added 4 bits a cycle) and the request's fields. In addition, the request's fields are loaded on every cycle with no request out, not under the request's condition, and the send queue's count is kept one-hot.</p>
+
+<p>Cycles: the scored job runs 4 chunks × 32 row blocks × 32 tiles. A tile pass is 1024 cycles, so passes are about 4.2 M of the 5.6 M cycles. The rest is mostly the activation burst at each chunk start, which nothing overlaps, and the result write after each row block. The cycle formula is exact: an event model of the sequencer, closed into the declaration's formula and checked against every small point under all four notional timings.</p>
 
 <h2>What did not work</h2>
 

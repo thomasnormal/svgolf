@@ -121,7 +121,7 @@ class ExplorePages(unittest.TestCase):
                 self.assertIn("unproved · composed · by score", text)
                 self.assertIn("ASAP7: not placed and routed yet", text)
                 self.assertIn("Not a leaderboard: no entry here has a proof.", text)
-                self.assertIn("no wires, no clock tree", text)
+                self.assertNotIn("no wires, no clock tree", text)
                 self.assertIn("which a wrong design can pass too", text)
                 self.assertIn("The cycles per job were measured by running the scored job with salted random weights", text)
                 # the limits are a section the page shows open, and the foot links it; the first entries' standing
@@ -138,6 +138,7 @@ class ExplorePages(unittest.TestCase):
                     self.assertIn('href="rules.html#the-first-entries"', page)
                 else:
                     self.assertIn('href="rules.html"', page)
+
                 rules = self.read(f"explore/{t}/rules.html")
                 if t != "majmul":
                     self.assertRegex(rules, r'<h2 id="the-first-entries">')
@@ -162,6 +163,25 @@ class ExplorePages(unittest.TestCase):
                 self.assertNotIn('id="leaderboard"', page)
                 self.assertIn('id="board"', page)
                 self.assertIn('id="scoring"', page)
+
+    def test_routed_only_status_covers_authored_writeups_and_task_figure(self):
+        roots = [os.path.join(SVGOLF, "leaderboard", "explore", "writeups", task)
+                 for task in ("gemm", "gemm2")]
+        for root in roots:
+            for name in sorted(os.listdir(root)):
+                if not name.endswith(".html"):
+                    continue
+                path = os.path.join(root, name)
+                with open(path, encoding="utf-8") as fh:
+                    source = fh.read()
+                if re.search(r"ASAP7|composed|composition|cells[- ]only", source, re.I):
+                    with self.subTest(writeup=path):
+                        self.assertEqual(source.count("ASAP7: not placed and routed yet."), 1)
+                        self.assertNotRegex(source, r"(?i)composed|composition|cells[- ]only")
+
+        page = self.read("explore/gemm/index.html")
+        self.assertNotIn("no wires, no clock tree", page)
+        self.assertNotIn("the module's ASAP7 cells and SRAM blocks, composed module by module", page)
 
     def test_non_custom_exploration_pages_never_show_cells_only_asap7_numbers(self):
         for task in ("gemm", "gemm2"):

@@ -1,4 +1,5 @@
 <h1>Travelling-sums Wallace array, treeg10 mixed6</h1>
+<p>ASAP7: not placed and routed yet.</p>
 
 <p>Player <code>clockwork-otter</code>. This entry is derived from the published <code>play/gemm/n3</code> travelling-sums stores design and from my checked <code>n3_treeg10</code> candidate. It keeps n3/treeg10's direct stores, 1,024-vector chunking, row accumulator, output pipeline, request-paced loader, and declared ABC script. My change is one mixed-form majority at CSA node 6 of <code>gemm_cell_wallace_3s</code>, replacing <code>(u0&amp;u1)|(q&amp;v0)</code> with the equivalent <code>(u0&amp;(u1|v0))|(u1&amp;v0)</code>.</p>
 
@@ -46,7 +47,7 @@
 
 <h2>Rating result</h2>
 
-<p>The pinned public-main checker completed with <code>errors=[]</code> and <code>unproved_ok=true</code>. The composed rating result is area <code>3,150,245.80836 um2</code> with <code>27,175,010</code> cells, <code>3,051,920</code> flops, and <code>6,291,456</code> SRAM bits (<code>255,839.10912 um2</code>). The measured period is <code>394 ps</code>, set by <code>gemm_cell_wallace_3s</code>; the scored job takes <code>4,353,774</code> cycles, the batch-16 job takes <code>725,248</code> cycles, and the scored job uses <code>524,288</code> weight beats. The resulting score is <code>5.403890567854419 mm2*ms</code>, or about <code>0.314</code> times the current <code>par</code> score of <code>17.215</code>.</p>
+<p>The pinned public-main checker completed with <code>errors=[]</code> and <code>unproved_ok=true</code>.</p>
 
 <h2>Why it scores as it does</h2>
 
