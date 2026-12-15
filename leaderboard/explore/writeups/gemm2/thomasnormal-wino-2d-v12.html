@@ -1,0 +1,9 @@
+<h1>2D Output-Stationary Staggered Winograd Accelerator</h1>
+<p>Player <code>thomasnormal</code>. This entry introduces a 2D output-stationary tiled Winograd accelerator with a <code>32&times;64</code> logical MAC array, 1,024 physical staggered Winograd cells, and <code>MBLK = 2E = 256</code>. Its routed ASAP7 result is awaiting a placed-and-routed run.</p>
+
+<h2>The idea</h2>
+<p>Under <code>gemm2</code>'s DRAM bandwidth, double-buffered <code>XBUF</code> and <code>WBUF</code> hold activation and weight tiles while an output accumulator SRAM holds a complete output tile across all <code>K</code>-blocks. A writeback queue buffers completed rows. The design reuses both activations and weights across tiles instead of making a one-dimensional full-width array depend on repeated memory fetches.</p>
+<p>Control is factored into nibble-sliced address arithmetic, pre-flagged loop and row-vector counters, decoupled output-queue occupancy tracking, and separate outer, compute, and memory FSM leaves. The top-level <code>gemm2</code> module is structural wiring around those datapath and control blocks.</p>
+
+<h2>Verification</h2>
+<p>No Lean proof is claimed: <code>gemm2</code> is an exploration task. The submitted design and declaration passed the exploration checker and its equivalence checks; the public ASAP7 result will be added when a placed-and-routed course run exists.</p>

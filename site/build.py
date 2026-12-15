@@ -7473,7 +7473,7 @@ def entry_page(site, xt, e):
                 title=f"{title} · {who} on {xt.name} · entry {e['name']}",
                 description=f"svGolf exploration task {xt.name}: the entry {e['name']}"
                             + (f" by {e['player']}" if "player" in e else " of the maintainers")
-                            + f": {e['title']}. Unproved; composed score.")
+                            + f": {e['title']}. Unproved; awaiting a routed ASAP7 score.")
 
 
 def postsynth_clocked_html(t, ps):
@@ -7952,9 +7952,11 @@ def latest_item(site, t, rec, here, *, dated=False):
         title_html = f'<span class="board-title">{esc(title)}</span>' if title != (e.get("player") or "the maintainers") else ""
         tags = '<div class="board-meta">' + " · ".join((page.badge("exploration", "draft"),
                                                          page.badge("unproved", "draft"))) + '</div>'
-        score = f'{explorepage.score_text(lbx, e, t)} {explorepage.score_unit(t)}'
+        score = ('<span class="muted">–</span><small>awaiting a routed ASAP7 score</small>'
+                 if not explorepage.custom_score(t)
+                 else esc(f'{explorepage.score_text(lbx, e, t)} {explorepage.score_unit(t)}'))
         return (f'<li>{task}<div class="board-who"><div class="board-name">'
-                f'{name}{title_html}</div>{tags}</div><div class="board-score">{esc(score)}</div></li>')
+                f'{name}{title_html}</div>{tags}</div><div class="board-score">{score}</div></li>')
     h = rec["record_hash"]
     is_ref = rec["player"] == site.config["reference_player"]
     ref = t.ref_of_record.get(h) if is_ref else None

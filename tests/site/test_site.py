@@ -3385,7 +3385,7 @@ class SiteTest(unittest.TestCase):
         self.assertIn(f"See all {len(rows) + len(exp)} submissions", text_of(strip))
 
     def test_latest_exploration_scores_use_their_task_declaration(self):
-        """Exploration rows use each task's declared score field and unit, not the ranked default."""
+        """Exploration rows use their declared score, or await routed ASAP7 when no score is public."""
         latest = self.html("latest.html")
         home_strip = section(self.files["index.html"].decode("utf-8"), build.LATEST_ID)
         latest_rows = re.findall(r'<li\b[^>]*>.*?</li>', latest, re.S)
@@ -3394,13 +3394,17 @@ class SiteTest(unittest.TestCase):
         for row in majmul:
             self.assertRegex(row, r'<div class="board-score">\d(?:\u202f\d{3})+ votes</div>')
             self.assertNotIn("mm²·ms", row)
-        units = {"gemm": "mm²·ms", "gemm2": "mm²·ms", "majmul": "votes"}
+        units = {"gemm": None, "gemm2": None, "majmul": "votes"}
         for row in re.findall(r'<li\b[^>]*>.*?</li>', home_strip, re.S):
             task = re.search(r'href="explore/([^/]+)/index\.html"', row)
             if task:
                 unit = units[task.group(1)]
-                self.assertIn(unit, row)
-                self.assertNotIn("mm²·ms" if unit == "votes" else "votes", row)
+                if unit is None:
+                    self.assertIn("awaiting a routed ASAP7 score", row)
+                    self.assertNotIn("mm²·ms", row)
+                else:
+                    self.assertIn(unit, row)
+                    self.assertNotIn("votes", row.replace(unit, ""))
 
     def test_a_card_with_no_record_under_par_says_open(self):
         """Decided 2026-11-17: a front page card of a task where no record is under par (the record is par itself)

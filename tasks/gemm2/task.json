@@ -581,6 +581,12 @@
    "declare": "../../design/gemm2/normal-jb-n3buf/design.json",
    "player": "normal-jb",
    "note": "n3's datapath with an on-chip activation buffer and result staging ring; official rating-flow remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/thomasnormal-wino-2d-v12/solution.sv",
+   "declare": "../../design/gemm2/thomasnormal-wino-2d-v12/solution.json",
+   "player": "thomasnormal",
+   "note": "2D output-stationary staggered Winograd accelerator; routed ASAP7 result pending."
   }
  ]
 }
