@@ -183,6 +183,42 @@ class ExplorePages(unittest.TestCase):
         self.assertNotIn("no wires, no clock tree", page)
         self.assertNotIn("the module's ASAP7 cells and SRAM blocks, composed module by module", page)
 
+    def test_unscored_gemm2_entries_are_listed_without_composed_numbers(self):
+        board = self.read("explore/gemm2/index.html")
+        board_section = re.search(r'<section class="card[^\"]*" id="board">(.*?)</section>', board, re.S).group(1)
+        self.assertIn("normal-jb", text_of(board_section))
+        self.assertIn("n3's datapath with an on-chip activation buffer", text_of(board_section))
+        self.assertIn("awaiting a routed ASAP7 score", text_of(board_section))
+        self.assertNotIn("12.70", board_section)
+        self.assertNotIn("5,736,198", board_section)
+        self.assertNotIn("low-batch-figure", board_section)
+        self.assertNotIn("area-time", board_section)
+
+        latest = self.read("latest.html")
+        self.assertIn("normal-jb", text_of(latest))
+        self.assertIn("awaiting a routed ASAP7 score", text_of(latest))
+        self.assertNotIn("12.70 mm²·ms", latest)
+
+        entry = self.read("explore/gemm2/entries/normal-jb-n3buf.html")
+        self.assertIn("ASAP7: not placed and routed yet", text_of(entry))
+        self.assertNotIn("5,736,198", entry)
+        self.assertNotIn("12.6979", entry)
+        self.assertNotIn("19.56", entry)
+        self.assertNotIn("area-time", entry)
+
+        with open(os.path.join(SVGOLF, "leaderboard", "explore", "writeups", "gemm2", "normal-jb-n3buf.html"),
+                  encoding="utf-8") as fh:
+            writeup = fh.read()
+        self.assertIn("ASAP7: not placed and routed yet", writeup)
+        self.assertNotIn("composes", writeup)
+        self.assertNotIn("12.6979", writeup)
+
+        import explorepage
+        self.assertEqual(explorepage.routed_score_text({"score": {}}), explorepage.ROUTED_WAITING)
+        routed = {"routed_score": {"score_mm2_ms": 1.25, "area_um2": 1_000_000, "cycles": 1_000, "period_ps": 1_250}}
+        self.assertEqual(explorepage.routed_score_text(routed), "1.25")
+        self.assertIn("mm²", explorepage.routed_factors(routed))
+
     def test_non_custom_exploration_pages_never_show_cells_only_asap7_numbers(self):
         for task in ("gemm", "gemm2"):
             paths = [f"explore/{task}/index.html"] + [

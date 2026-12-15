@@ -424,6 +424,70 @@ def board_html(lbx, t, here, rel_link, writeups=(), site=None, build_error=None)
     by composed score, its player (else its name) and its title, the date it entered, the score with its factors and
     the bar; par's row (no number) in its place by score, the first row marked when it beats par; under it, folded as
     a ranked board's "every column", the table of every entry's numbers (`board_table_html`)."""
+    if custom_score(t):
+        return _scored_board_html(lbx, t, here, rel_link, writeups, site=site, build_error=build_error)
+    rows = lbx.ordered(t.board)
+    if not rows:
+        return "<p>No entry yet.</p>"
+    par = lbx.par_entry(t.board)
+    routed = {e["name"]: routed_score(e) for e in rows}
+    worst = max((r["area_um2"] * r["cycles"] * r["period_ps"] for r in routed.values() if r), default=1)
+    out, prev, rank, k = [], None, 0, 0
+    for e in rows:
+        r = routed[e["name"]]
+        if r is None:
+            when = esc(t.entered.get(e["name"], "")[:10])
+            dest = rel_link(here, entry_target(t, e, writeups))
+            title = f'<span class="board-title">{esc(e["title"])}</span>'
+            name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
+            meta = when + (f" · by {esc(e['player'])}" if "player" in e else "")
+            out.append(page.BoardRow("–", name + title, meta, ROUTED_WAITING, "", None, None))
+            continue
+        v = r["area_um2"] * r["cycles"] * r["period_ps"]
+        when = t.entered.get(e["name"], "")[:10]
+        dest = rel_link(here, entry_target(t, e, writeups))
+        title = f'<span class="board-title">{esc(e["title"])}</span>'
+        if e.get("par"):
+            out.append(page.BoardRow("", page.link(dest, code(e["name"])) + title,
+                                     f"{page.badge('par', 'par')} the plain design" + (f" · joined {esc(when)}"
+                                                                                       if when else "")
+                                     + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e),
+                                     routed_score_text(e), esc(routed_factors(e)), v / worst, "par"))
+            continue
+        name = page.link(dest, esc(e["player"])) if "player" in e else page.link(dest, code(e["name"]))
+        if not lbx.is_ranked(e):                          # listed after the ranked rows, with no rank and its reason
+            when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + unranked_mark(lbx, e)
+            out.append(page.BoardRow("–", name + title, when + shown_html(e), routed_score_text(e),
+                                     esc(routed_factors(e)), v / worst, None))
+            continue
+        k += 1
+        if v != prev:
+            rank, prev = k, v
+        lead = "lead" if rank == 1 and par and v < lbx.score_value(par) else None
+        when = esc(when) + abc_mark(lbx, e) + stale_mark(lbx, t, e) + shown_html(e)
+        out.append(page.BoardRow(rank, name + title, when, routed_score_text(e), esc(routed_factors(e)), v / worst, lead))
+    said = SHOWN_NOTE_TRAFFIC if any(isinstance(e["score"].get("traffic"), dict) for e in rows) else SHOWN_NOTE
+    note = f'<p class="fine" id="shown-note">{esc(said)}</p>' if any(any(shown(e)) for e in rows) else ""
+    figures = exploration_figures_data(t, site)
+    traffic_note = ""
+    if figures is not None:
+        traffic_note = ('<p class="fine" id="traffic-note">Compulsory traffic is one read of every weight row, '
+                        'one read of every activation row, and one write of every result row for the scored job; '
+                        'the traffic ratio is total recorded rows divided by that compulsory count. These are '
+                        'exploration figures and do not change the score or ranking. Low-batch numbers were evaluated '
+                        "from the entry's declared cycle formula at batch 8 and 16; the checker confirms the formula "
+                        'at the scored job and at the drawn jobs.</p>')
+    return (page.board(out) + note + par_script_note(lbx, t) + traffic_note
+            + low_batch_plot(site, t, build_error)
+            + board_table_html(lbx, t, here, rel_link, writeups, site=site))
+
+
+
+def _scored_board_html(lbx, t, here, rel_link, writeups=(), site=None, build_error=None):
+    """The exploration board as a ranked board is drawn (build.py `leaderboard_html`, page.board): one row per entry
+    by composed score, its player (else its name) and its title, the date it entered, the score with its factors and
+    the bar; par's row (no number) in its place by score, the first row marked when it beats par; under it, folded as
+    a ranked board's "every column", the table of every entry's numbers (`board_table_html`)."""
     if not custom_score(t):
         return '<p class="course-placeholder">ASAP7: not placed and routed yet</p>'
     rows = lbx.ordered(t.board)
@@ -497,13 +561,16 @@ def exploration_figures_data(t, site):
     data = site.content("figures/gemm2.json")
     if not data:
         return None
-    return {e["name"]: e for e in data.get("entries", [])}
+    entries = {e["name"]: e for e in data.get("entries", [])}
+    return entries if all(routed_score(e) is not None for e in t.board["entries"]) else None
 
 
 def low_batch_plot(site, t, build_error):
     """A small deterministic scatter plot of scored score against the batch-8 score."""
     data = site.content("figures/gemm2.json") if t.name == "gemm2" else None
     if not data:
+        return ""
+    if not all(routed_score(e) is not None for e in t.board["entries"]):
         return ""
     entries = {e["name"]: e for e in data.get("entries", [])}
     names = {e["name"] for e in t.board["entries"]}
@@ -543,11 +610,17 @@ def low_batch_plot(site, t, build_error):
 
 def board_table_html(lbx, t, here, rel_link, writeups=(), site=None):
     """Every entry with all its numbers, by score, folded under the board (a ranked board's "every column")."""
-    if not custom_score(t):
-        return ""
     rows = lbx.ordered(t.board)
     par = lbx.par_entry(t.board)
     figures = exploration_figures_data(t, site)
+    if not custom_score(t) and not any(routed_score(e) is not None for e in rows):
+        body = []
+        for e in rows:
+            name = page.link(rel_link(here, f"explore/{t.name}/entries/{e['name']}.sv"), code(e["name"]))
+            title = page.link(rel_link(here, entry_page_path(t, e)), esc(e["title"]))
+            by = f" · by {esc(e['player'])}" if "player" in e else ""
+            body.append([f'{name}<br><span class="small muted">{title}{by}</span>', ROUTED_WAITING])
+        return page.details("entered entries", page.table(["entry", "ASAP7 status"], body, stack=True))
     body = []
     for e in rows:
         s = e["score"]
@@ -592,6 +665,35 @@ def board_table_html(lbx, t, here, rel_link, writeups=(), site=None):
 # -- the score card at the top -------------------------------------------------------------------------------------
 
 SCORE_UNIT = "mm²·ms per job"           # the board's: area x cycles per job x period (exploreboard.mm2ms)
+ROUTED_WAITING = "awaiting a routed ASAP7 score"
+
+
+def routed_score(e):
+    value = e.get("routed_score")
+    if isinstance(value, dict):
+        return value
+    value = e.get("score", {}).get("routed")
+    return value if isinstance(value, dict) else None
+
+
+def routed_score_text(e):
+    score = routed_score(e)
+    if score is None:
+        return ROUTED_WAITING
+    value = score.get("score_mm2_ms")
+    if isinstance(value, (int, float)):
+        return f"{value:.2f}"
+    area, cycles, period = (score.get(k) for k in ("area_um2", "cycles", "period_ps"))
+    return f"{area * cycles * period / 1e15:.2f}" if all(isinstance(x, (int, float)) for x in (area, cycles, period)) else ROUTED_WAITING
+
+
+def routed_factors(e):
+    score = routed_score(e)
+    if score is None:
+        return ""
+    area, cycles, period = (score.get(k) for k in ("area_um2", "cycles", "period_ps"))
+    return (f"{fmt_area(area)} mm² × {cycles * period / 1e9:.2f} ms"
+            if all(isinstance(x, (int, float)) for x in (area, cycles, period)) else "")
 
 
 def entry_target(t, e, writeups=()):
