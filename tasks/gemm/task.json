@@ -453,6 +453,12 @@
       "declare": "reference/tidal_marten_ns_r1_c1.json",
       "player": "tidal-marten",
       "note": "Registered merged accumulator tail: n3's travelling-sum array and raw-weight schedule with merged registered accumulator/scale-tail state at NS_R1=1 and NS_C=1."
+    },
+    {
+      "sv": "../../design/gemm/thomasnormal-wino-stagger-v23d/solution.sv",
+      "declare": "../../design/gemm/thomasnormal-wino-stagger-v23d/solution.json",
+      "player": "thomasnormal",
+      "note": "Staggered 4-stage Fused O(1) S-MB1 Winograd FFIP (128x64 cells, 277 ps chip-wide, 3.209 mm^2, 3.872 mm^2*ms)."
     }
   ]
 }
