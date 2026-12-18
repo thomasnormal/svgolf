@@ -2420,10 +2420,12 @@ Measured on the first outside records: the designs their reviews found built on 
 shared 41 % to 72 % of their code, the others 23 % or less. The leading comment of a design is compared with every
 other design's, and a header of at least 120 characters that is another design's word for word, over code that is
 not, is refused. Score numbers are numbers with a unit of area (um^2 and its spellings), time (ps, ns), area x time
-or GE; an integer's trailing zeros may be rounding ("about 137,100 um^2"). A new record's own ASAP7 numbers are
-measured by `add` on your machine and again by the pull request's check, which compares the writeup's numbers with
-its measurement, so a writeup may give them (decided 2026-11-25); its routed numbers are measured when the
-maintainers make it on the course host, so until then its writeup gives them as ratios.
+or GE; an integer's trailing zeros may be rounding ("about 137,100 um^2"). A record's sky130 and other public-course
+measurements are made by the rating flow and may be included in its writeup when the tree holds them. Cells-only ASAP7
+measurements and composed exploration estimates are internal maintenance data, never public ASAP7 results. A routed-board
+record's routed numbers are measured when the maintainers make it on the course host, so until then its writeup says
+`ASAP7: not placed and routed yet.` Exploration tasks without a placed-and-routed board follow their task rules and
+may publish without a routed result, with that status shown instead of an ASAP7 score.
 
 The notes of a record from before 2026-11-25 stay as they are, however long (records are append-only, and the
 notes are part of the record's hash). Where such a record has a writeup, its page shows the note's first sentence
