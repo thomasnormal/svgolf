@@ -2094,17 +2094,19 @@ and routed again with them, their container command run under the course host's 
 podman): the same files, picture and numbers as the committed run, byte for byte. A run under docker or podman itself
 has not been made, so that it gives the committed numbers is expected, not yet shown.
 
-**Not routed yet.** A record is placed and routed after it is recorded, on a course host. Until its run is in
+**Not routed yet.** For a task with a placed-and-routed board, a record is published only after its run is in
 `leaderboard/asap7pnr/<task>.json`, bound to its design file (its sha256), to its ASAP7 netlist, to the task's scoring
-point and to the current pins, the routed course lists it under "Not ranked" with the reason ("not routed yet: place
-and route pending" while it has no run) and shows a dash: never an internal or stale number in its place.
-Since 2026-11-13 every design the tasks show (52 design files: records, references and baselines, the 13 matmul
-architecture records included) has a routed score, except a record added after that day until its run is made
-(thirteen matmul records, recorded 2026-11-19, 2026-11-20, ten on 2026-11-23 and one on 2026-11-24, two arbiter
-records, both of 2026-11-23, and one sorter record, of 2026-11-24, wait for their runs, and so do the eight records
-of the first outside player, casper-hansen, dated 2026-11-24), and since 2026-11-24 three
-fdivp designs whose ASAP7 netlist the new rating build changed (par's, tidereckon's and loamstep's: pending again at
-their stored seeds, `asap7pnr --rebind`); every other routed run placed exactly the netlist its design has now.
+point and to the current pins. Until then, the routed course lists the design under "Not ranked" with the reason ("not
+routed yet: place and route pending" while it has no run) and shows a dash: never an internal or stale number in its
+place. If the course host cannot run a routed-board design, or the run exceeds the task's budget, the record is not
+published and no pending publication entry is left; request a contributor change with the measured failure. A design
+that shares a routed netlist uses that run. Exploration tasks without a placed-and-routed board follow their task rules
+and may publish without a routed result; their public status is `ASAP7: not placed and routed yet`.
+The historical counts below describe entries that were pending before this rule; they do not permit current publication.
+The historical snapshot from 2026-11-13 lists 52 design files with routed scores, followed by records that were
+waiting for runs at that time (thirteen matmul records, two arbiter records, one sorter record, eight records from
+the first outside player, and three fdivp designs whose netlists changed during a later rating build). Those historical
+entries do not authorize a new routed-board record to be published before its run completes.
 
 **The layout picture.** Each routed design's record page, and par's, shows the layout of its scored run in the
 netlist card's Layout tab (in the page's Schematics tab), beside the schematic, on the routed course only (decided

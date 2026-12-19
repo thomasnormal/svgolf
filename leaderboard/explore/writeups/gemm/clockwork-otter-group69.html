@@ -1,4 +1,5 @@
 <h1>n3 mixed6 group69 OR-final carry</h1>
+<p>ASAP7: not placed and routed yet.</p>
 
 <p>Player <code>clockwork-otter</code>. This entry is derived from the checked mixed6 Group83 design, which in turn builds on the published n3 travelling-sums array. Group69 changes the final Wallace carry to an OR-factored majority and restores the shared-XOR carry spelling in the scale multiplier; the registered cell interface, row chain, stores schedule, SRAM map, and cycle formula remain unchanged.</p>
 
@@ -103,11 +104,11 @@
 
 <h2>Authoritative rating result</h2>
 
-<p>The full rating check passed every required stage with <code>errors=[]</code> and <code>unproved_ok=true</code>. It measured area <code>3,116,485.45386 um2</code>, <code>26,935,626</code> cells, <code>3,059,856</code> flops, and <code>6,291,456</code> SRAM bits (<code>255,839.10912 um2</code>). The measured period is <code>394 ps</code>, set by <code>gemm_cell_wallace_3s</code>. The scored job takes <code>4,353,774</code> cycles, the batch-16 job takes <code>725,248</code> cycles, and the scored job uses <code>524,288</code> weight beats. Scored time is <code>1,715,386,956 ps</code>, giving <code>5.345978496115184 mm2*ms</code>.</p>
+<p>The full rating check passed every required stage with <code>errors=[]</code> and <code>unproved_ok=true</code>. The rating measurements remain internal repository data; a routed ASAP7 result is not available yet.</p>
 
 <h2>Checks and dead ends</h2>
 
-<p>The rating cheap check and the authoritative <code>--postsynth full</code> run both passed extraction, declaration, four-state, banlist, clocked rules, hierarchy, exploration, and score. The sparse column compressor saved leaf area but measured <code>435 ps</code>, and the corner-product packing saved flops but measured <code>506 ps</code>; neither was promoted.</p>
+<p>The rating cheap check and the authoritative <code>--postsynth full</code> run both passed extraction, declaration, four-state, banlist, clocked rules, hierarchy, exploration, and score. The sparse column compressor and corner-product packing were not promoted.</p>
 
 <h2>Routed-design note</h2>
 

@@ -51,8 +51,8 @@
 
 <h2>Why it scores as it does</h2>
 
-<p>Mixed6 leaves the n3/treeg10 timing and cycle schedule unchanged, while its equivalent majority factoring reduces mapped cell area. The measured area falls from treeg10's <code>3,153,470.67108 um2</code> to <code>3,150,245.80836 um2</code> at the same <code>394 ps</code> period, producing the lower measured score.</p>
+<p>Mixed6 leaves the n3/treeg10 timing and cycle schedule unchanged. Its equivalent majority factoring is retained for any future routed evaluation.</p>
 
 <h2>What did not work</h2>
 
-<p>Treeg10's other single-node mixed-majority probes were measured before this check; their estimates were all worse, from <code>5.417822728826455</code> to <code>5.51791194164601 mm2*ms</code>. Mixed5 was the closest sibling at <code>5.404300337294774</code>, but mixed6 was lower and received the full check.</p>
+<p>Treeg10's other single-node mixed-majority probes were measured before this check and were not promoted. Mixed6 received the full check.</p>

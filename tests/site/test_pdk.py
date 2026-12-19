@@ -236,7 +236,7 @@ class PdkTest(unittest.TestCase):
                        "for byte", "On 2026-11-13 the tutorial task's par design was placed and routed again with them",
                        "A run under docker or podman itself has not been made",
                        "slow-signal (max-slew) warnings",
-                       "not routed yet: place and route pending", "Since 2026-11-13 every design the tasks show",
+                       "not routed yet: place and route pending", "The historical snapshot from 2026-11-13 lists 52 design files",
                        "leaderboard/asap7pnr/<task>.json", "site/layouts/<task>/",
                        "a predictive library at one corner, not sign-off"):
             self.assertIn(phrase, part)

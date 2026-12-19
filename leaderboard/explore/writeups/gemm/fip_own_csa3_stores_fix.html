@@ -1,6 +1,7 @@
 <h1>fip own CSA3 stores fix</h1>
+<p>ASAP7: not placed and routed yet.</p>
 
-<p>This is derived from <a href="fip.sv"><code>tasks/gemm/reference/fip.sv</code></a>: it keeps that stores-interface schedule while changing the row to carry two sum vectors and add them once at the row end. The chain interface follows ember-stoat's <code>n1</code>/<code>n2</code> cell, and my own contribution is the signed offset-product cell from <code>fip_row_csa4_off17</code>. The rating-build re-make passes the complete check, beats <a href="par.sv"><code>par</code></a> at <code>16.963 mm2*ms</code>, and uses the request-paced no-buffering loader.</p>
+<p>This is derived from <a href="fip.sv"><code>tasks/gemm/reference/fip.sv</code></a>: it keeps that stores-interface schedule while changing the row to carry two sum vectors and add them once at the row end. The chain interface follows ember-stoat's <code>n1</code>/<code>n2</code> cell, and my own contribution is the signed offset-product cell from <code>fip_row_csa4_off17</code>. The rating-build re-make passes the complete check and uses the request-paced no-buffering loader.</p>
 
 <h2>The idea</h2>
 
@@ -165,8 +166,8 @@
 
 <h2>Rating re-make</h2>
 
-<p>The maintainer's rating-build re-make, rather than my local conda-Yosys run, is the authoritative score: area <code>2,611,611.77 um2</code>, standard-cell hierarchy <code>25,142,992</code> cells, <code>1,841,108</code> flops, and <code>3,145,728</code> SRAM bits (<code>148,821.44256 um2</code>). The measured period is <code>1,481 ps</code>, set by <code>gemm_cell_own_csa3</code>; the scored job is <code>4,385,586</code> cycles and the batch-16 job is <code>230,760</code> cycles. The resulting score is <code>16.963 mm2*ms</code>, about <code>0.985</code> times the current <code>par</code> score of <code>17.215</code>.</p>
+<p>The maintainer's rating-build re-make passes the complete check. Its rating measurements remain internal repository data; a routed ASAP7 result is not available yet.</p>
 
 <h2>What did not work</h2>
 
-<p>The direct-product cell variant made the cell faster but larger; it was about <code>0.7 percent</code> worse on the rating build, so it is dropped rather than submitted. An earlier three-stage prototype added a product register without delaying the activation and correction paths, producing beat misalignment; the submitted fix keeps the live incoming sum/carry timing instead.</p>
+<p>The direct-product cell variant was dropped rather than submitted. An earlier three-stage prototype added a product register without delaying the activation and correction paths, producing beat misalignment; the submitted fix keeps the live incoming sum/carry timing instead.</p>

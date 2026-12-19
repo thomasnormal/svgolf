@@ -54,9 +54,7 @@ the design starting point.</p>
 
 
 
-<p>The entry writes 4,096 activation rows, reads 65,536 weight rows (the fip 16x weight traffic), and writes 4,096
-result rows: 4,831,838,208 traffic bits in the scored job. Relative to ringbatch, the area rises by 0.0000081%, the
-period remains 1,154 ps, and early requests save 768 measured cycles, for a 0.01491% score improvement.</p>
+<p>The entry preserves the fip 16x weight traffic and changes only result-write scheduling. Early requests are retained as the measured design change; no routed ASAP7 result is available yet.</p>
 
 <p>Sky130 status: not run: exceeds the 8 GB job limit at this size.</p>
 
@@ -69,7 +67,4 @@ random pauses, altered data, arbitrary unwritten result rows, and the scored job
 
 <h2>What did not work</h2>
 
-<p>A 4E fip chunk passed the cheap check and reduced the formula estimate to 4,658,442 cycles, but doubled activation
-SRAM made its measured area/score worse. An unsigned 18x18 correction cell measured 3.3669 mm² at 1,788 ps and was
-also worse. The unbatched offset entry is the direct comparison: the ring threshold changes only write scheduling, and
-the official checker confirms the same results, independence, hold bound and netlist behavior.</p>
+<p>A 4E fip chunk and an unsigned correction-cell variant were not promoted. The unbatched offset entry is the direct comparison: the ring threshold changes only write scheduling, and the official checker confirms the same results, independence, hold bound and netlist behavior.</p>

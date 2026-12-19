@@ -69,7 +69,4 @@ random pauses, altered data, arbitrary unwritten result rows, and the scored job
 
 <h2>What did not work</h2>
 
-<p>A 4E fip chunk passed the cheap check and reduced the formula estimate to 4,658,442 cycles, but doubled activation
-SRAM made its measured area/score worse. An unsigned 18x18 correction cell measured 3.3669 mm² at 1,788 ps and was
-also worse. The unbatched offset entry is the direct comparison: the ring threshold changes only write scheduling, and
-the official checker confirms the same results, independence, hold bound and netlist behavior.</p>
+<p>A 4E fip chunk and an unsigned correction-cell variant were not promoted. The unbatched offset entry is the direct comparison: the ring threshold changes only write scheduling, and the official checker confirms the same results, independence, hold bound and netlist behavior.</p>
