@@ -29,6 +29,10 @@ import tasks.aes_sbox.Spec
 import tasks.clmul.Spec
 -- the reactive tasks (ReactTask, SvGolf/TaskReact.lean, 2026-11-05; txtask-v2's rules 2026-11-06; final trusted text, decided 2026-11-07): the arbiter (ready, reference proved)
 import tasks.arbiter.Spec
+import tasks.WeightImage
+import tasks.gemm.Spec
+import tasks.gemm2.Spec
+import tasks.MeaningChecks
 -- a task's own facts about its statement's definitions (proved, not trusted; decided 2026-11-14: they sit beside the
 -- statement, not in svGolf's shared library)
 import tasks.clmul.Facts
