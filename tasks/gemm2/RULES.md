@@ -29,6 +29,8 @@ a parameter of the task (decided 2026-12-01): a design's text must be right at e
 $\min(6, \mathit{LGE})$, a row of one beat to a row of 64. On every channel a transfer happens in a cycle where valid
 and ready are both 1, and a sender holds valid and its payload until then. Every output is a register.
 
+The environment offers one job at a time. It does not offer a new job while an earlier job is running. When the design keeps `job_ready` low, the environment keeps `job_valid` and every field of `job` unchanged until the transfer. It changes the payload only after that transfer.
+
 The ports' types are the task's package [`gemm2_pkg.sv`](gemm2_pkg.sv), which the check reads before an entry's
 design (an entry uses it as it is and declares no package of its name; packed structs, not SystemVerilog interfaces,
 as gemm's). A packed struct's first field is its most significant bits:
@@ -77,6 +79,7 @@ As in gemm: $N = 2^{\mathit{lgn}}$ with $E \le N \le 32E$, $1 \le \mathit{batch}
 environment offers a job only after the previous job's `job_done`, and the memory changes in the cycle after a job is
 accepted: the weights and activations become the new job's, and every result row holds arbitrary values, fresh in
 every run and every job. Nothing of an earlier job stays.
+After a job is accepted, the environment keeps `job_valid` low through the cycle in which that job finishes. It may offer the next job in the following cycle, and holds that offer and payload until `job_ready` accepts it. Jobs are accepted in list order and never overlap.
 
 ### The memory
 
@@ -99,9 +102,9 @@ cP + T_\mathit{LAT} + k\,T_\mathit{BEAT}, \qquad T_\mathit{LAT} = 40{,}000\ \tex
 $$
 
 `rd_valid` with the beat for a read, `wd_ready` for a write; the port moves at most one beat a cycle. Consecutive rows
-of one request follow at the beat rate: the latency is paid once per request. The parameter `LAT` is
-$\lceil T_\mathit{LAT} / P \rceil$. Without a clock of its own (a small check point) the memory runs at notional
-timings ([the check points](#the-check-points)).
+of one request follow at the beat rate: the latency is paid once per request. The parameter `LAT` is $\lceil T_\mathit{LAT} / P \rceil$. At the scored point, `LAT` is computed from the declared clock period. For a request accepted at edge `c`, beat `k` is eligible at the first edge satisfying the absolute equation above. The same rule applies to reads and writes. At a small check point the memory uses that point's notional `(P, T_LAT, T_BEAT)` tuple ([the check points](#the-check-points)).
+
+A run has one memory timing tuple. The same `P`, `T_LAT`, and `T_BEAT` apply to every request, every job, and both directions in that run. The tuple cannot depend on the job, address, burst length, or data. A separate run may use another tuple when its check point specifies one.
 
 ### The memory buffers nothing
 
