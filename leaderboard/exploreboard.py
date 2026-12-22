@@ -664,7 +664,11 @@ def main(argv=None):
                 for s in stale(t):
                     print(f"[stale] {s}")
             if not bad:
-                print(f"[ok] exploration boards: {', '.join(f'{t} ({len(load(t)['entries'])} entries)' for t in names) or 'none'}")
+                counts = ", ".join(
+                    "{} ({} entries)".format(t, len(load(t)["entries"]))
+                    for t in names
+                ) or "none"
+                print(f"[ok] exploration boards: {counts}")
             return 1 if bad else 0
         board = load(args.task)
         par = par_entry(board)

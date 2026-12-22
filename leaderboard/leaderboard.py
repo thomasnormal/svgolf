@@ -4866,7 +4866,7 @@ def cmd_add(args):
         except (OSError, ValueError, KeyError) as e:
             entry, written, why = None, False, str(e)
         if entry is not None:
-            print("  ASAP7: not placed and routed yet (cells-only maintenance data retained internally)"
+            print("  ASAP7: not placed and routed yet"
                   + (f"; bound in {os.path.relpath(asap7_path(args.task, args.asap7_dir))}" if written else
                      "; a --data-dir trial: not written into the maintenance table" if not write else ""))
         if why:
@@ -6235,7 +6235,6 @@ def cmd_submit(args):
         vargs.offline, vargs.full = True, False
         r = verify_one(vargs, path, rec, verify_context())
         verified = verify_line(os.path.relpath(path, args.data_dir), rec, r)
-        print(verified)
         problems = list(r.fails) + [f"stale: {s}: the board would not rank it; make it again with `add`"
                                     for s in r.stale]
         if not r.fails and record_mode(rec["postsynth"]) == "light":
@@ -6257,7 +6256,7 @@ def cmd_submit(args):
                     problems.append(f"its internal ASAP7 maintenance data could not be refreshed ({why}); run "
                                     f"`leaderboard.py asap7 --write --task {task['name']}`, or submit again")
                 else:
-                    print("ASAP7: not placed and routed yet (maintenance data refreshed and bound internally); "
+                    print("ASAP7: not placed and routed yet; "
                           f"stored in {os.path.relpath(asap7_path(task['name'], args.asap7_dir))}")
         if not r.fails:
             # the rules for a record (decided 2026-11-25): its writeup, no score number typed where the tool cannot
@@ -6275,6 +6274,9 @@ def cmd_submit(args):
             problems += record_rule_problems(rec, sv_text, lean_text, cands, writeups_dir=WRITEUPS_DIR,
                                              measurements=meas)
         if problems:
+            # Keep the offline verification result visible when submission is refused.  A successful result is
+            # printed below after any bound routed status can replace its maintenance placeholder.
+            print(verified)
             raise Refused(problems)
     except Refused as e:
         print("REFUSED: the record was not submitted:", file=sys.stderr)
@@ -6301,6 +6303,9 @@ def cmd_submit(args):
                            + (f" x {routed['cycles']} cycles" if routed.get("cycles") is not None else ""))
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    if routed_line.startswith("ASAP7 routed:"):
+        verified = re.sub(r"ASAP7: not placed and routed yet(?: \([^)]*\))?", routed_line, verified, count=1)
+    print(verified)
     # the record's writeup goes with it (decided 2026-11-13; required since 2026-11-25, above), checked as `verify`
     # checks it
     wpath = os.path.join(WRITEUPS_DIR, f"{rec['record_hash']}.html")

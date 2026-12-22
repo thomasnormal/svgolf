@@ -74,6 +74,18 @@ class Detect(unittest.TestCase):
                                "packages": os.path.join(sg, ".lake", "packages"),
                                "manifest": os.path.join(sg, "lake-manifest.json")})
 
+    def test_standalone_resolves_symlinked_dependency_root(self):
+        sg = os.path.join(self.tmp, "svgolf")
+        target = os.path.join(self.tmp, "shared", "lean-models")
+        dep = os.path.join(sg, ".lake", "packages", "lean-models")
+        lean_surfaces_tree(target)
+        os.makedirs(os.path.dirname(dep), exist_ok=True)
+        os.symlink(target, dep)
+        got = layout.detect(sg, environ={})
+        self.assertEqual(got["layout"], "standalone")
+        self.assertEqual(got["ls_root"], os.path.realpath(target))
+        self.assertEqual(got["manifest"], os.path.join(sg, "lake-manifest.json"))
+
     def test_standalone_before_the_dependency_is_fetched(self):
         # the layout is a property of the parent directory, not of `.lake/` (which may not exist yet)
         sg = os.path.join(self.tmp, "svgolf")

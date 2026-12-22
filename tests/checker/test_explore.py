@@ -21,8 +21,37 @@ TASK = os.path.join(SVGOLF, "tasks", "gemm")
 PAR = os.path.join(TASK, "reference", "par.sv")
 PAR_DECL = os.path.join(TASK, "reference", "par.json")
 sys.dont_write_bytecode = True
-HAVE_SIM = shutil.which("verilator") is not None and shutil.which("make") is not None
-needs_sim = unittest.skipUnless(HAVE_SIM, "needs Verilator 5, make and a C++ compiler")
+import importlib.util
+sys.path[:0] = [SVGOLF, os.path.join(SVGOLF, "check"), os.path.join(SVGOLF, "score")]
+_explore_spec = importlib.util.spec_from_file_location("svgolf_explore_test", os.path.join(SVGOLF, "check", "explore.py"))
+explore = importlib.util.module_from_spec(_explore_spec)
+_explore_spec.loader.exec_module(explore)
+sys.dont_write_bytecode = True
+def simulator_status():
+    """Return whether the selected simulator tools can start, with a skip-safe reason.
+
+    A stale wrapper can be present on PATH while its environment has been removed.
+    Treat that as unavailable here so the exploration test reports an infrastructure
+    skip instead of failing before check.py can emit result JSON.
+    """
+    verilator = os.environ.get("SVGOLF_VERILATOR") or shutil.which("verilator")
+    if not verilator:
+        return False, "needs Verilator 5, make and a C++ compiler"
+    if not shutil.which("make"):
+        return False, "needs Verilator 5, make and a C++ compiler"
+    try:
+        p = subprocess.run([verilator, "--version"], capture_output=True, text=True,
+                           check=True, timeout=10)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"Verilator cannot start: {e}"
+    if not p.stdout.startswith("Verilator 5."):
+        return False, f"needs Verilator 5, found {p.stdout.strip()!r}"
+    return True, ""
+
+
+HAVE_SIM, SIMULATOR_REASON = simulator_status()
+needs_sim = unittest.skipUnless(HAVE_SIM, SIMULATOR_REASON)
+
 
 
 def run_check(*args, timeout=1200):
@@ -55,6 +84,15 @@ class Explore(unittest.TestCase):
         with open(path, "w") as fh:
             fh.write(text)
         return path
+
+    def test_non_gemm_oracle_can_bound_jobs_without_lge(self):
+        """A stream task with its own job fields may supply the cycle bound without inventing GEMM's LGE."""
+        class RowOracle:
+            @staticmethod
+            def max_cycles(job_list, point, cfg, memory):
+                return 321
+
+        self.assertEqual(explore.max_cycles([{"rows": 3}], {"SCORE_W": 8}, {}, None, RowOracle), 321)
 
     @needs_sim
     def test_an_unproved_run_passes_every_stage_and_is_never_accepted(self):

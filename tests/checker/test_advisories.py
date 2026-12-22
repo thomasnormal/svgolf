@@ -1227,7 +1227,9 @@ class ToolMessages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.fake(tmp, "verilator", "echo \"Can't locate X.pm in @INC (you may need to install the X module)\" >&2\n"
                       "exit 2\n")
-            with mock.patch.dict(os.environ, {"PATH": tmp + os.pathsep + os.environ.get("PATH", "")}):
+            env = {k: v for k, v in os.environ.items() if k != "SVGOLF_VERILATOR"}
+            env["PATH"] = tmp + os.pathsep + os.environ.get("PATH", "")
+            with mock.patch.dict(os.environ, env, clear=True):
                 with self.assertRaises(postsynth.InfraError) as cm:
                     postsynth.verilator_info()
         msg = str(cm.exception)
@@ -1251,7 +1253,13 @@ class ToolMessages(unittest.TestCase):
 
     def test_a_model_the_loader_cannot_start_is_infrastructure(self):
         off = postsynth.sandbox.Policy("off")          # (another test of this process may have left one installed)
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(postsynth.sandbox, "policy", return_value=off):
+        # This test classifies the model's loader diagnostic.  Keep it independent of the
+        # host's $CXX setting because model_sandbox normally resolves compiler runtime
+        # libraries before it starts the fake executable.
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(postsynth.sandbox, "policy", return_value=off), \
+             mock.patch.object(postsynth, "model_runtime_libs", return_value=[]), \
+             mock.patch.dict(os.environ, {"CXX": "c++"}):
             exe = self.fake(tmp, "VNET", "echo \"$0: error while loading shared libraries: libatomic.so.1: cannot open "
                             "shared object file: No such file or directory\" >&2\nexit 127\n")
             with self.assertRaises(postsynth.InfraError) as cm:

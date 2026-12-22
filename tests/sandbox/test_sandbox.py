@@ -596,6 +596,21 @@ class RealSandbox(unittest.TestCase):
             self.assertNotEqual(w.returncode, 0)                  # read-only: it may not write into the venv
             self.assertFalse(os.path.exists(os.path.join(venv, "w.txt")))
 
+    def test_a_symlinked_system_python_uses_the_mounted_target(self):
+        """A user-local python3.12 alias may point at a system interpreter.
+        The alias path is absent from bwrap's namespace, so Policy.command must
+        invoke the resolved executable that python_spec mounted."""
+        target = shutil.which("python3") or sys.executable
+        with tempfile.TemporaryDirectory(prefix="sbalias-") as d:
+            alias = os.path.join(d, "python3.12")
+            os.symlink(target, alias)
+            out = os.path.join(d, "out")
+            os.makedirs(out)
+            spec, pyenv = sandbox.python_spec(alias, out, write=[out], label="alias")
+            ok = sandbox.run([alias, "-S", "-B", "-c", "print('alias-ok')"], spec,
+                             env=sandbox.tool_env(out, pyenv), cwd=out, timeout=60)
+            self.assertEqual((ok.returncode, ok.stdout.strip()), (0, "alias-ok"), ok.stderr)
+
     def test_exec_spec_runs_only_itself(self):
         with tempfile.TemporaryDirectory() as d:
             spec = sandbox.exec_spec("/usr/bin/env", read=[d], label="model")

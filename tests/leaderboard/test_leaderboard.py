@@ -4542,6 +4542,27 @@ class SubmitTest(Tmp):
     def submit(self, *argv):
         return self.env.run("submit", "--task", "toy", *argv)
 
+    def test_submit_replaces_waiting_verified_line_when_routed_result_is_bound(self):
+        rec = self.record("routed")
+        h = rec["record_hash"]
+        routed = {"scores": {"v_owner": {"area_e5um2": 1234500}},
+                  "runs": [{"role": "scoring", "delay_ps": 456}], "cycles": 2}
+        verified_result = mock.Mock(
+            fails=[], stale=[], notes=["ASAP7: not placed and routed yet (maintenance data is stale and not used)"],
+            status="ok")
+        with mock.patch.object(lb, "verify_one", return_value=verified_result), \
+             mock.patch.object(lb, "read_asap7pnr", return_value=({}, None)), \
+             mock.patch.object(lb, "asap7pnr_status", return_value=("bound", None, routed)), \
+             mock.patch.object(lb.shutil, "which", lambda name, which=shutil.which: "/x/gh" if name == "gh"
+                               else which(name)):
+            rc, out, err = self.submit("--record", h, "--repo", self.REPO, "--dry-run")
+        self.assertEqual(rc, 0, err)
+        routed_line = "ASAP7 routed: 12.3450 um^2 x 456 ps x 2 cycles"
+        self.assertIn(routed_line, out)
+        check = out.split("`leaderboard.py verify --offline` of this record before it was sent:", 1)[1]
+        self.assertIn(routed_line, check)
+        self.assertNotIn("ASAP7: not placed and routed yet", check)
+
     def test_dry_run_prints_the_steps_and_the_text_and_changes_nothing(self):
         rec = self.record()
         h = rec["record_hash"]
@@ -5122,8 +5143,8 @@ class PrCheckTest(Tmp):
             rc, out, err, summary = self.check()
         self.assertEqual(rc, 0, out)
         h12 = b["record_hash"][:12]
-        self.assertIn("- the routed ASAP7 result of each record it adds: not placed and routed yet", out)
-        self.assertIn(f"- record `toy/{h12}`: ASAP7: not placed and routed yet", out)
+        self.assertIn("- the ASAP7 columns of each record it adds: measured", out)
+        self.assertIn(f"- record `toy/{h12}`: ASAP7 columns measured", out)
         with open(plog) as fh:
             calls = fh.read().splitlines()
         self.assertEqual(calls[0], "--pdk asap7 --fetch-liberty")
@@ -5139,9 +5160,9 @@ class PrCheckTest(Tmp):
             rc, out, err, summary = self.check()
         self.assertEqual(rc, 1, out)
         fix = out.split("### What to fix", 1)[1].split("###", 1)[0]
-        self.assertIn("- the routed ASAP7 result of the records it adds is unavailable: the pinned ASAP7 liberty could "
+        self.assertIn("- the ASAP7 column measurement of the records it adds is unavailable: the pinned ASAP7 liberty could "
                       "not be fetched", fix)
-        self.assertIn("- the routed ASAP7 result of each record it adds: 1 problem", out)
+        self.assertIn("- the ASAP7 columns of each record it adds: 1 problem", out)
         # the tree's own entry for the same design file must be reproduced
         a7 = os.path.join(self.repo, "leaderboard", "asap7")
         os.makedirs(a7)
@@ -5150,8 +5171,8 @@ class PrCheckTest(Tmp):
             json.dump(asap7_table(toy_task(), [entry]), fh)
         rc, out, err, summary = self.check()
         self.assertEqual(rc, 1, out)
-        self.assertIn(f"- record `toy/{h12}`: ASAP7: not placed and routed yet (internal binding differs: ", out)
-        self.assertIn("area_e5um2", out.split("internal binding differs: ", 1)[1].split(")", 1)[0])
+        self.assertIn(f"- record `toy/{h12}`: ASAP7 columns differ from the stored maintenance entry (", out)
+        self.assertIn("area_e5um2", out.split("ASAP7 columns differ from the stored maintenance entry (", 1)[1].split(")", 1)[0])
         # and a pull request that carries the table: told to leave it out
         self.commit("the ASAP7 table too")
         rc, out, err, summary = self.check()
@@ -5669,7 +5690,7 @@ class Asap7InTheFlowTest(Tmp):
         rc, out, err = self.env.add("alice", distinct=True)
         self.assertEqual(rc, 0, err)
         a = self.rec("alice")
-        self.assertIn("ASAP7: not placed and routed yet (cells-only maintenance data retained internally); bound in ", out)
+        self.assertIn("ASAP7: not placed and routed yet; bound in ", out)
         self.assertNotIn("NOTE: the ASAP7", out)
         calls = self.calls()
         self.assertEqual(calls[0], "--pdk asap7 --fetch-liberty")                 # the pinned files first
@@ -5726,7 +5747,7 @@ class Asap7InTheFlowTest(Tmp):
                                        "--check-py", self.env.fake, "--ppa-py", self.env.fake_ppa, "--task", "toy",
                                        "--player", "trial", "--sv", sv, "--lean", lean, "--date", "2026-11-25"])
         self.assertEqual(rc, 0, err)
-        self.assertIn("ASAP7: not placed and routed yet (cells-only maintenance data retained internally); a --data-dir "
+        self.assertIn("ASAP7: not placed and routed yet; a --data-dir "
                       "trial: not written into the maintenance table", out)
         self.assertFalse(os.path.exists(board_table))
 
@@ -5759,7 +5780,7 @@ class Asap7InTheFlowTest(Tmp):
             rc, out, err = self.env.run("submit", "--task", "toy", "--record", h, "--repo", SubmitTest.REPO,
                                         "--dry-run")
         self.assertEqual(rc, 0, err)
-        self.assertIn("ASAP7: not placed and routed yet (maintenance data refreshed and bound internally); stored in ", out)
+        self.assertIn("ASAP7: not placed and routed yet; stored in ", out)
         # the ASAP7 board line, as the site ranks it (under the pinned flow: where this machine has no rating build,
         # as in the public unit job, the toy record is "not ranked: checked under another flow", on both boards)
         self.assertIn("ASAP7: not placed and routed yet", out)

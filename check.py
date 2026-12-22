@@ -1940,6 +1940,23 @@ def scored_hier(task, srcs, top, declared, work, log, script=None):
                  + f", which gives LAT {params['LAT']}")
 
 
+def exploration_extractor_source(stage, design_source, sram_source):
+    """Make the extractor's closed SystemVerilog input for an exploration task.
+
+    A reference may instantiate a block from the task's SRAM catalogue.  Keep
+    the package and design first so diagnostics retain their source line
+    numbering, then append the generated blackbox declarations.
+    """
+    path = os.path.join(stage, "design_with_package_and_sram.sv")
+    with open(path, "w", newline="") as out:
+        with open(design_source) as design:
+            out.write(design.read())
+        out.write("\n")
+        with open(sram_source) as models:
+            out.write(models.read())
+    return path
+
+
 def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, keep, declare_path, ps_work,
                   period_ps=None):
     """Check one design of an exploration task (above). Fills `res`; raises Reject (the design) or RuntimeError."""
@@ -2043,6 +2060,12 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
     sram = os.path.join(stage, "sram_blackbox.sv")
     with open(sram, "w") as fh:
         fh.write(explore.sram_models("blackbox"))
+    # Exploration references may instantiate one of the task's declared SRAM
+    # catalogue blocks.  The later Yosys and four-state stages already receive
+    # these blackboxes through ``srcs + [sram]``.  Give the extractor the same
+    # closed source set, while keeping the package and design text first so
+    # diagnostics retain the design's original line numbering.
+    extract_sv = exploration_extractor_source(stage, ext_sv, sram)
     # extract, ports, clocked rules: at every check point
     st["extract"] = {"extractor": os.path.relpath(EXTRACTOR, LS_ROOT), "extractor_sha256": envelope.extractor_sha256(),
                      "points": []}
@@ -2052,7 +2075,7 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
         env_path = os.path.join(stage, f"design_{k}.sv.json")
         stage_start("extract", "the pinned extractor at " + point_str(pt))
         try:
-            proc, _ = envelope.run_extractor(ext_sv, top, [pt], env_path)
+            proc, _ = envelope.run_extractor(extract_sv, top, [pt], env_path)
         except envelope.InfraError as e:
             raise RuntimeError(str(e))
         finally:
@@ -2210,12 +2233,15 @@ def check_explore(res, st, task_dir, task, sv_path, stage, unproved, do_score, k
 
 
 def explore_headline(res):
-    """The stderr line of an exploration run that scored: the composed number (never `ranked`)."""
+    """The stderr line of an exploration run whose routed result is still absent.
+
+    The composed estimate remains in the JSON result for diagnostics, but it is
+    not an ASAP7 result and must not be printed as one.
+    """
     sc = res.get("score") or {}
     if sc.get("label") != "composed":
         return None
-    return (f"composed (asap7 cells only, unproved): {sc['area_um2'] / 1e6:.4f} mm^2 x {sc['cycles']} cycles x "
-            f"{sc['period_ps']} ps = {sc['area_x_time_um2s'] * 1e3 / 1e6:.3f} mm2*ms per job")
+    return "unproved: ASAP7: not placed and routed yet (composed estimate retained in JSON)"
 
 
 def check(task_dir, sv_path, lean_path, stage, wrap, time_limit=None, do_score=True,

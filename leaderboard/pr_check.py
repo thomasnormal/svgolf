@@ -259,7 +259,7 @@ def asap7_measure(added, *, data_dir, tasks_dir, ppa_py=lb.PPA_PY, asap7_dir=lb.
     entries, problems = {}, []
     why = lb.fetch_asap7_liberty(ppa_py)
     if why:
-        return entries, [f"the routed ASAP7 result of the records it adds is unavailable: {why}"]
+        return entries, [f"the ASAP7 column measurement of the records it adds is unavailable: {why}"]
     for task_name, h in sorted(added):
         who = f"record `{task_name}/{h[:12]}`"
         try:
@@ -271,14 +271,14 @@ def asap7_measure(added, *, data_dir, tasks_dir, ppa_py=lb.PPA_PY, asap7_dir=lb.
         except (OSError, ValueError, KeyError, TypeError) as e:
             entry, why = None, str(e)
         if entry is None:
-            problems.append(f"{who}: ASAP7: not placed and routed yet ({why})")
+            problems.append(f"{who}: ASAP7 columns could not be measured ({why})")
             continue
         entries[(task_name, h)] = entry
         have = lb.asap7_entry(lb.load_asap7(task_name, asap7_dir), entry["sv_sha256"])
         diff = [k for k in lb.ASAP7_COMPARED if have is not None and have.get(k) != entry.get(k)]
         if diff:
-            problems.append(f"{who}: ASAP7: not placed and routed yet (internal binding differs: "
-                            f"({', '.join(diff)} differ)")
+            problems.append(f"{who}: ASAP7 columns differ from the stored maintenance entry ("
+                            f"{', '.join(diff)} differ)")
     return entries, problems
 
 
@@ -287,7 +287,8 @@ def asap7_lines(added, entries):
     out = []
     for task_name, h in sorted(added):
         e = entries.get((task_name, h))
-        out.append(f"record `{task_name}/{h[:12]}`: ASAP7: not placed and routed yet")
+        status = "ASAP7 columns measured" if e is not None else "ASAP7 columns not measured"
+        out.append(f"record `{task_name}/{h[:12]}`: {status}")
     return out
 
 
@@ -376,8 +377,8 @@ def report(*, added, problems, lines, offline, full, sandbox, note, rules=None, 
                              ("ok" if not rules else f"{len(rules)} problem{'s' if len(rules) != 1 else ''}")),
             f"- the full check of the records it adds (`verify --full --sandbox {sandbox}`): {state(full)}"]
     out += [f"- {c}" for c in (compared or [])]
-    out.append("- the routed ASAP7 result of each record it adds: " +
-               ("not run" if asap7 is None else "not placed and routed yet" if not a7_problems
+    out.append("- the ASAP7 columns of each record it adds: " +
+               ("not run" if asap7 is None else "measured" if not a7_problems
                 else f"{len(a7_problems)} problem{'s' if len(a7_problems) != 1 else ''}"))
     out += [f"- {c}" for c in a7_lines]
     if tools:

@@ -40,11 +40,15 @@ def detect(svgolf=SVGOLF, environ=None):
     svgolf = os.path.abspath(svgolf)
     parent = os.path.dirname(svgolf)
     layout = "inside" if is_lean_surfaces(parent) else "standalone"
-    ls_root = os.path.abspath(environ.get("SVGOLF_LS_ROOT")
-                              or (parent if layout == "inside"
-                                  else os.path.join(svgolf, ".lake", "packages", DEPENDENCY)))
+    # Canonicalize dependency paths before handing them to sandboxed tools.  In a standalone
+    # checkout Lake commonly makes `.lake/packages/lean-models` a symlink to a shared checkout.
+    # The sandbox resolves mounts, so an unresolved extractor path would point at a pathname that
+    # does not exist inside the sandbox even though the target was mounted.
+    ls_root = os.path.realpath(environ.get("SVGOLF_LS_ROOT")
+                               or (parent if layout == "inside"
+                                   else os.path.join(svgolf, ".lake", "packages", DEPENDENCY)))
     return {"layout": layout, "ls_root": ls_root,
-            "packages": os.path.abspath(packages_dir(layout, svgolf, ls_root, environ)),
+            "packages": os.path.realpath(packages_dir(layout, svgolf, ls_root, environ)),
             "manifest": manifest_path(layout, svgolf, ls_root)}
 
 

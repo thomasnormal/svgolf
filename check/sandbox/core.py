@@ -133,6 +133,19 @@ class Policy:
         return self._mod().command(spec, cmd, env, scratch, cwd, self.debug)
 
     def command(self, spec, cmd, env, cwd=None, label=None):
+        # A configured executable may be reached through a symlink (for example a
+        # user-local `python3.12` alias).  bwrap mounts the resolved executable
+        # from Spec.exec_paths, so retain the same resolution in the command line.
+        # Otherwise execvp sees the alias path, which is absent in the namespace.
+        cmd = list(cmd)
+        if cmd:
+            command_path = os.path.abspath(cmd[0])
+            resolved = os.path.realpath(command_path)
+            mounted = tuple(spec.read) + tuple(spec.exec_subpaths) + tuple(spec.exec_paths)
+            inside_mounted_tree = any(command_path == root or command_path.startswith(root + os.sep)
+                                      for root in mounted)
+            if resolved in spec.exec_paths and not inside_mounted_tree:
+                cmd[0] = resolved
         argv, tag = self.raw_command(spec, cmd, env, self.scratch, cwd)
         self.sandboxed(label or spec.label or "process", tag)
         return argv
