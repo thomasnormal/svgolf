@@ -777,20 +777,11 @@ def requestComplete (p : Params) (t : Trace) (r : Request) : Prop :=
         rd.requestCycle = r.cycle ∧
         rd.row = r.row + i / 2 ^ p.2.1 ∧ rd.beat = i % 2 ^ p.2.1
 
-def requestReadBeatOverlaps (r : Request) (rd : ReadBeat) : Prop :=
-  ¬ r.write ∧ r.region ≠ 2 ∧ rd.job = r.job ∧ rd.region = r.region ∧
-    r.row ≤ rd.row ∧ rd.row < r.row + r.count
-
 def offeredRequestSafe (p : Params) (l : Layout p) (e : Environment p l)
     (stim : List SvState) (t : Trace) (r : Request) : Prop :=
   requestInRegion p l e r ∧
     acceptedJobIndex stim t (r.cycle + 1) > r.job ∧
-    (∀ hd : r.job < t.doneCycles.length, r.cycle < t.doneCycles.get ⟨r.job, hd⟩) ∧
-    ((¬ r.write ∧ r.region ≠ 2) →
-      ¬ ∃ old ∈ t.requests,
-        old.job = r.job ∧ old.write = r.write ∧ old.region = r.region ∧
-        old.row = r.row ∧ old.count = r.count ∧ old.cycle < r.cycle) ∧
-    ¬ ∃ rd ∈ decodeReadBeats p t.states, requestReadBeatOverlaps r rd
+    (∀ hd : r.job < t.doneCycles.length, r.cycle < t.doneCycles.get ⟨r.job, hd⟩)
 
 def offeredRequestsSafe (p : Params) (l : Layout p) (e : Environment p l)
     (stim : List SvState) (t : Trace) : Prop :=

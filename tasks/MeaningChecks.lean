@@ -238,6 +238,24 @@ def duplicateOfferControl : Control :=
 def duplicateRequest : Request :=
   { cycle := 1, job := 0, addr := 1, len := 1 }
 
+theorem witness_weightbeats_ge_two (p : Params) (hp : inRange p) :
+    2 ≤ ceilDiv (2 ^ p.1 * 2 ^ p.1) (2 ^ p.1) := by
+  have h : 0 < 2 ^ p.1 := Nat.pow_pos (by decide)
+  have heq : ceilDiv (2 ^ p.1 * 2 ^ p.1) (2 ^ p.1) = 2 ^ p.1 := by
+    unfold ceilDiv
+    have hnn : 2 ^ p.1 * 2 ^ p.1 ≠ 0 := Nat.mul_ne_zero (Nat.ne_of_gt h) (Nat.ne_of_gt h)
+    rw [if_neg hnn]
+    apply Nat.div_eq_of_lt_le
+    · omega
+    · have hs : 2 ^ p.1 * 2 ^ p.1 + 2 ^ p.1 - 1 < 2 ^ p.1 * 2 ^ p.1 + 2 ^ p.1 :=
+        Nat.sub_lt (by omega) (by decide)
+      calc
+        2 ^ p.1 * 2 ^ p.1 + 2 ^ p.1 - 1 < 2 ^ p.1 * 2 ^ p.1 + 2 ^ p.1 := hs
+        _ = (2 ^ p.1 + 1) * 2 ^ p.1 := by simp [Nat.add_mul]
+  rw [heq]
+  have hh := Nat.pow_le_pow_right (n := 2) (by decide : 2 > 0) hp.1
+  omega
+
 theorem pointless_read_offer_is_rejected (p : Params) (e : Environment p) :
     ¬ offeredRequestsSafe p e []
       { emptyEventTrace with controls := [acceptedControl, pointlessOfferControl] } := by
@@ -248,8 +266,8 @@ theorem pointless_read_offer_is_rejected (p : Params) (e : Environment p) :
     simp [requestInImage]
   exact hfalse ho.1
 
-theorem needed_read_offered_twice_is_rejected (p : Params) (e : Environment p) :
-    ¬ offeredRequestsSafe p e []
+theorem needed_read_offered_twice_is_allowed (p : Params) (hp : inRange p) :
+    offeredRequestSafe p (witness p) []
       { emptyEventTrace with
         controls := [acceptedControl,
           { acceptedControl with
@@ -261,13 +279,15 @@ theorem needed_read_offered_twice_is_rejected (p : Params) (e : Environment p) :
             rqAddr := 1
             rqLen := 1 },
           duplicateOfferControl]
-        requests := [duplicateRequest] } := by
-  intro h
-  have ho := h ({ cycle := 2, job := 0, addr := 1, len := 1 } : Request)
-    (by native_decide)
-  have hno := ho.2.2.2.1
-  apply hno
-  exact ⟨duplicateRequest, by simp [duplicateRequest]⟩
+        requests := [duplicateRequest] }
+      ({ cycle := 2, job := 0, addr := 1, len := 1 } : Request) := by
+  unfold offeredRequestSafe
+  constructor
+  · simpa [requestInImage, witness, witnessWithImage, weightBeats, zeroJob] using
+      witness_weightbeats_ge_two p hp
+  constructor
+  · simp [acceptedBy, acceptedControl, duplicateOfferControl]
+  · simp [beforeDone, acceptedControl, duplicateOfferControl]
 
 def overlapRequestStates : List SvState :=
   [ [ ("rq_valid", LVec.ofNat 1 1), ("rq_ready", LVec.ofNat 1 1),
@@ -289,16 +309,16 @@ def overlapRequestTrace : EventTrace :=
     requests := [{ cycle := 0, job := 0, addr := 1, len := 2 }]
     controls := [acceptedControl, { acceptedControl with cycle := 1 }, overlapRequestControl] }
 
-theorem transferred_range_overlap_is_rejected (p : Params) :
-    ¬ offeredRequestsSafe p (witness p) overlapRequestStates overlapRequestTrace := by
-  intro h
-  have ho := h ({ cycle := 2, job := 0, addr := 1, len := 1 } : Request)
-    (by native_decide)
-  have hno := ho.2.2.2.2
-  apply hno
-  refine ⟨{ cycle := 1, requestCycle := 0, job := 0, addr := 1, index := 0, data := 0 }, ?_, ?_⟩
-  · native_decide
-  · simp [weightBeatInRequest]
+theorem transferred_range_overlap_is_allowed (p : Params) (hp : inRange p) :
+    offeredRequestSafe p (witness p) overlapRequestStates overlapRequestTrace
+      ({ cycle := 2, job := 0, addr := 1, len := 1 } : Request) := by
+  unfold offeredRequestSafe
+  constructor
+  · simpa [requestInImage, witness, witnessWithImage, weightBeats, zeroJob] using
+      witness_weightbeats_ge_two p hp
+  constructor
+  · simp [acceptedBy, overlapRequestTrace, acceptedControl, overlapRequestControl]
+  · simp [beforeDone, overlapRequestTrace, acceptedControl, overlapRequestControl]
 
 def changingOfferStates : List SvState :=
   [ [("job_ready", LVec.ofNat 1 1)],
@@ -606,27 +626,32 @@ def overlapRequestTrace : Trace :=
     writes := []
     doneCycles := [] }
 
-theorem transferred_range_overlap_is_rejected :
-    ¬ offeredRequestsSafe exampleParams (identityLayout exampleParams)
+theorem transferred_range_overlap_is_allowed :
+    offeredRequestSafe exampleParams (identityLayout exampleParams)
       (zeroEnvironment exampleParams (identityLayout exampleParams))
-      pausedStimulus overlapRequestTrace := by
-  intro h
-  have ho := h ({ cycle := 2, job := 0, write := false, region := 0, row := 1, count := 1, payload := 1 * 2 ^ 32 + 1 } : Request)
-    (by simp [decodeOfferedRequests, decodeOfferedRequestsAux, overlapRequestTrace,
-      overlapRequestStates,
-      decodeRequest, signalBit, signalNat, SvState.lookup, packedField])
-  have hread : ¬ ∃ rd ∈ decodeReadBeats exampleParams overlapRequestTrace.states,
-      requestReadBeatOverlaps ({ cycle := 2, job := 0, write := false, region := 0, row := 1, count := 1, payload := 1 * 2 ^ 32 + 1 } : Request) rd :=
-    ho.2.2.2.2
-  have hbad : ∃ rd ∈ decodeReadBeats exampleParams overlapRequestTrace.states,
-      requestReadBeatOverlaps ({ cycle := 2, job := 0, write := false, region := 0, row := 1, count := 1, payload := 1 * 2 ^ 32 + 1 } : Request) rd := by
-    refine ⟨{ cycle := 1, requestCycle := 0, job := 0, region := 0, row := 1, beat := 0, index := 0, data := 0 },
-    by simp [decodeReadBeats, decodeReadBeatsAux, overlapRequestTrace, overlapRequestStates,
-      decodeRequest, signalBit, signalNat, SvState.lookup, packedField, exampleParams,
-      pendingReadOf],
-    by simp [requestReadBeatOverlaps]⟩
-  have : False := hread hbad
-  assumption
+      pausedStimulus overlapRequestTrace
+      ({ cycle := 2, job := 0, write := false, region := 0, row := 1, count := 1, payload := 1 * 2 ^ 32 + 1 } : Request) := by
+  unfold offeredRequestSafe
+  constructor
+  · simp [requestInRegion, overlapRequestTrace, exampleParams, zeroEnvironment,
+      zeroEnvironmentWithImage, zeroJob, rowsFor, rowWords, jobN]
+  constructor
+  · native_decide
+  · simp [overlapRequestTrace]
+
+theorem needed_read_offered_twice_is_allowed :
+    offeredRequestSafe exampleParams (identityLayout exampleParams)
+      (zeroEnvironment exampleParams (identityLayout exampleParams))
+      pausedStimulus overlapRequestTrace
+      ({ cycle := 2, job := 0, write := false, region := 0, row := 1, count := 2,
+          payload := 1 * 2 ^ 32 + 2 } : Request) := by
+  unfold offeredRequestSafe
+  constructor
+  · simp [requestInRegion, overlapRequestTrace, exampleParams, zeroEnvironment,
+      zeroEnvironmentWithImage, zeroJob, rowsFor, rowWords, jobN]
+  constructor
+  · native_decide
+  · simp [overlapRequestTrace]
 
 def resultRowRequest (cycle : Nat) (write : Bool) : Request :=
   { cycle := cycle, job := 0, write := write, region := 2, row := 0, count := 1,
@@ -665,43 +690,26 @@ theorem result_row_read_write_read_is_allowed :
       zeroJob, exampleParams], ?_⟩
     simp [resultRowRequest, zeroEnvironment, zeroEnvironmentWithImage,
       zeroJob, exampleParams, rowsFor, rowWords, jobN]
-  have hreads : decodeReadBeats exampleParams resultReuseTrace.states = [] := by
-    native_decide
   constructor
   · unfold offeredRequestSafe
     constructor
     · exact hregion _ _
     constructor
     · native_decide
-    constructor
     · simp [resultReuseTrace]
-    constructor
-    · simp [resultRowRequest]
-    · rw [hreads]
-      simp [requestReadBeatOverlaps]
   constructor
   · unfold offeredRequestSafe
     constructor
     · exact hregion _ _
     constructor
     · native_decide
-    constructor
     · simp [resultReuseTrace]
-    constructor
-    · simp [resultRowRequest]
-    · rw [hreads]
-      simp [requestReadBeatOverlaps]
   · unfold offeredRequestSafe
     constructor
     · exact hregion _ _
     constructor
     · native_decide
-    constructor
     · simp [resultReuseTrace]
-    constructor
-    · simp [resultRowRequest]
-    · rw [hreads]
-      simp [requestReadBeatOverlaps]
 
 theorem result_row_second_write_is_allowed :
     offeredRequestSafe exampleParams (identityLayout exampleParams)
@@ -714,18 +722,11 @@ theorem result_row_second_write_is_allowed :
       zeroJob, exampleParams], ?_⟩
     simp [resultRowRequest, zeroEnvironment, zeroEnvironmentWithImage,
       zeroJob, exampleParams, rowsFor, rowWords, jobN]
-  have hreads : decodeReadBeats exampleParams resultReuseTrace.states = [] := by
-    native_decide
   unfold offeredRequestSafe
   constructor
   · exact hregion
   constructor
   · native_decide
-  constructor
   · simp [resultReuseTrace]
-  constructor
-  · simp [resultRowRequest]
-  · rw [hreads]
-    simp [requestReadBeatOverlaps]
 
 end SvGolf.Tasks.Gemm2

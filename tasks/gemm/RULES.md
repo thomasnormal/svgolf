@@ -136,8 +136,8 @@ offer is never early, and valid-payload hold behavior. Requests, reads, writes, 
 the safety clauses. Safety says that every event in the observed prefix is legal, and has no requirement that a later
 `job_done` exists, so cutting a run at any cycle cannot create a safety failure.
 Every offered request, including one waiting for `rq_ready`, names a legal burst for an accepted job that is still in
-progress and is not a previously accepted burst. Its byte range is disjoint from every byte range already transferred
-for that job. The request payload stays unchanged until the transfer.
+progress. A design may read any weight or activation row as often as it likes, and each read consumes port time. The
+request payload stays unchanged until the transfer.
 
 Progress is conditional. The design claims a bound $B$ determined by the parameters and the accepted job sizes, not by
 the data. After all jobs have been accepted, a run with at least $B$ cycles in which the environment is not holding the

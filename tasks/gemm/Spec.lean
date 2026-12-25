@@ -404,15 +404,9 @@ def decodeWeightBeatsAux (job cycle : Nat) (pending : Option PendingWeight) : Li
 def decodeWeightBeats (tr : List SvState) : List WeightBeat :=
   decodeWeightBeatsAux 0 0 none tr
 
-def weightBeatInRequest (r : Request) (wb : WeightBeat) : Prop :=
-  wb.job = r.job ∧ r.addr ≤ wb.addr ∧ wb.addr < r.addr + r.len
-
 def offeredRequestSafe (p : Params) (e : Environment p) (states : List SvState)
     (t : EventTrace) (r : Request) : Prop :=
-  requestInImage p e r ∧ acceptedBy t r.job r.cycle ∧ beforeDone t r.job r.cycle ∧
-    (¬ ∃ old ∈ t.requests,
-      old.job = r.job ∧ old.addr = r.addr ∧ old.len = r.len ∧ old.cycle < r.cycle) ∧
-    ¬ ∃ wb ∈ decodeWeightBeats states, weightBeatInRequest r wb
+  requestInImage p e r ∧ acceptedBy t r.job r.cycle ∧ beforeDone t r.job r.cycle
 
 def offeredRequestsSafe (p : Params) (e : Environment p) (states : List SvState)
     (t : EventTrace) : Prop :=

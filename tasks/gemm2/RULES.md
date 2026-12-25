@@ -124,8 +124,8 @@ offer is never early, and valid-payload hold behavior. Requests, reads, writes, 
 the safety clauses. Safety says that every event in the observed prefix is legal, and has no requirement that a later
 `job_done` exists, so cutting a run at any cycle cannot create a safety failure.
 Every offered request, including one waiting for `rq_ready`, names a legal burst for an accepted job that is still in
-progress. In the read-only weights and activations regions, it is not a previously accepted burst and its byte range is
-disjoint from every byte range already transferred for that job. The results region is working memory, so a design may
+progress. A design may read any weight or activation row as often as it likes, and each read consumes port time. The
+results region is working memory, so a design may
 read and write the same row repeatedly, including an exact repeat. Every offered write beat belongs to an accepted write
 burst. A valid request or write payload stays unchanged until its transfer.
 
