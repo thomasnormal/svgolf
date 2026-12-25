@@ -48,7 +48,7 @@ needs_node = unittest.skipUnless(NODE, "needs node (the site build typesets form
 FORMULAS = {
     # 2026-12-05, GEMM2 was listed in Exploration and its task documents became rendered pages.
     "svgolf/tasks/gemm2/README.md": 21,
-    "svgolf/tasks/gemm2/RULES.md": 17,
+    "svgolf/tasks/gemm2/RULES.md": 19,
     "svgolf/tasks/majmul/README.md": 1,
     "svgolf/tasks/majmul/RULES.md": 1,
     # 2026-12-02, the task text cut to what a new player needs: the README keeps the layer, its terms, the interface at
@@ -58,7 +58,7 @@ FORMULAS = {
     # paragraph on the first player's entries made before the stores, withdrawn from the board (the gemm entries'
     # writeups that held formulas went with them)
     "svgolf/tasks/gemm/README.md": 18,
-    "svgolf/tasks/gemm/RULES.md": 36,
+    "svgolf/tasks/gemm/RULES.md": 38,
     "svgolf/site/content/tasks/add.md": 6,
     "svgolf/site/content/tasks/fdivp.md": 4,
     "svgolf/site/content/tasks/matmul.md": 9,
