@@ -117,9 +117,29 @@ is offered holds 1; one whose ready is a register, raised when its request is ac
 late and stays one behind. A design paces itself by WHEN it requests, never by holding its ready low, and a write burst
 is requested when its words will be there.
 
+### The formal contract
+
+The environment duties are prefix-safe input obligations. They cover the job and memory data, the rule that a memory
+offer is never early, and valid-payload hold behavior. Requests, reads, writes, and job control are design duties in
+the safety clauses. Safety says that every event in the observed prefix is legal, and has no requirement that a later
+`job_done` exists, so cutting a run at any cycle cannot create a safety failure.
+Every offered request, including one waiting for `rq_ready`, names a legal burst for an accepted job that is still in
+progress. In the read-only weights and activations regions, it is not a previously accepted burst and its byte range is
+disjoint from every byte range already transferred for that job. The results region is working memory, so a design may
+read and write the same row repeatedly, including an exact repeat. Every offered write beat belongs to an accepted write
+burst. A valid request or write payload stays unchanged until its transfer.
+
+Progress is conditional. The design claims a bound $B$ determined by the parameters and the accepted job sizes, not by
+the data. After all jobs have been accepted, a run with at least $B$ cycles in which the environment is not holding the
+design up must have every request complete, one completion per job, and every result correct and dumped. Such cycles
+exclude a held job offer, a design request meeting a low `rq_ready`, a due read beat that the environment has not
+offered, or a due write slot that the design has not filled while `wd_ready` is high. The progress premise does not
+require a completion in the prefix itself.
+
 ### Result rows are ordinary memory
 
-A design may read any result row and write it any number of times during the job; a row read before its first write
+A design may read any result row and write it any number of times during the job; for example, it may read a row, write
+that row, and read it again, or issue a second write of the same row. A row read before its first write
 in the job holds arbitrary values (a run checks that a design does not use them: other unwritten contents change
 nothing); a written beat is what every later read returns. After `job_done` the environment reads the results region;
 decoded through the data formula it must be the reference's `Y`.

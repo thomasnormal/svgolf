@@ -169,7 +169,8 @@ structure Environment (p : Params) (l : Layout p) where
   periodPs : Nat
   periodPositive : 0 < periodPs
   memoryTiming : Nat → Nat × Nat
-  timingPositive : ∀ k, (memoryTiming k).1 = p.2.2 ∧ 0 < (memoryTiming k).2
+  timingPositive : ∀ k, 0 < (memoryTiming k).1 ∧ 0 < (memoryTiming k).2
+  timingLatencyProjection : ∀ k, (memoryTiming k).1 = ceilDivNat 40000 periodPs
   timingBeatProjection : ∀ k, (memoryTiming k).2 = ceilDivNat 1875 periodPs
 
 structure Request where
@@ -389,12 +390,14 @@ def readDataCorrect (p : Params) (l : Layout p) (e : Environment p l) (t : Trace
         resultReadCorrect p l e t r j entry address
       else False
 
+/-- Writes and reads are constrained when a corresponding completion is
+present.  A prefix ending before completion therefore remains admissible. -/
 def writesBeforeDone (e : Environment p l) (t : Trace) : Prop :=
-  ∀ w ∈ t.writes, ∃ hd : w.job < t.doneCycles.length,
+  ∀ w ∈ t.writes, ∀ hd : w.job < t.doneCycles.length,
     w.cycle < t.doneCycles.get ⟨w.job, hd⟩
 
 def readsBeforeDone (t : Trace) : Prop :=
-  ∀ r ∈ t.reads, ∃ hd : r.job < t.doneCycles.length,
+  ∀ r ∈ t.reads, ∀ hd : r.job < t.doneCycles.length,
     r.cycle < t.doneCycles.get ⟨r.job, hd⟩
 
 def outputsRegistered (d : Design2) : Prop :=
@@ -432,12 +435,13 @@ def gemm2PortContract (p : Params) : List PortContract :=
   , { name := "wd_data", input := false, output := true, width := 16 * 2 ^ p.1 }
   , { name := "wd_ready", input := true, output := false, width := 1 } ]
 
-def declarationContractMatches : List Decl → List PortContract → Prop
-  | [], [] => True
-  | dc :: dcs, pc :: pcs =>
-      dc.name = pc.name ∧ dc.isInput = pc.input ∧ dc.isOutput = pc.output ∧
-        dc.width = pc.width ∧ declarationContractMatches dcs pcs
-  | _, _ => False
+def declarationMatchesPort (dc : Decl) (pc : PortContract) : Prop :=
+  dc.name = pc.name ∧ dc.isInput = pc.input ∧ dc.isOutput = pc.output ∧ dc.width = pc.width
+
+def declarationContractMatches (decls : List Decl) (ports : List PortContract) : Prop :=
+  decls.length = ports.length ∧
+    (∀ pc ∈ ports, ∃ dc ∈ decls, declarationMatchesPort dc pc) ∧
+    (∀ dc ∈ decls, ∃ pc ∈ ports, declarationMatchesPort dc pc)
 
 def interfaceMatches (p : Params) (d : Design2) : Prop :=
   d.name = "gemm2" ∧
@@ -482,6 +486,16 @@ def decodeRequestsAux (job cycle : Nat) : List SvState → List Request
 
 def decodeRequests (tr : List SvState) : List Request :=
   decodeRequestsAux 0 0 tr
+
+def decodeOfferedRequestsAux (job cycle : Nat) : List SvState → List Request
+  | [] => []
+  | st :: rest =>
+      let done := signalBit st "job_done"
+      let tail := decodeOfferedRequestsAux (if done then job + 1 else job) (cycle + 1) rest
+      (if signalBit st "rq_valid" then [decodeRequest cycle job st] else []) ++ tail
+
+def decodeOfferedRequests (tr : List SvState) : List Request :=
+  decodeOfferedRequestsAux 0 0 tr
 
 def decodeDoneCyclesAux (cycle : Nat) : List SvState → List Nat
   | [] => []
@@ -549,6 +563,44 @@ def decodeWriteBeatsAux (p : Params) (job cycle : Nat) (pending : Option Pending
 def decodeWriteBeats (p : Params) (tr : List SvState) : List WriteBeat :=
   decodeWriteBeatsAux p 0 0 none tr
 
+def decodeWriteOffersAux (p : Params) (job cycle : Nat) (pending : Option PendingWrite) : List SvState → List WriteBeat
+  | [] => []
+  | st :: rest =>
+      let accepted := signalBit st "rq_valid" && signalBit st "rq_ready"
+      let rq := decodeRequest cycle job st
+      let transferred := signalBit st "wd_valid" && signalBit st "wd_ready"
+      let current :=
+        match pending with
+        | none => []
+        | some q =>
+            if signalBit st "wd_valid" then
+              [{ cycle := cycle, requestCycle := q.requestCycle, job := q.job,
+                 row := q.row + q.beat / 2 ^ p.2.1,
+                 beat := q.beat % 2 ^ p.2.1, index := q.beat, data := signalNat st "wd_data" }]
+            else []
+      let afterBeat :=
+        match pending with
+        | none => none
+        | some q =>
+            if transferred then
+              if q.beat + 1 = q.total then none else some { q with beat := q.beat + 1 }
+            else some q
+      let afterRequest :=
+        match afterBeat with
+        | some q => some q
+        | none =>
+            if accepted && rq.write && rq.region = 2 then
+              some { requestCycle := cycle, job := rq.job, row := rq.row, total := rq.count * 2 ^ p.2.1, beat := 0 }
+            else none
+      current ++ decodeWriteOffersAux p (if signalBit st "job_done" then job + 1 else job)
+        (cycle + 1) afterRequest rest
+
+def decodeWriteOffers (p : Params) (tr : List SvState) : List WriteBeat :=
+  decodeWriteOffersAux p 0 0 none tr
+
+def noOrphanWriteOffers (p : Params) (tr : List SvState) : Prop :=
+  tr.countP (fun st => signalBit st "wd_valid") = (decodeWriteOffers p tr).length
+
 def decodeReadBeatsAux (p : Params) (job cycle : Nat) (pending : Option PendingRead) : List SvState → List ReadBeat
   | [] => []
   | st :: rest =>
@@ -584,6 +636,51 @@ def decodeReadBeatsAux (p : Params) (job cycle : Nat) (pending : Option PendingR
 def decodeReadBeats (p : Params) (tr : List SvState) : List ReadBeat :=
   decodeReadBeatsAux p 0 0 none tr
 
+/- Decode every `rd_valid` offer, including offers the design does not accept.
+   The environment must offer only a beat belonging to a live read request and
+   never before that beat's absolute due cycle. -/
+def decodeReadOffersAux (p : Params) (job cycle : Nat) (pending : Option PendingRead) : List SvState → List ReadBeat
+  | [] => []
+  | st :: rest =>
+      let accepted := signalBit st "rq_valid" && signalBit st "rq_ready"
+      let rq := decodeRequest cycle job st
+      let transferred := signalBit st "rd_valid" && signalBit st "rd_ready"
+      let current :=
+        match pending with
+        | none => []
+        | some q =>
+            if signalBit st "rd_valid" then
+              [{ cycle := cycle, requestCycle := q.requestCycle, job := q.job, region := q.region,
+                 row := q.row + q.beat / 2 ^ p.2.1,
+                 beat := q.beat % 2 ^ p.2.1, index := q.beat, data := signalNat st "rd_data" }]
+            else []
+      let afterBeat :=
+        match pending with
+        | none => none
+        | some q =>
+            if transferred then
+              if q.beat + 1 = q.total then none else some { q with beat := q.beat + 1 }
+            else some q
+      let afterRequest :=
+        match afterBeat with
+        | some q => some q
+        | none => if accepted && !rq.write then
+            some { (pendingReadOf rq) with total := rq.count * 2 ^ p.2.1 }
+          else none
+      current ++ decodeReadOffersAux p (if signalBit st "job_done" then job + 1 else job) (cycle + 1)
+        afterRequest rest
+
+def decodeReadOffers (p : Params) (tr : List SvState) : List ReadBeat :=
+  decodeReadOffersAux p 0 0 none tr
+
+def noOrphanReadOffers (p : Params) (tr : List SvState) : Prop :=
+  tr.countP (fun st => signalBit st "rd_valid") = (decodeReadOffers p tr).length
+
+def readOfferTiming (e : Environment p l) (t : Trace) : Prop :=
+  ∀ rdb ∈ decodeReadOffers p t.states, ∃ r ∈ t.requests,
+    r.cycle = rdb.requestCycle ∧ r.job = rdb.job ∧ ¬ r.write ∧ r.region = rdb.region ∧
+      rdb.cycle ≥ r.cycle + absoluteBeatOffset e.periodPs rdb.index
+
 def transferredWriteBeats (tr : List SvState) : Nat :=
   tr.countP (fun st => signalBit st "wd_valid" && signalBit st "wd_ready")
 
@@ -613,17 +710,29 @@ def requestLifetime (e : Environment p l) (stim : List SvState) (t : Trace) : Pr
   ∀ r ∈ t.requests,
     r.job < e.jobs.length ∧
     r.cycle < stim.length ∧
-    (bitAt stim r.cycle "rq_valid" && bitAt t.states r.cycle "rq_ready") ∧
+    (bitAt t.states r.cycle "rq_valid" && bitAt t.states r.cycle "rq_ready") ∧
     (!(bitAt stim r.cycle "job_valid")) ∧ (!(bitAt t.states r.cycle "job_done")) ∧
     acceptedJobIndex stim t r.cycle > r.job ∧
     doneJobIndex t r.cycle = r.job
 
 def stimulusRealizes (e : Environment p l) (stim : List SvState) (t : Trace) : Prop :=
   stim.length = t.states.length ∧
-  stim.countP (fun st => signalBit st "job_valid") = e.jobs.length ∧
+  (List.range stim.length).countP (fun c => bitAt stim c "job_valid" && bitAt t.states c "job_ready") ≤
+    e.jobs.length ∧
+  (∀ (c : Nat) (st : SvState), stim[c]? = some st →
+    bitAt stim c "job_valid" && bitAt t.states c "job_ready" →
+      ∃ h : acceptedJobIndex stim t c < e.jobs.length,
+        decodeJob st = e.jobs.get ⟨acceptedJobIndex stim t c, h⟩)
+
+def jobControlSafety (e : Environment p l) (stim : List SvState) (t : Trace) : Prop :=
   requestLifetime e stim t ∧
   (∀ (c : Nat) (st : SvState), stim[c]? = some st →
     signalBit st "job_valid" →
+      let k := acceptedJobIndex stim t c
+      k = 0 ∨ ∃ d < c, bitAt t.states d "job_done" ∧
+          doneJobIndex t d + 1 = k) ∧
+  (∀ (c : Nat) (st : SvState), stim[c]? = some st →
+    signalBit st "job_valid" && bitAt t.states c "job_ready" →
       let k := acceptedJobIndex stim t c
       k = 0 ∨ ∃ d < c, bitAt t.states d "job_done" ∧
           doneJobIndex t d + 1 = k) ∧
@@ -637,17 +746,18 @@ def stimulusRealizes (e : Environment p l) (stim : List SvState) (t : Trace) : P
 def writeTiming (e : Environment p l) (t : Trace) : Prop :=
   ∀ w ∈ t.writes, ∃ r ∈ t.requests,
     r.cycle = w.requestCycle ∧ r.job = w.job ∧ r.write ∧ r.region = 2 ∧
-      w.cycle ≥ r.cycle + (e.memoryTiming w.job).1 + w.index * (e.memoryTiming w.job).2
+      w.cycle ≥ r.cycle + absoluteBeatOffset e.periodPs w.index
 
 def readTiming (e : Environment p l) (t : Trace) : Prop :=
   ∀ rdb ∈ t.reads, ∃ r ∈ t.requests,
     r.cycle = rdb.requestCycle ∧ r.job = rdb.job ∧ ¬ r.write ∧ r.region = rdb.region ∧
-      rdb.cycle ≥ r.cycle + (e.memoryTiming rdb.job).1 + rdb.index * (e.memoryTiming rdb.job).2
+      rdb.cycle ≥ r.cycle + absoluteBeatOffset e.periodPs rdb.index
 
 def validHeld (tr : List SvState) (valid ready payload : String) : Prop :=
   ∀ c st, tr[c]? = some st → signalBit st valid && !signalBit st ready →
-    ∃ st', tr[c + 1]? = some st' ∧ signalBit st' valid ∧
-      signalNat st' payload = signalNat st payload
+    tr[c + 1]? = none ∨
+      ∃ st', tr[c + 1]? = some st' ∧ signalBit st' valid ∧
+        signalNat st' payload = signalNat st payload
 
 def requestBeatCount (p : Params) (r : Request) : Nat := r.count * 2 ^ p.2.1
 
@@ -667,45 +777,89 @@ def requestComplete (p : Params) (t : Trace) (r : Request) : Prop :=
         rd.requestCycle = r.cycle ∧
         rd.row = r.row + i / 2 ^ p.2.1 ∧ rd.beat = i % 2 ^ p.2.1
 
+def requestReadBeatOverlaps (r : Request) (rd : ReadBeat) : Prop :=
+  ¬ r.write ∧ r.region ≠ 2 ∧ rd.job = r.job ∧ rd.region = r.region ∧
+    r.row ≤ rd.row ∧ rd.row < r.row + r.count
+
+def offeredRequestSafe (p : Params) (l : Layout p) (e : Environment p l)
+    (stim : List SvState) (t : Trace) (r : Request) : Prop :=
+  requestInRegion p l e r ∧
+    acceptedJobIndex stim t (r.cycle + 1) > r.job ∧
+    (∀ hd : r.job < t.doneCycles.length, r.cycle < t.doneCycles.get ⟨r.job, hd⟩) ∧
+    ((¬ r.write ∧ r.region ≠ 2) →
+      ¬ ∃ old ∈ t.requests,
+        old.job = r.job ∧ old.write = r.write ∧ old.region = r.region ∧
+        old.row = r.row ∧ old.count = r.count ∧ old.cycle < r.cycle) ∧
+    ¬ ∃ rd ∈ decodeReadBeats p t.states, requestReadBeatOverlaps r rd
+
+def offeredRequestsSafe (p : Params) (l : Layout p) (e : Environment p l)
+    (stim : List SvState) (t : Trace) : Prop :=
+  ∀ r ∈ decodeOfferedRequests t.states, offeredRequestSafe p l e stim t r
+
+def offeredWriteSafe (p : Params) (l : Layout p) (e : Environment p l)
+    (t : Trace) (wb : WriteBeat) : Prop :=
+  ∃ r ∈ t.requests,
+    r.cycle = wb.requestCycle ∧ r.job = wb.job ∧ r.write ∧ r.region = 2 ∧
+    wb.index < requestBeatCount p r ∧
+    (∀ hd : wb.job < t.doneCycles.length, wb.cycle < t.doneCycles.get ⟨wb.job, hd⟩)
+
+def offeredWritesSafe (p : Params) (l : Layout p) (e : Environment p l)
+    (t : Trace) : Prop :=
+  ∀ wb ∈ decodeWriteOffers p t.states, offeredWriteSafe p l e t wb
+
 def requestsSerial (t : Trace) : Prop :=
   ∀ r₁ ∈ t.requests, ∀ r₂ ∈ t.requests, r₁.cycle < r₂.cycle →
     (∀ w ∈ t.writes, w.requestCycle = r₁.cycle → w.cycle < r₂.cycle) ∧
     (∀ r ∈ t.reads, r.requestCycle = r₁.cycle → r.cycle < r₂.cycle)
 
-def dueBeatsAt (p : Params) (l : Layout p) (e : Environment p l) (t : Trace)
-    (write : Bool) (cycle : Nat) : Nat :=
-  (t.requests.filter (fun r => r.write = write)).foldl (fun total r =>
-    total + (List.range (requestBeatCount p r)).countP (fun i =>
-      r.cycle + (e.memoryTiming r.job).1 + i * (e.memoryTiming r.job).2 ≤ cycle)) 0
+/-- The rules say that "the environment's pauses and a clock slower than the beat
+ never add" to the hold count, and refuse a run above **2**.  We count the
+ design's held cycles directly. -/
+def jobAtCycle (t : Trace) (cycle : Nat) : Nat :=
+  (t.doneCycles.take cycle).length
 
-def transferredBeatsAt (t : Trace) (write : Bool) (cycle : Nat) : Nat :=
-  if write then t.writes.countP (fun w => w.cycle ≤ cycle)
-  else t.reads.countP (fun r => r.cycle ≤ cycle)
+def nominalWriteBeatDue (p : Params) (l : Layout p) (e : Environment p l) (t : Trace) (cycle : Nat) : Bool :=
+  t.requests.any (fun r =>
+    r.write && (List.range (requestBeatCount p r)).any (fun i =>
+      r.cycle + absoluteBeatOffset e.periodPs i = cycle))
+
+def heldReadCycles (t : Trace) (job : Nat) : Nat :=
+  (List.zip (List.range t.states.length) t.states).countP (fun pair =>
+    let (cycle, st) := pair
+    jobAtCycle t cycle = job && signalBit st "rd_valid" && !signalBit st "rd_ready")
+
+def heldWriteCycles (p : Params) (l : Layout p) (e : Environment p l) (t : Trace) (job : Nat) : Nat :=
+  (List.zip (List.range t.states.length) t.states).countP (fun pair =>
+    let (cycle, st) := pair
+    jobAtCycle t cycle = job && signalBit st "wd_ready" &&
+      !signalBit st "wd_valid" && nominalWriteBeatDue p l e t cycle)
 
 def aggregateHoldBound (p : Params) (l : Layout p) (e : Environment p l) (t : Trace) : Prop :=
-  ∀ cycle,
-    dueBeatsAt p l e t false cycle ≤ transferredBeatsAt t false cycle + 2 ∧
-    dueBeatsAt p l e t true cycle ≤ transferredBeatsAt t true cycle + 2
+  ∀ h, h < e.jobs.length →
+    heldReadCycles t h ≤ 2 ∧ heldWriteCycles p l e t h ≤ 2
 
 def inputValidHeld (stim states : List SvState) (valid ready payload : String) : Prop :=
   ∀ c st out, stim[c]? = some st → states[c]? = some out →
     signalBit st valid && !signalBit out ready →
-      ∃ st' out', stim[c + 1]? = some st' ∧ states[c + 1]? = some out' ∧
-        signalBit st' valid ∧ signalNat st' payload = signalNat st payload
+      stim[c + 1]? = none ∨ states[c + 1]? = none ∨
+        ∃ st' out', stim[c + 1]? = some st' ∧ states[c + 1]? = some out' ∧
+          signalBit st' valid ∧ signalNat st' payload = signalNat st payload
 
 def environmentDuties (p : Params) (l : Layout p) (e : Environment p l)
     (stim : List SvState) (t : Trace) : Prop :=
   stimulusRealizes e stim t ∧
   readDataCorrect p l e t ∧
-  (∀ r ∈ t.requests, requestComplete p t r) ∧
-  requestsSerial t ∧
   writeTiming e t ∧
   readTiming e t ∧
+  noOrphanReadOffers p t.states ∧
+  readOfferTiming e t ∧
   inputValidHeld stim t.states "job_valid" "job_ready" "job" ∧
   inputValidHeld stim t.states "rd_valid" "rd_ready" "rd_data"
 
 def safetyClauses (p : Params) (l : Layout p) (e : Environment p l)
-    (d : Design2) (t : Trace) : Prop :=
+    (d : Design2) (stim : List SvState) (t : Trace) : Prop :=
+  jobControlSafety e stim t ∧
+  requestsSerial t ∧
   (∀ r ∈ t.requests, requestInRegion p l e r) ∧
   noOrphanWriteBeats p t.states ∧
   noOrphanReadBeats p t.states ∧
@@ -715,17 +869,63 @@ def safetyClauses (p : Params) (l : Layout p) (e : Environment p l)
   aggregateHoldBound p l e t ∧
   validHeld t.states "rq_valid" "rq_ready" "rq" ∧
   validHeld t.states "wd_valid" "wd_ready" "wd_data" ∧
+  offeredRequestsSafe p l e stim t ∧
+  noOrphanWriteOffers p t.states ∧
+  offeredWritesSafe p l e t ∧
   outputsRegistered d ∧ XSafe d ∧ run2ClockGuard d = .ok ()
 
+def acceptedJobCount (stim : List SvState) (t : Trace) : Nat :=
+  (List.range stim.length).countP (fun c => bitAt stim c "job_valid" && bitAt t.states c "job_ready")
+
+def allJobsAccepted (e : Environment p l) (stim : List SvState) (t : Trace) : Prop :=
+  acceptedJobCount stim t = e.jobs.length
+
+def progressBound (p : Params) (jobs : List Job) : Nat :=
+  jobs.foldl (fun acc j => acc + (j.batch * 2 ^ (jobN j - p.1)) + 1) 0
+
 def progressClauses (p : Params) (l : Layout p) (e : Environment p l)
-    (t : Trace) (dumps : List ResultDump) : Prop :=
+    (stim : List SvState) (t : Trace) (dumps : List ResultDump) : Prop :=
+  allJobsAccepted e stim t ∧
+  (∀ r ∈ t.requests, requestComplete p t r) ∧
   t.doneCycles.length = e.jobs.length ∧
   resultCorrect p l e t ∧
   resultDumpsCorrect p l e t dumps
 
-def enoughEnvironmentCycles (e : Environment p l) (stim : List SvState) : Prop :=
-  stim.length ≥ e.jobs.length ∧
-    stim.countP (fun st => signalBit st "job_valid") = e.jobs.length
+def acceptedAt (stim : List SvState) (t : Trace) (cycle : Nat) : Prop :=
+  bitAt stim cycle "job_valid" && bitAt t.states cycle "job_ready"
+
+/-- Progress is promised only after all jobs are accepted and the claimed number
+of cycles not held up by the environment has elapsed.  A finite prefix need not
+contain a completion. -/
+def environmentHeldUp (e : Environment p l) (t : Trace) (cycle : Nat) : Bool :=
+  match t.states[cycle]? with
+  | none => false
+  | some st =>
+      (signalBit st "job_valid" && !signalBit st "job_ready") ||
+      (signalBit st "rq_valid" && !signalBit st "rq_ready") ||
+      (signalBit st "wd_valid" && !signalBit st "wd_ready") ||
+      (!signalBit st "rd_valid" && t.requests.any (fun r =>
+        (!r.write && (List.range (requestBeatCount p r)).any (fun i =>
+          r.cycle + absoluteBeatOffset e.periodPs i = cycle)))) ||
+      (!signalBit st "wd_valid" && t.requests.any (fun r =>
+        (r.write && (List.range (requestBeatCount p r)).any (fun i =>
+          r.cycle + absoluteBeatOffset e.periodPs i = cycle))))
+
+def acceptedJobCountUpTo (stim : List SvState) (t : Trace) (cycle : Nat) : Nat :=
+  (List.range (cycle + 1)).countP (fun c =>
+    bitAt stim c "job_valid" && bitAt t.states c "job_ready")
+
+def nonHeldCyclesAfterAcceptance (e : Environment p l) (stim : List SvState)
+    (t : Trace) : Nat :=
+  let total := acceptedJobCount stim t
+  (List.range t.states.length).countP (fun c =>
+    total = acceptedJobCountUpTo stim t c &&
+      !(bitAt stim c "job_valid" && bitAt t.states c "job_ready") &&
+      !environmentHeldUp e t c)
+
+def enoughEnvironmentCycles (e : Environment p l) (stim : List SvState)
+    (t : Trace) (bound : Nat) : Prop :=
+  allJobsAccepted e stim t ∧ nonHeldCyclesAfterAcceptance e stim t ≥ bound
 
 def controlSignature (st : SvState) :
     Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat :=
@@ -775,13 +975,15 @@ def modelsEnvironment (p : Params) (l : Layout p) (e : Environment p l) (d : Des
   (∃ st₀, PowerUp d st₀ ∧ ∃ σ stim tr,
     KnownStim d stim ∧ RunsAt d σ st₀ stim tr ∧
       environmentDuties p l e stim (decodedTrace p tr) ∧
-      safetyClauses p l e d (decodedTrace p tr)) ∧
-  ModelsPU d (fun stim tr =>
-    let t := decodedTrace p tr
-    environmentDuties p l e stim t →
-      safetyClauses p l e d t ∧
-      (enoughEnvironmentCycles e stim →
-        ∃ dumps, progressClauses p l e t dumps))
+      safetyClauses p l e d stim (decodedTrace p tr)) ∧
+  ∃ bound : Nat,
+    bound = progressBound p e.jobs ∧
+    ModelsPU d (fun stim tr =>
+      let t := decodedTrace p tr
+      environmentDuties p l e stim t →
+        safetyClauses p l e d stim t ∧
+        (enoughEnvironmentCycles e stim t bound →
+          ∃ dumps, progressClauses p l e stim t dumps))
 
 def Statement (sem : Nat → Nat → Nat → Design2) : Prop :=
   ∀ p, inRange p → ∃ l : Layout p, ∃ image : WeightImage,
@@ -866,8 +1068,9 @@ def zeroEnvironmentWithImage (p : Params) (l : Layout p) (image : WeightImage) :
     simp
   periodPs := 1875
   periodPositive := by decide
-  memoryTiming := fun _ => (p.2.2, 1)
-  timingPositive := by intro k; simp
+  memoryTiming := fun _ => (ceilDivNat 40000 1875, ceilDivNat 1875 1875)
+  timingPositive := by intro k; simp [ceilDivNat]
+  timingLatencyProjection := by intro k; simp [ceilDivNat]
   timingBeatProjection := by intro k; simp [ceilDivNat]
 
 def zeroEnvironment (p : Params) (l : Layout p) : Environment p l :=

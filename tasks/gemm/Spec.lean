@@ -181,10 +181,15 @@ def WeightImage.published (entryLog : Nat) (image : WeightImage) : Prop :=
         formula.safeAt (imageEnv p n e 1) (fun i j => weight 0 i j) ∧
         image.word weight n p = mod16 (formula.eval (imageEnv p n e 1) (fun i j => weight 0 i j)))
 
+def ceilDiv (value width : Nat) : Nat :=
+  if value = 0 then 0 else (value + width - 1) / width
+
 structure Environment (p : Params) where
   jobs : List Job
   data : Nat → Data
   weightImage : WeightImage
+  periodPs : Nat
+  periodPositive : 0 < periodPs
   latency : Nat → Nat
   beatSpacing : Nat → Nat
   legalJobs : ∀ j, j ∈ jobs → j.legal p
@@ -194,12 +199,11 @@ structure Environment (p : Params) where
   activationBound : ∀ h : Nat, ∀ hh : h < jobs.length, ∀ b k,
     b < (jobs.get ⟨h, hh⟩).batch → k < 2 ^ (jobs.get ⟨h, hh⟩).lgn →
     0 ≤ (data h).activation 0 b k ∧ (data h).activation 0 b k < 2 ^ 16
-  legalTiming : ∀ n, latency n = p.2 ∧ 1 ≤ beatSpacing n
+  legalTiming : ∀ n,
+    latency n = ceilDiv 40000 periodPs ∧
+    beatSpacing n = ceilDiv 1875 periodPs
 
 def Environment.nonempty (p : Params) : Prop := ∃ e : Environment p, e.jobs ≠ []
-
-def ceilDiv (value width : Nat) : Nat :=
-  if value = 0 then 0 else (value + width - 1) / width
 
 def weightBeats (p : Params) (e : Environment p) (h : Nat) (j : Job) : Nat :=
   ceilDiv (e.weightImage.words (e.data h).weight (2 ^ j.lgn)) (2 ^ p.1)
@@ -231,6 +235,46 @@ def outputRegistered (d : Design2) : Prop :=
     (∃ proc ∈ d.processes.toList, n ∈ processDataNames proc) ∧
     (∀ proc ∈ d.processes.toList, n ∈ processDataNames proc → edgeClock proc ≠ none)
 
+structure PortContract where
+  name : String
+  input : Bool
+  output : Bool
+  width : Nat
+
+def gemmPortContract (p : Params) : List PortContract :=
+  [ { name := "clk", input := true, output := false, width := 1 }
+  , { name := "rst", input := true, output := false, width := 1 }
+  , { name := "job_valid", input := true, output := false, width := 1 }
+  , { name := "job", input := true, output := false, width := 90 }
+  , { name := "job_ready", input := false, output := true, width := 1 }
+  , { name := "job_done", input := false, output := true, width := 1 }
+  , { name := "rq_valid", input := false, output := true, width := 1 }
+  , { name := "rq", input := false, output := true, width := 56 }
+  , { name := "rq_ready", input := true, output := false, width := 1 }
+  , { name := "rd_valid", input := true, output := false, width := 1 }
+  , { name := "rd_data", input := true, output := false, width := 16 * 2 ^ p.1 }
+  , { name := "rd_ready", input := false, output := true, width := 1 }
+  , { name := "x_rd", input := false, output := true, width := 1 }
+  , { name := "x_addr", input := false, output := true, width := 21 }
+  , { name := "x_data", input := true, output := false, width := 16 * 2 ^ p.1 }
+  , { name := "y_wr", input := false, output := true, width := 1 }
+  , { name := "y_addr", input := false, output := true, width := 21 }
+  , { name := "y_data", input := false, output := true, width := 16 * 2 ^ p.1 } ]
+
+def declarationMatchesPort (dc : Decl) (pc : PortContract) : Prop :=
+  dc.name = pc.name ∧ dc.isInput = pc.input ∧ dc.isOutput = pc.output ∧ dc.width = pc.width
+
+def declarationContractMatches (decls : List Decl) (ports : List PortContract) : Prop :=
+  decls.length = ports.length ∧
+    (∀ pc ∈ ports, ∃ dc ∈ decls, declarationMatchesPort dc pc) ∧
+    (∀ dc ∈ decls, ∃ pc ∈ ports, declarationMatchesPort dc pc)
+
+def interfaceMatches (p : Params) (d : Design2) : Prop :=
+  d.name = "gemm" ∧
+    declarationContractMatches
+      (d.decls.toList.filter (fun dc => dc.isInput || dc.isOutput))
+      (gemmPortContract p)
+
 def oneDonePerJob (e : Environment p) (t : EventTrace) : Prop :=
   ∀ h : Nat, h < e.jobs.length → t.controls.countP (fun c => c.job = h ∧ c.jobDone) = 1
 
@@ -243,8 +287,17 @@ def doneJobs (t : EventTrace) : List Nat :=
 def acceptedBefore (t : EventTrace) (job cycle : Nat) : Prop :=
   ∃ (c : Control), c ∈ t.controls ∧ c.job = job ∧ c.jobValid = true ∧ c.jobReady = true ∧ c.cycle < cycle
 
-def doneAfter (t : EventTrace) (job cycle : Nat) : Prop :=
-  ∃ (c : Control), c ∈ t.controls ∧ c.job = job ∧ c.jobDone ∧ cycle ≤ c.cycle
+def acceptedBy (t : EventTrace) (job cycle : Nat) : Prop :=
+  ∃ (c : Control), c ∈ t.controls ∧ c.job = job ∧ c.jobValid = true ∧ c.jobReady = true ∧ c.cycle ≤ cycle
+
+def offeredRequests (t : EventTrace) : List Request :=
+  t.controls.filter (fun c => c.rqValid) |>.map (fun c =>
+    { cycle := c.cycle, job := c.job, addr := c.rqAddr, len := c.rqLen })
+
+/-- Events for a job must not occur after that job has completed.  The
+predicate is vacuous on a prefix that ends before `job_done`. -/
+def beforeDone (t : EventTrace) (job cycle : Nat) : Prop :=
+  ∀ c ∈ t.controls, c.job = job ∧ c.jobDone → cycle < c.cycle
 
 def jobProtocol (e : Environment p) (t : EventTrace) : Prop :=
   acceptedJobs t = List.range e.jobs.length ∧
@@ -351,6 +404,64 @@ def decodeWeightBeatsAux (job cycle : Nat) (pending : Option PendingWeight) : Li
 def decodeWeightBeats (tr : List SvState) : List WeightBeat :=
   decodeWeightBeatsAux 0 0 none tr
 
+def weightBeatInRequest (r : Request) (wb : WeightBeat) : Prop :=
+  wb.job = r.job ∧ r.addr ≤ wb.addr ∧ wb.addr < r.addr + r.len
+
+def offeredRequestSafe (p : Params) (e : Environment p) (states : List SvState)
+    (t : EventTrace) (r : Request) : Prop :=
+  requestInImage p e r ∧ acceptedBy t r.job r.cycle ∧ beforeDone t r.job r.cycle ∧
+    (¬ ∃ old ∈ t.requests,
+      old.job = r.job ∧ old.addr = r.addr ∧ old.len = r.len ∧ old.cycle < r.cycle) ∧
+    ¬ ∃ wb ∈ decodeWeightBeats states, weightBeatInRequest r wb
+
+def offeredRequestsSafe (p : Params) (e : Environment p) (states : List SvState)
+    (t : EventTrace) : Prop :=
+  ∀ r ∈ offeredRequests t, offeredRequestSafe p e states t r
+
+/- Every `rd_valid` offer is decoded against the pending request, whether or not
+   the design accepts it.  This makes the rules' "never early" memory contract
+   an environment duty rather than charging an early offer to the design's hold
+   allowance. -/
+def decodeWeightOffersAux (job cycle : Nat) (pending : Option PendingWeight) : List SvState → List WeightBeat
+  | [] => []
+  | st :: rest =>
+      let accepted := signalBit st "rq_valid" && signalBit st "rq_ready"
+      let addr := signalNat st "rq" / 2 ^ 24
+      let len := signalNat st "rq" % 2 ^ 24
+      let transferred := signalBit st "rd_valid" && signalBit st "rd_ready"
+      let current :=
+        match pending with
+        | none => []
+        | some q =>
+            if signalBit st "rd_valid" then
+              [{ cycle := cycle, requestCycle := q.requestCycle, job := q.job, addr := q.addr + q.beat,
+                 index := q.beat, data := signalNat st "rd_data" }]
+            else []
+      let afterBeat :=
+        match pending with
+        | none => none
+        | some q =>
+            if transferred then
+              if q.beat + 1 = q.len then none else some { q with beat := q.beat + 1 }
+            else some q
+      let afterRequest :=
+        match afterBeat with
+        | some q => some q
+        | none => if accepted then some { requestCycle := cycle, job := job, addr := addr, len := len, beat := 0 } else none
+      current ++ decodeWeightOffersAux (if signalBit st "job_done" then job + 1 else job) (cycle + 1)
+        afterRequest rest
+
+def decodeWeightOffers (tr : List SvState) : List WeightBeat :=
+  decodeWeightOffersAux 0 0 none tr
+
+def noOrphanWeightOffers (states : List SvState) : Prop :=
+  states.countP (fun st => signalBit st "rd_valid") = (decodeWeightOffers states).length
+
+def weightOfferTiming (e : Environment p) (t : EventTrace) (states : List SvState) : Prop :=
+  ∀ wb ∈ decodeWeightOffers states, ∃ r ∈ t.requests,
+    r.cycle = wb.requestCycle ∧ r.job = wb.job ∧
+      wb.cycle ≥ r.cycle + absoluteBeatOffset e.periodPs wb.index
+
 def transferredWeightBeats (states : List SvState) : Nat :=
   states.countP (fun st => signalBit st "rd_valid" && signalBit st "rd_ready")
 
@@ -370,37 +481,51 @@ def weightDataCorrect (p : Params) (e : Environment p) (states : List SvState) :
 def weightTiming (e : Environment p) (t : EventTrace) (states : List SvState) : Prop :=
   ∀ wb ∈ decodeWeightBeats states, ∃ r ∈ t.requests,
     r.cycle = wb.requestCycle ∧ r.job = wb.job ∧
-      wb.cycle ≥ r.cycle + e.latency wb.job + wb.index * e.beatSpacing wb.job
+      wb.cycle ≥ r.cycle + absoluteBeatOffset e.periodPs wb.index
 
 def weightRequestComplete (t : EventTrace) (states : List SvState) : Prop :=
   ∀ r ∈ t.requests, ∀ i < r.len, ∃ wb ∈ decodeWeightBeats states,
     wb.requestCycle = r.cycle ∧ wb.job = r.job ∧ wb.addr = r.addr + i ∧ wb.index = i
 
+def acceptedJobCount (t : EventTrace) : Nat :=
+  t.controls.countP (fun c => c.jobValid && c.jobReady)
+
+def allJobsAccepted (e : Environment p) (t : EventTrace) : Prop :=
+  acceptedJobCount t = e.jobs.length
+
+def progressBound (p : Params) (jobs : List Job) : Nat :=
+  jobs.foldl (fun acc j => acc + (j.batch * 2 ^ (j.lgn - p.1)) + 1) 0
+
 def weightRequestsSerial (t : EventTrace) (states : List SvState) : Prop :=
   ∀ r₁ ∈ t.requests, ∀ r₂ ∈ t.requests, r₁.cycle < r₂.cycle →
     ∀ wb ∈ decodeWeightBeats states, wb.requestCycle = r₁.cycle → wb.cycle < r₂.cycle
 
-def dueWeightBeatsAt (p : Params) (e : Environment p) (t : EventTrace) (cycle : Nat) : Nat :=
-  t.requests.foldl (fun total r =>
-    total + (List.range r.len).countP (fun i =>
-      r.cycle + e.latency r.job + i * e.beatSpacing r.job ≤ cycle)) 0
-
-def receivedWeightBeatsAt (states : List SvState) (cycle : Nat) : Nat :=
-  (decodeWeightBeats states).countP (fun wb => wb.cycle ≤ cycle)
+/-- The rules say that the hold allowance counts cycles in which the design holds up
+ the memory.  In their words, "the environment's pauses and a clock slower than
+ `T_BEAT` never add to the count" and the bound is **2**.  A read hold is therefore
+ an offered beat (`rd_valid`) that the design declines (`rd_ready = 0`). Redundant
+ requests can only increase this design-side count, so no separate necessity
+ predicate is needed. -/
+def heldWeightReadCycles (t : EventTrace) (states : List SvState) (job : Nat) : Nat :=
+  (states.zip t.controls).countP (fun pair =>
+    let (st, ctrl) := pair
+    ctrl.job = job && signalBit st "rd_valid" && !signalBit st "rd_ready")
 
 def weightHoldBound (p : Params) (e : Environment p) (t : EventTrace) (states : List SvState) : Prop :=
-  ∀ cycle, dueWeightBeatsAt p e t cycle ≤ receivedWeightBeatsAt states cycle + 2
+  ∀ h, h < e.jobs.length → heldWeightReadCycles t states h ≤ 2
 
 def validHeld (states : List SvState) (valid ready payload : String) : Prop :=
   ∀ c st, states[c]? = some st → signalBit st valid && !signalBit st ready →
-    ∃ st', states[c + 1]? = some st' ∧ signalBit st' valid ∧
-      signalNat st' payload = signalNat st payload
+    states[c + 1]? = none ∨
+      ∃ st', states[c + 1]? = some st' ∧ signalBit st' valid ∧
+        signalNat st' payload = signalNat st payload
 
 def inputValidHeld (stim states : List SvState) (valid ready payload : String) : Prop :=
   ∀ c st out, stim[c]? = some st → states[c]? = some out →
     signalBit st valid && !signalBit out ready →
-      ∃ st' out', stim[c + 1]? = some st' ∧ states[c + 1]? = some out' ∧
-        signalBit st' valid ∧ signalNat st' payload = signalNat st payload
+      stim[c + 1]? = none ∨ states[c + 1]? = none ∨
+        ∃ st' out', stim[c + 1]? = some st' ∧ states[c + 1]? = some out' ∧
+          signalBit st' valid ∧ signalNat st' payload = signalNat st payload
 
 def packedActivation (p : Params) (e : Environment p) (job b s : Nat) : Nat :=
   (List.range (2 ^ p.1)).foldl
@@ -411,9 +536,10 @@ def acceptedJobIndex (t : EventTrace) (cycle : Nat) : Nat :=
 
 def stimulusRealizes (e : Environment p) (stim : List SvState) (t : EventTrace) : Prop :=
   stim.length = t.controls.length ∧
+  t.controls.countP (fun c => c.jobValid && c.jobReady) ≤ e.jobs.length ∧
   ∀ c (st : SvState) (ctrl : Control), stim[c]? = some st → t.controls[c]? = some ctrl →
     ctrl.cycle = c ∧
-      (ctrl.jobValid →
+      (ctrl.jobValid && ctrl.jobReady →
         ∃ h : acceptedJobIndex t c < e.jobs.length,
           decodeJob st = e.jobs.get ⟨acceptedJobIndex t c, h⟩) ∧
       (0 < c → ∀ prev (ctrlPrev : Control), stim[c - 1]? = some prev →
@@ -426,8 +552,8 @@ def environmentDuties (p : Params) (e : Environment p) (stim : List SvState)
   stimulusRealizes e stim t ∧
   weightDataCorrect p e states ∧
   weightTiming e t states ∧
-  weightRequestComplete t states ∧
-  weightRequestsSerial t states ∧
+  noOrphanWeightOffers states ∧
+  weightOfferTiming e t states ∧
   inputValidHeld stim states "job_valid" "job_ready" "job" ∧
   inputValidHeld stim states "rd_valid" "rd_ready" "rd_data"
 
@@ -443,20 +569,44 @@ def safetyClauses (p : Params) (e : Environment p) (states : List SvState)
   jobSafety e t ∧
   noOrphanWeightBeats states ∧
   weightHoldBound p e t states ∧
+  weightRequestsSerial t states ∧
   validHeld states "rq_valid" "rq_ready" "rq" ∧
-  (∀ r ∈ t.requests, requestInImage p e r ∧ acceptedBefore t r.job r.cycle ∧ doneAfter t r.job r.cycle) ∧
-  (∀ r ∈ t.reads, readInJob p e r ∧ acceptedBefore t r.job r.cycle ∧ doneAfter t r.job r.cycle) ∧
+  offeredRequestsSafe p e states t ∧
+  (∀ r ∈ t.requests, requestInImage p e r ∧ acceptedBefore t r.job r.cycle ∧ beforeDone t r.job r.cycle) ∧
+  (∀ r ∈ t.reads, readInJob p e r ∧ acceptedBefore t r.job r.cycle ∧ beforeDone t r.job r.cycle) ∧
   (∀ w ∈ t.writes, writeInJob p e w ∧ expectedWrite p e w ∧
-    acceptedBefore t w.job w.cycle ∧ doneAfter t w.job w.cycle) ∧
+    acceptedBefore t w.job w.cycle ∧ beforeDone t w.job w.cycle) ∧
   run2ClockGuard d = .ok () ∧
   outputRegistered d ∧ XSafe d
 
-def progressClauses (p : Params) (e : Environment p) (t : EventTrace) : Prop :=
+def progressClauses (p : Params) (e : Environment p) (states : List SvState)
+    (t : EventTrace) : Prop :=
+  allJobsAccepted e t ∧
+  weightRequestComplete t states ∧
   oneDonePerJob e t ∧ allResultsWritten p e t
 
-def enoughEnvironmentCycles (e : Environment p) (stim : List SvState) : Prop :=
-  stim.length ≥ e.jobs.length ∧
-    stim.countP (fun st => signalBit st "job_valid") = e.jobs.length
+def environmentHeldUp (e : Environment p) (t : EventTrace) (states : List SvState)
+    (cycle : Nat) : Bool :=
+  match states[cycle]? with
+  | none => false
+  | some st =>
+      (signalBit st "job_valid" && !signalBit st "job_ready") ||
+      (signalBit st "rq_valid" && !signalBit st "rq_ready") ||
+      (!signalBit st "rd_valid" && t.requests.any (fun r =>
+        (List.range r.len).any (fun i =>
+          r.cycle + absoluteBeatOffset e.periodPs i = cycle)))
+
+def nonHeldCyclesAfterAcceptance (e : Environment p) (t : EventTrace)
+    (states : List SvState) : Nat :=
+  let total := acceptedJobCount t
+  (List.range states.length).countP (fun c =>
+    total = (t.controls.take (c + 1)).countP (fun q => q.jobValid && q.jobReady) &&
+      !(t.controls[c]?.map (fun q => q.jobValid && q.jobReady) |>.getD false) &&
+      !environmentHeldUp e t states c)
+
+def enoughEnvironmentCycles (e : Environment p) (stim : List SvState)
+    (states : List SvState) (t : EventTrace) (bound : Nat) : Prop :=
+  allJobsAccepted e t ∧ nonHeldCyclesAfterAcceptance e t states ≥ bound
 
 def sameControl (a b : EventTrace) : Prop :=
   a.controls.map (fun c =>
@@ -495,16 +645,19 @@ def modelsEnvironment (p : Params) (e : Environment p) (d : Design2) : Prop :=
     KnownStim d stim ∧ RunsAt d σ st₀ stim tr ∧
       environmentDuties p e stim tr (Observation.decode d tr) ∧
       safetyClauses p e tr (Observation.decode d tr) d) ∧
-  ModelsPU d (fun stim tr =>
-    let t := Observation.decode d tr
-    environmentDuties p e stim tr t →
-      safetyClauses p e tr t d ∧
-      (enoughEnvironmentCycles e stim → progressClauses p e t))
+  ∃ bound : Nat,
+    bound = progressBound p e.jobs ∧
+    ModelsPU d (fun stim tr =>
+      let t := Observation.decode d tr
+      environmentDuties p e stim tr t →
+        safetyClauses p e tr t d ∧
+        (enoughEnvironmentCycles e stim tr t bound → progressClauses p e tr t))
 
 def Statement (sem : Nat → Nat → Design2) : Prop :=
   ∀ p, inRange p →
     ∃ image : WeightImage,
     image.published p.1 ∧ TerminatesPU (sem p.1 p.2) ∧
+    interfaceMatches p (sem p.1 p.2) ∧
     (∀ e : Environment p, e.jobs ≠ [] → e.weightImage = image →
       modelsEnvironment p e (sem p.1 p.2)) ∧
     dataIndependent (sem p.1 p.2)
@@ -520,8 +673,10 @@ def witnessWithImage (p : Params) (image : WeightImage) : Environment p where
   jobs := [zeroJob p]
   data := fun _ => zeroData
   weightImage := image
-  latency := fun _ => p.2
-  beatSpacing := fun _ => 1
+  periodPs := 1875
+  periodPositive := by decide
+  latency := fun _ => ceilDiv 40000 1875
+  beatSpacing := fun _ => ceilDiv 1875 1875
   legalJobs := by
     intro j' hj
     rcases List.mem_singleton.mp hj with rfl
@@ -532,7 +687,7 @@ def witnessWithImage (p : Params) (image : WeightImage) : Environment p where
   activationBound := by
     intro h hh b k hb hk
     simp [zeroData]
-  legalTiming := by intro n; simp
+  legalTiming := by intro n; simp [ceilDiv]
 
 def witness (p : Params) : Environment p :=
   witnessWithImage p {

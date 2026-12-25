@@ -129,6 +129,22 @@ design that takes every beat as it is offered holds 1, and one whose `rd_ready` 
 is accepted takes the first beat a cycle late and stays one behind. A design that cannot take a burst yet requests it
 later: it paces its reads by when it requests them, never by holding `rd_ready` low.
 
+### The formal contract
+
+The environment duties are prefix-safe input obligations. They cover the job and memory data, the rule that a memory
+offer is never early, and valid-payload hold behavior. Requests, reads, writes, and job control are design duties in
+the safety clauses. Safety says that every event in the observed prefix is legal, and has no requirement that a later
+`job_done` exists, so cutting a run at any cycle cannot create a safety failure.
+Every offered request, including one waiting for `rq_ready`, names a legal burst for an accepted job that is still in
+progress and is not a previously accepted burst. Its byte range is disjoint from every byte range already transferred
+for that job. The request payload stays unchanged until the transfer.
+
+Progress is conditional. The design claims a bound $B$ determined by the parameters and the accepted job sizes, not by
+the data. After all jobs have been accepted, a run with at least $B$ cycles in which the environment is not holding the
+design up must have all weight requests complete, one completion per job, and every result written. Such cycles exclude
+a held job offer, a design request meeting a low `rq_ready`, or a due read beat that the environment has not offered.
+The progress premise does not require a completion in the prefix itself.
+
 ### The activation store
 
 Decided 2026-12-02. While a job is in progress it holds that job's `X`, exactly as given: no layout, no copy in another
